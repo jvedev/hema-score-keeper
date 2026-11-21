@@ -408,7 +408,97 @@ async function participant() {
   await ctx.close();
 }
 
-const steps = { eventAdmin, displays, scoreKeeper, liveBout, compAdmin, participant };
+// ---------------- Feder Cup (made by demo-data.mjs): finished pools and the elimination bracket ----------------
+async function federCup() {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${URL.eventAdmin}/events`);
+  await signIn(page, "admin");
+  await page.goto(`${URL.eventAdmin}/events`);
+  await page.getByText("HEMA Championship 2026").first().click();
+  await page.waitForLoadState("networkidle");
+  const eventUrl = page.url();
+  await shot(page, "ea-event-overview");
+  await page.getByText("Feder Cup").first().click();
+  await page.waitForLoadState("networkidle");
+  await shot(page, "ea-feder-overview");
+  await page.getByRole("button", { name: "Stages", exact: true }).first().click();
+  await page.waitForLoadState("networkidle");
+  await shot(page, "ea-feder-pools", { fullPage: true });
+  for (const name of ["Elimination", "Final", "Bronze final"]) {
+    const item = page.locator(".stage-path-item", { hasText: name }).first();
+    if (!(await item.count())) continue;
+    await item.click();
+    await page.waitForLoadState("networkidle");
+    await shot(page, `ea-feder-${name.toLowerCase().replace(/ /g, "-")}`, { fullPage: true });
+  }
+  const plan = page.getByRole("button", { name: "Plan", exact: true }).first();
+  if (await plan.count()) {
+    await plan.click();
+    await shot(page, "ea-plan-match", { wait: 500 });
+    await page.keyboard.press("Escape");
+  }
+  await page.goto(`${eventUrl}/planning`);
+  await page.waitForLoadState("networkidle");
+  await shot(page, "ea-planning", { fullPage: true });
+  // Ruleset editor and the Event's arenas and colours.
+  await page.goto(`${eventUrl}/rulesets`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "✎" }).first().click().catch(() => {});
+  await shot(page, "ea-ruleset-edit", { fullPage: true, wait: 800 });
+  await page.goto(eventUrl);
+  await page.waitForLoadState("networkidle");
+  await page.getByText(/\d+ arenas/).first().click().catch(() => {});
+  await shot(page, "ea-arenas-colours", { fullPage: true, wait: 800 });
+  await ctx.close();
+}
+
+// ---------------- Score-keeper: start screen, competition bout and the approval screen ----------------
+async function competitionBout() {
+  const ctx = await context(PHONE);
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${URL.scoreKeeper}/`);
+  await page.waitForTimeout(1200);
+  await shot(page, "sk-start");
+  await page.getByRole("button", { name: "Competition bout" }).click();
+  await signIn(page, "jeroen");
+  await page.waitForTimeout(1000);
+  await shot(page, "sk-competition-setup", { fullPage: true });
+  await ctx.close();
+}
+
+// ---------------- Objection review, bout chat, Needs you, To do ----------------
+async function objections() {
+  const ctx = await context();
+  const admin = await ctx.newPage();
+  admin.on("dialog", (d) => d.accept());
+  await admin.goto(`${URL.compAdmin}/`);
+  await signIn(admin, "jeroen");
+  await admin.getByRole("link", { name: "Needs you" }).or(admin.getByRole("button", { name: "Needs you" })).first().click();
+  await admin.waitForTimeout(1200);
+  await shot(admin, "ca-needs-you", { fullPage: true });
+  await admin.getByText(/objected/).first().click();
+  await admin.waitForTimeout(1500);
+  await shot(admin, "ca-objection-review", { fullPage: true });
+  await admin.setViewportSize({ width: 820, height: 1000 });
+  await shot(admin, "ca-objection-review-narrow", { fullPage: true });
+  await ctx.close();
+
+  const phone = await context(PHONE);
+  const eva = await phone.newPage();
+  await eva.goto(`${URL.participant}/`);
+  await signIn(eva, "eva");
+  await eva.waitForTimeout(1500);
+  await shot(eva, "pa-home-todo", { fullPage: true });
+  await eva.getByText(/under review/).first().click().catch(() => {});
+  await eva.waitForTimeout(1500);
+  await shot(eva, "pa-bout-chat", { fullPage: true });
+  await phone.close();
+}
+
+const steps = { eventAdmin, displays, scoreKeeper, liveBout, compAdmin, participant, federCup, competitionBout, objections };
 const only = process.env.STEPS ? process.env.STEPS.split(",") : Object.keys(steps);
 try {
   for (const step of only) {
