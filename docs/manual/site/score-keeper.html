@@ -50,14 +50,14 @@
 <p>Everybody signs in with a <strong>username</strong> and <strong>password</strong>. One account works in every app; what you may do depends on your role and on what you were given access to.</p>
 <table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><strong>System admin</strong></td><td>Everything, in every Event and competition. Created on the server (see <a href="complete.html#t-database-and-accounts">Accounts and the database</a>).</td></tr><tr><td><strong>Competition admin</strong></td><td>Create rating competitions and manage the ones they own or co-manage.</td></tr><tr><td><strong>User</strong></td><td>A fighter or volunteer account. Can be made admin of a tournament (Access tab), co-admin of a competition, or keep a ring at a table.</td></tr></tbody></table>
 <ul><li><strong>Event-admin</strong> and <strong>Competition admin</strong> show a sign-in form when you open them. The top bar shows who is signed in and has <strong>Sign out</strong>.</li><li><strong>Score-keeper</strong>: a ring link asks you to sign in to keep that ring; a competition bout asks you to sign in to record it.</li><li><strong>Participant app</strong>: fighters create their own account with <strong>Create account</strong> (name, username, password, club). See <a href="complete.html#t-participant-account">Your account in the participant app</a>.</li><li><strong>Display screens</strong> never ask for a sign-in: the secret screen link is the key.</li></ul>
-<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." loading="lazy"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." decoding="async"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
 <aside class="callout note"><p><strong>Note:</strong> The Event-admin and the standalone Competition admin keep separate sign-ins. When you jump from one to the other you may have to sign in again.</p></aside>
 </section>
 <h2 class="part" id="p-tournament">Tournaments</h2>
 <section class="topic" id="t-live-results-and-ring-links">
 <h3>Live scoring and ring links</h3>
 <p>The <strong>Live results</strong> tab connects the tournament to the tables. Each arena with planned bouts becomes a <strong>ring</strong>.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-live-results.png" alt="The Live results tab: rings with their links, and the live results." loading="lazy"><figcaption>The Live results tab: rings with their links, and the live results.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-live-results.png" alt="The Live results tab: rings with their links, and the live results." decoding="async"><figcaption>The Live results tab: rings with their links, and the live results.</figcaption></figure>
 <h4 id="t-live-results-and-ring-links-switch-on-live-scoring">Switch on live scoring</h4>
 <p>Press <strong>Activate live tournament</strong> and confirm. This cannot be undone. The status then reads <strong>Live active</strong> with the number of rings and bouts.</p>
 <h4 id="t-live-results-and-ring-links-rings-and-links">Rings and links</h4>
@@ -74,13 +74,13 @@
 <section class="topic" id="t-score-keeper-ring">
 <h3>Keeping a ring</h3>
 <p>At the table you score from a phone or tablet in the <strong>score-keeper</strong>. The tournament desk gives you the <strong>ring link</strong> (or its QR code).</p>
-<figure class="shot phone"><img src="screenshots/sk-ring-signin.png" alt="Signing in to keep a ring." loading="lazy"><figcaption>Signing in to keep a ring.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-ring-signin.png" alt="Signing in to keep a ring." decoding="async"><figcaption>Signing in to keep a ring.</figcaption></figure>
 <ol class="steps"><li>Open the ring link and sign in with your own account.</li><li>The ring page shows the tournament, the arena and <strong>You keep this ring</strong>.</li><li>Press <strong>Open</strong> on the bout to fight. The next bout is marked and named at the top (<strong>Next bout: … vs …</strong>).</li></ol>
-<figure class="shot phone"><img src="screenshots/sk-ring.png" alt="The ring page: bouts in order with their status and score." loading="lazy"><figcaption>The ring page: bouts in order with their status and score.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-ring.png" alt="The ring page: bouts in order with their status and score." decoding="async"><figcaption>The ring page: bouts in order with their status and score.</figcaption></figure>
 <p>Each bout shows <strong>Not started</strong>, <strong>Running</strong> or <strong>Done</strong> with its score. Done bouts can't be opened again.</p>
 <h4 id="t-score-keeper-ring-one-table-keeps-a-ring">One table keeps a ring</h4>
 <p>Only one device scores a ring at a time. If somebody else keeps it, you see <strong>Kept by {name}</strong>, the bouts can only be viewed, and the button <strong>Take this ring</strong> appears. Taking over asks for confirmation: the other device turns read-only and the clock pauses. This is how a new table takes over in the middle of a bout without losing anything.</p>
-<figure class="shot phone"><img src="screenshots/sk-ring-kept-by-other.png" alt="Another device keeps this ring: view only, with Take this ring." loading="lazy"><figcaption>Another device keeps this ring: view only, with Take this ring.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-ring-kept-by-other.png" alt="Another device keeps this ring: view only, with Take this ring." decoding="async"><figcaption>Another device keeps this ring: view only, with Take this ring.</figcaption></figure>
 <h4 id="t-score-keeper-ring-sync-status">Sync status</h4>
 <p>Every action is sent to the server at once. The status line tells you how that goes:</p>
 <table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>All sent</strong></td><td>Everything is on the server.</td></tr><tr><td><strong>{n} not sent</strong></td><td>Still sending.</td></tr><tr><td><strong>Offline · {n} not sent</strong></td><td>No connection; actions wait on this device and are sent when the connection is back. Keep the page open.</td></tr><tr><td><strong>{n} refused by the server</strong></td><td>The server did not accept some actions (for example the bout was already finished elsewhere). Press <strong>OK</strong>; anything listed under <em>Not applied</em> must be entered again if it still matters.</td></tr></tbody></table>
@@ -90,19 +90,19 @@
 </section>
 <section class="topic" id="t-score-keeper-bout">
 <h3>Scoring a bout</h3>
-<figure class="shot phone"><img src="screenshots/sk-bout.png" alt="A bout before the start." loading="lazy"><figcaption>A bout before the start.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-bout.png" alt="A bout before the start." decoding="async"><figcaption>A bout before the start.</figcaption></figure>
 <p>The bout screen shows the clock, both fighters in their colours with their score, and the big action buttons. At the top: the bout number, <strong>Screen awake</strong> (the app keeps the screen on), <strong>Swap colors</strong>, the sync status, <strong>Undo</strong> and <strong>Back to ring</strong>.</p>
 <ol class="steps"><li>Press <strong>Start</strong> when the referee starts the bout. The clock runs.</li><li>For every exchange press <strong>Hit</strong> and enter what happened (below).</li><li>Give warnings with <strong>Warning</strong>.</li><li>When the bout is over, press <strong>End match</strong>.</li></ol>
-<figure class="shot phone"><img src="screenshots/sk-bout-running.png" alt="A running bout: Hit, Warning, Timeout and End match." loading="lazy"><figcaption>A running bout: Hit, Warning, Timeout and End match.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-bout-running.png" alt="A running bout: Hit, Warning, Timeout and End match." decoding="async"><figcaption>A running bout: Hit, Warning, Timeout and End match.</figcaption></figure>
 <h4 id="t-score-keeper-bout-recording-an-exchange">Recording an exchange</h4>
 <p><strong>Hit</strong> opens the score dialog. For each fighter choose <strong>No score</strong>, a number of points, or <strong>Low quality</strong>. The button at the bottom changes with your choice:</p>
 <ul><li>Nobody scored: <strong>No score</strong>.</li><li>One fighter scored: <strong>Hit</strong>.</li><li>Both scored: <strong>First</strong> (under the fighter who hit first, the other is the after-blow) or <strong>Double</strong>. When the rules don't allow after-blows, only <strong>Double</strong>.</li></ul>
 <p><strong>Cancel</strong> closes the dialog without recording anything.</p>
-<figure class="shot phone"><img src="screenshots/sk-hit-dialog-chosen.png" alt="The score dialog with 2 points chosen for the left fighter." loading="lazy"><figcaption>The score dialog with 2 points chosen for the left fighter.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-hit-dialog-chosen.png" alt="The score dialog with 2 points chosen for the left fighter." decoding="async"><figcaption>The score dialog with 2 points chosen for the left fighter.</figcaption></figure>
 <h4 id="t-score-keeper-bout-warnings">Warnings</h4>
 <p><strong>Warning</strong> walks you through three steps:</p>
 <ol class="steps"><li><strong>Choose fighter</strong>.</li><li><strong>Choose warning</strong>, for example <em>Warning</em> or <em>Ring out</em> (the list comes from the ruleset).</li><li><strong>Choose penalty</strong>: the points to deduct (0 or more), then <strong>Register warning</strong> and confirm. Some warnings also offer <strong>Disqualify</strong>.</li></ol>
-<figure class="shot phone"><img src="screenshots/sk-warning-confirm.png" alt="Step 3 of a warning: the points to deduct." loading="lazy"><figcaption>Step 3 of a warning: the points to deduct.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-warning-confirm.png" alt="Step 3 of a warning: the points to deduct." decoding="async"><figcaption>Step 3 of a warning: the points to deduct.</figcaption></figure>
 <p>The bout screen shows the warnings per fighter (<strong>Warnings 0–1</strong>).</p>
 <h4 id="t-score-keeper-bout-undo">Undo</h4>
 <p><strong>Undo</strong> takes back the last recorded action. Use it right away when a wrong button was pressed.</p>
@@ -117,13 +117,13 @@
 <p>The big clock button under <strong>Hit</strong> and <strong>Warning</strong> is the only way to stop the clock, and every stop is a <strong>timeout</strong>, whoever asked for it.</p>
 <ol class="steps"><li>Press <strong>Timeout</strong>: the clock pauses and the timeout starts. The button now reads <strong>Continue</strong>.</li><li>Press <strong>Continue</strong>: the timeout ends and the clock runs again.</li></ol>
 <p>The next exchange and finishing the bout also end a timeout. A timeout has no set length.</p>
-<figure class="shot phone"><img src="screenshots/sk-timeout.png" alt="During a timeout the button reads Continue." loading="lazy"><figcaption>During a timeout the button reads Continue.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-timeout.png" alt="During a timeout the button reads Continue." decoding="async"><figcaption>During a timeout the button reads Continue.</figcaption></figure>
 <h4 id="t-score-keeper-clock-and-timeout-what-the-screens-show">What the screens show</h4>
 <ul><li>The hall screen's clock shows <strong>Timeout</strong> at once, without a time.</li><li>The screen keeps the score view for the first 5 seconds, so short pauses between exchanges never change the view. After 5 seconds it switches to its timeout content (with the default settings that is the same score view with &quot;Timeout&quot;).</li></ul>
-<figure class="shot"><img src="screenshots/display-hall-timeout.png" alt="The hall scoreboard during a timeout." loading="lazy"><figcaption>The hall scoreboard during a timeout.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-hall-timeout.png" alt="The hall scoreboard during a timeout." decoding="async"><figcaption>The hall scoreboard during a timeout.</figcaption></figure>
 <h4 id="t-score-keeper-clock-and-timeout-time-up">Time up</h4>
 <p>When the time runs out the clock shows <strong>0:00</strong>. Pressing the clock button then starts no timeout (also not during a break between rounds). If the rules give an extension or sudden death, the clock continues with that; in sudden death the hall screen counts on in red below zero (−0:07, −0:08 …). Otherwise press <strong>End match</strong>.</p>
-<figure class="shot phone"><img src="screenshots/sk-time-up.png" alt="The bout at time up." loading="lazy"><figcaption>The bout at time up.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-time-up.png" alt="The bout at time up." decoding="async"><figcaption>The bout at time up.</figcaption></figure>
 </section>
 <section class="topic" id="t-referee-approval">
 <h3>Approving a competition bout</h3>

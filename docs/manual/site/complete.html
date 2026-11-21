@@ -50,18 +50,18 @@
 <p>Everybody signs in with a <strong>username</strong> and <strong>password</strong>. One account works in every app; what you may do depends on your role and on what you were given access to.</p>
 <table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><strong>System admin</strong></td><td>Everything, in every Event and competition. Created on the server (see <a href="#t-database-and-accounts">Accounts and the database</a>).</td></tr><tr><td><strong>Competition admin</strong></td><td>Create rating competitions and manage the ones they own or co-manage.</td></tr><tr><td><strong>User</strong></td><td>A fighter or volunteer account. Can be made admin of a tournament (Access tab), co-admin of a competition, or keep a ring at a table.</td></tr></tbody></table>
 <ul><li><strong>Event-admin</strong> and <strong>Competition admin</strong> show a sign-in form when you open them. The top bar shows who is signed in and has <strong>Sign out</strong>.</li><li><strong>Score-keeper</strong>: a ring link asks you to sign in to keep that ring; a competition bout asks you to sign in to record it.</li><li><strong>Participant app</strong>: fighters create their own account with <strong>Create account</strong> (name, username, password, club). See <a href="#t-participant-account">Your account in the participant app</a>.</li><li><strong>Display screens</strong> never ask for a sign-in: the secret screen link is the key.</li></ul>
-<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." loading="lazy"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." decoding="async"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
 <aside class="callout note"><p><strong>Note:</strong> The Event-admin and the standalone Competition admin keep separate sign-ins. When you jump from one to the other you may have to sign in again.</p></aside>
 </section>
 <h2 class="part" id="p-event">Events</h2>
 <section class="topic" id="t-event-overview">
 <h3>Events</h3>
 <p>An <strong>Event</strong> is one gathering, for example a weekend championship. It owns the arenas, the day planning, the rulesets, the hall screens, and any number of tournaments and rating competitions.</p>
-<figure class="shot"><img src="screenshots/ea-events.png" alt="The Events page lists every Event you can manage." loading="lazy"><figcaption>The Events page lists every Event you can manage.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-events.png" alt="The Events page lists every Event you can manage." decoding="async"><figcaption>The Events page lists every Event you can manage.</figcaption></figure>
 <h4 id="t-event-overview-create-an-event">Create an Event</h4>
 <ol class="steps"><li>Open Event-admin and press <strong>New event</strong>.</li><li>Enter the <strong>Event name</strong> and choose a <strong>Default ruleset</strong> (or <em>No default ruleset</em>).</li><li>Press <strong>Create event</strong>. The Event's card appears on the Events page; click it to open the Event.</li></ol>
 <h4 id="t-event-overview-the-event-page">The Event page</h4>
-<figure class="shot"><img src="screenshots/ea-event-overview.png" alt="The Event page with its tournaments and rating competitions." loading="lazy"><figcaption>The Event page with its tournaments and rating competitions.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-event-overview.png" alt="The Event page with its tournaments and rating competitions." decoding="async"><figcaption>The Event page with its tournaments and rating competitions.</figcaption></figure>
 <ul><li><strong>Event planning</strong>, <strong>Rulesets</strong> and <strong>Displays</strong> (top right) open the Event's planning, rulesets and hall screens.</li><li><strong>Tournaments</strong>: one card per tournament with its number of participants and stages. <strong>New tournament</strong> adds one; see <a href="#t-tournament-create">Tournaments</a>.</li><li><strong>Rating competitions</strong>: competitions that are part of this Event. <strong>Add competition</strong> creates a new one or attaches an existing one; see <a href="#t-competitions-in-event-admin">Rating competitions inside an Event</a>.</li><li>The arena count shows how many arenas the Event has; see <a href="#t-event-arenas">Arenas and fighter colours</a>.</li><li>The breadcrumb at the top (Events / Event / …) and the Event selector in the top bar take you back up or to another Event.</li></ul>
 </section>
 <section class="topic" id="t-event-arenas">
@@ -75,7 +75,7 @@
 <section class="topic" id="t-event-planning">
 <h3>Event planning</h3>
 <p><strong>Event planning</strong> lays out the day: time slots (rows) and arenas (columns). You drag tournament stages into a time slot on an arena; the stage's pools are then fought there.</p>
-<figure class="shot"><img src="screenshots/ea-planning.png" alt="Event planning: a time slot with the Pool Phase placed on Arena A and Arena B." loading="lazy"><figcaption>Event planning: a time slot with the Pool Phase placed on Arena A and Arena B.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-planning.png" alt="Event planning: a time slot with the Pool Phase placed on Arena A and Arena B." decoding="async"><figcaption>Event planning: a time slot with the Pool Phase placed on Arena A and Arena B.</figcaption></figure>
 <h4 id="t-event-planning-set-up-time-slots">Set up time slots</h4>
 <ol class="steps"><li>Set the <strong>Start time</strong> of the day and press <strong>Save start time</strong>.</li><li>Add a time slot: <strong>Duration (min.)</strong>, a <strong>Label</strong> (for example &quot;Round 1 - Pools&quot;), a <strong>Color</strong>, and tick <strong>Break</strong> for a pause. Press <strong>Add time slot</strong>.</li><li>Choose the <strong>Active time slot</strong>: the one that is being fought now.</li></ol>
 <h4 id="t-event-planning-place-stages-on-arenas">Place stages on arenas</h4>
@@ -86,7 +86,7 @@
 <section class="topic" id="t-rulesets">
 <h3>Rulesets</h3>
 <p>A <strong>ruleset</strong> describes how bouts are scored and how the tournament advances. The Event has a default ruleset; a tournament and each stage can use another one.</p>
-<figure class="shot"><img src="screenshots/ea-rulesets.png" alt="The Rulesets page of an Event." loading="lazy"><figcaption>The Rulesets page of an Event.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-rulesets.png" alt="The Rulesets page of an Event." decoding="async"><figcaption>The Rulesets page of an Event.</figcaption></figure>
 <ul><li><strong>+</strong> creates a ruleset, <strong>✎</strong> edits one, <strong>Refresh</strong> reloads the list.</li><li>A ruleset has <strong>versions</strong>. Once matches use a version it is <strong>Locked</strong>: changing it makes a new version, so finished results never change underneath you.</li><li>The penalty rules list the warnings a table can give and how many points each may deduct (see <a href="#t-score-keeper-bout">Scoring a bout</a>).</li></ul>
 <h4 id="t-rulesets-elimination-bracket-settings">Elimination bracket settings</h4>
 <p>The section <strong>Elimination bracket</strong> sets how a bracket is filled from the pools:</p>
@@ -100,7 +100,7 @@
 <h4 id="t-tournament-create-create-a-tournament">Create a tournament</h4>
 <ol class="steps"><li>On the Event page press <strong>New tournament</strong>.</li><li>Enter its name and press the create button. The tournament gets the Event's ruleset unless you choose another.</li><li>A new tournament starts with two stages: <strong>Pools</strong> and <strong>Elimination</strong>.</li></ol>
 <h4 id="t-tournament-create-the-tournament-page">The tournament page</h4>
-<figure class="shot"><img src="screenshots/ea-tournament-overview.png" alt="The tournament overview with its Next step." loading="lazy"><figcaption>The tournament overview with its Next step.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-overview.png" alt="The tournament overview with its Next step." decoding="async"><figcaption>The tournament overview with its Next step.</figcaption></figure>
 <p>The top shows the ruleset, the number of participants and stages, and the current stage. <strong>Edit tournament</strong> changes the name and the ruleset (<em>Use the event's ruleset</em> or another one); the breadcrumb follows the new name.</p>
 <p>The <strong>Overview</strong> tab tells you the <strong>Next step</strong> in plain words, for example &quot;8 of 12 matches fought in Pool Phase.&quot; with a button to go there (<strong>Open stages</strong>, <strong>Open live results</strong>). Other possible steps: add the first stage, choose the stage to start with, schedule the pools in Event planning, move on to the next stage, or &quot;All stages are done.&quot;</p>
 <table><thead><tr><th>Tab</th><th>What it is for</th></tr></thead><tbody><tr><td><strong>Overview</strong></td><td>Next step and key facts.</td></tr><tr><td><strong>Participants</strong></td><td>Fighters and volunteers; see <a href="#t-participants">Participants</a>.</td></tr><tr><td><strong>Stages</strong></td><td>Pools and brackets, matches and results; see <a href="#t-stages">Stages</a>.</td></tr><tr><td><strong>Officials</strong></td><td>Judges, jury and table per stage; see <a href="#t-officials-and-access">Officials and access</a>.</td></tr><tr><td><strong>Access</strong></td><td>Tournament administrators.</td></tr><tr><td><strong>Live results</strong></td><td>Live scoring, ring links, ring rules and results; see <a href="#t-live-results-and-ring-links">Live scoring and ring links</a>.</td></tr></tbody></table>
@@ -108,7 +108,7 @@
 <section class="topic" id="t-participants">
 <h3>Participants</h3>
 <p>The <strong>Participants</strong> tab lists everybody in the tournament with their seed, name and role: <strong>Fighter</strong>, <strong>Volunteer</strong>, or <strong>Fighter and volunteer</strong>.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-participants.png" alt="The Participants tab." loading="lazy"><figcaption>The Participants tab.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-participants.png" alt="The Participants tab." decoding="async"><figcaption>The Participants tab.</figcaption></figure>
 <h4 id="t-participants-add-people">Add people</h4>
 <ul><li><strong>Add participant</strong>: enter the name; tick <strong>Also register as volunteer</strong> for someone who also helps (judge, jury, table).</li><li><strong>Bulk import</strong>: paste names, one per line. Names that are already in the tournament are skipped. What you typed survives switching tabs.</li></ul>
 <h4 id="t-participants-edit-a-participant">Edit a participant</h4>
@@ -120,17 +120,17 @@
 <h3>Officials and access</h3>
 <h4 id="t-officials-and-access-officials">Officials</h4>
 <p>The <strong>Officials</strong> tab lists the officials per stage. Officials come from the tournament's volunteers.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-officials.png" alt="The Officials tab: officials per stage." loading="lazy"><figcaption>The Officials tab: officials per stage.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-officials.png" alt="The Officials tab: officials per stage." decoding="async"><figcaption>The Officials tab: officials per stage.</figcaption></figure>
 <ol class="steps"><li>Under a stage press <strong>Add official</strong>.</li><li>Choose the participant and the <strong>Role</strong>: <strong>Judge</strong>, <strong>Jury</strong> or <strong>Table</strong>.</li><li>Press <strong>Add official</strong>. <strong>Remove</strong> takes an official off the stage again.</li></ol>
 <p>Stages must exist before you can assign officials. If nobody is listed, register people as volunteers on the Participants tab first.</p>
 <h4 id="t-officials-and-access-access">Access</h4>
 <p>The <strong>Access</strong> tab lists the <strong>Tournament administrators</strong>: accounts that may manage this tournament. <strong>Add admin</strong>, choose a user and confirm; <strong>Remove</strong> asks for confirmation. System admins and the Event's admins always have access.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-access.png" alt="The Access tab." loading="lazy"><figcaption>The Access tab.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-access.png" alt="The Access tab." decoding="async"><figcaption>The Access tab.</figcaption></figure>
 </section>
 <section class="topic" id="t-stages">
 <h3>Stages</h3>
 <p>A tournament is fought in <strong>stages</strong> in a fixed order, for example <em>Pools → Elimination</em>. The <strong>Stages</strong> tab shows the stage path with each stage marked <strong>Done</strong>, <strong>Current</strong> or <strong>To come</strong>, and a page per stage.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-stages.png" alt="The Stages tab: the stage path, the stage's settings, arenas, officials and pool results." loading="lazy"><figcaption>The Stages tab: the stage path, the stage's settings, arenas, officials and pool results.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-stages.png" alt="The Stages tab: the stage path, the stage's settings, arenas, officials and pool results." decoding="async"><figcaption>The Stages tab: the stage path, the stage's settings, arenas, officials and pool results.</figcaption></figure>
 <h4 id="t-stages-create-or-edit-a-stage">Create or edit a stage</h4>
 <ol class="steps"><li>Press <strong>New stage</strong> (or <strong>Edit</strong> on a stage).</li><li>Fill in the <strong>Stage name</strong> and the <strong>Type</strong>: <strong>Pool</strong>, <strong>Elimination</strong>, <strong>Semi-final</strong>, <strong>Final</strong> or <strong>Bronze final</strong>.</li><li>Choose the <strong>Ruleset</strong> (<em>Same as the tournament</em> unless the stage differs).</li><li>For pools: <strong>Fighters per pool</strong> with a minimum, a <strong>Preferred pool size</strong> and a maximum. The minimum may not be larger than the maximum and the preferred size must lie between them.</li><li>For an elimination stage: <strong>Fighters in the bracket</strong>, or leave it <em>Worked out from the pools</em>.</li><li><strong>Minutes between matches</strong>, then <strong>Create stage</strong> or <strong>Save</strong>.</li></ol>
 <p>If something is wrong the form tells you what and keeps what you typed. <strong>Delete</strong> asks for confirmation and cannot be undone.</p>
@@ -163,7 +163,7 @@
 <section class="topic" id="t-live-results-and-ring-links">
 <h3>Live scoring and ring links</h3>
 <p>The <strong>Live results</strong> tab connects the tournament to the tables. Each arena with planned bouts becomes a <strong>ring</strong>.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-live-results.png" alt="The Live results tab: rings with their links, and the live results." loading="lazy"><figcaption>The Live results tab: rings with their links, and the live results.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-live-results.png" alt="The Live results tab: rings with their links, and the live results." decoding="async"><figcaption>The Live results tab: rings with their links, and the live results.</figcaption></figure>
 <h4 id="t-live-results-and-ring-links-switch-on-live-scoring">Switch on live scoring</h4>
 <p>Press <strong>Activate live tournament</strong> and confirm. This cannot be undone. The status then reads <strong>Live active</strong> with the number of rings and bouts.</p>
 <h4 id="t-live-results-and-ring-links-rings-and-links">Rings and links</h4>
@@ -180,13 +180,13 @@
 <section class="topic" id="t-score-keeper-ring">
 <h3>Keeping a ring</h3>
 <p>At the table you score from a phone or tablet in the <strong>score-keeper</strong>. The tournament desk gives you the <strong>ring link</strong> (or its QR code).</p>
-<figure class="shot phone"><img src="screenshots/sk-ring-signin.png" alt="Signing in to keep a ring." loading="lazy"><figcaption>Signing in to keep a ring.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-ring-signin.png" alt="Signing in to keep a ring." decoding="async"><figcaption>Signing in to keep a ring.</figcaption></figure>
 <ol class="steps"><li>Open the ring link and sign in with your own account.</li><li>The ring page shows the tournament, the arena and <strong>You keep this ring</strong>.</li><li>Press <strong>Open</strong> on the bout to fight. The next bout is marked and named at the top (<strong>Next bout: … vs …</strong>).</li></ol>
-<figure class="shot phone"><img src="screenshots/sk-ring.png" alt="The ring page: bouts in order with their status and score." loading="lazy"><figcaption>The ring page: bouts in order with their status and score.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-ring.png" alt="The ring page: bouts in order with their status and score." decoding="async"><figcaption>The ring page: bouts in order with their status and score.</figcaption></figure>
 <p>Each bout shows <strong>Not started</strong>, <strong>Running</strong> or <strong>Done</strong> with its score. Done bouts can't be opened again.</p>
 <h4 id="t-score-keeper-ring-one-table-keeps-a-ring">One table keeps a ring</h4>
 <p>Only one device scores a ring at a time. If somebody else keeps it, you see <strong>Kept by {name}</strong>, the bouts can only be viewed, and the button <strong>Take this ring</strong> appears. Taking over asks for confirmation: the other device turns read-only and the clock pauses. This is how a new table takes over in the middle of a bout without losing anything.</p>
-<figure class="shot phone"><img src="screenshots/sk-ring-kept-by-other.png" alt="Another device keeps this ring: view only, with Take this ring." loading="lazy"><figcaption>Another device keeps this ring: view only, with Take this ring.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-ring-kept-by-other.png" alt="Another device keeps this ring: view only, with Take this ring." decoding="async"><figcaption>Another device keeps this ring: view only, with Take this ring.</figcaption></figure>
 <h4 id="t-score-keeper-ring-sync-status">Sync status</h4>
 <p>Every action is sent to the server at once. The status line tells you how that goes:</p>
 <table><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>All sent</strong></td><td>Everything is on the server.</td></tr><tr><td><strong>{n} not sent</strong></td><td>Still sending.</td></tr><tr><td><strong>Offline · {n} not sent</strong></td><td>No connection; actions wait on this device and are sent when the connection is back. Keep the page open.</td></tr><tr><td><strong>{n} refused by the server</strong></td><td>The server did not accept some actions (for example the bout was already finished elsewhere). Press <strong>OK</strong>; anything listed under <em>Not applied</em> must be entered again if it still matters.</td></tr></tbody></table>
@@ -196,19 +196,19 @@
 </section>
 <section class="topic" id="t-score-keeper-bout">
 <h3>Scoring a bout</h3>
-<figure class="shot phone"><img src="screenshots/sk-bout.png" alt="A bout before the start." loading="lazy"><figcaption>A bout before the start.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-bout.png" alt="A bout before the start." decoding="async"><figcaption>A bout before the start.</figcaption></figure>
 <p>The bout screen shows the clock, both fighters in their colours with their score, and the big action buttons. At the top: the bout number, <strong>Screen awake</strong> (the app keeps the screen on), <strong>Swap colors</strong>, the sync status, <strong>Undo</strong> and <strong>Back to ring</strong>.</p>
 <ol class="steps"><li>Press <strong>Start</strong> when the referee starts the bout. The clock runs.</li><li>For every exchange press <strong>Hit</strong> and enter what happened (below).</li><li>Give warnings with <strong>Warning</strong>.</li><li>When the bout is over, press <strong>End match</strong>.</li></ol>
-<figure class="shot phone"><img src="screenshots/sk-bout-running.png" alt="A running bout: Hit, Warning, Timeout and End match." loading="lazy"><figcaption>A running bout: Hit, Warning, Timeout and End match.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-bout-running.png" alt="A running bout: Hit, Warning, Timeout and End match." decoding="async"><figcaption>A running bout: Hit, Warning, Timeout and End match.</figcaption></figure>
 <h4 id="t-score-keeper-bout-recording-an-exchange">Recording an exchange</h4>
 <p><strong>Hit</strong> opens the score dialog. For each fighter choose <strong>No score</strong>, a number of points, or <strong>Low quality</strong>. The button at the bottom changes with your choice:</p>
 <ul><li>Nobody scored: <strong>No score</strong>.</li><li>One fighter scored: <strong>Hit</strong>.</li><li>Both scored: <strong>First</strong> (under the fighter who hit first, the other is the after-blow) or <strong>Double</strong>. When the rules don't allow after-blows, only <strong>Double</strong>.</li></ul>
 <p><strong>Cancel</strong> closes the dialog without recording anything.</p>
-<figure class="shot phone"><img src="screenshots/sk-hit-dialog-chosen.png" alt="The score dialog with 2 points chosen for the left fighter." loading="lazy"><figcaption>The score dialog with 2 points chosen for the left fighter.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-hit-dialog-chosen.png" alt="The score dialog with 2 points chosen for the left fighter." decoding="async"><figcaption>The score dialog with 2 points chosen for the left fighter.</figcaption></figure>
 <h4 id="t-score-keeper-bout-warnings">Warnings</h4>
 <p><strong>Warning</strong> walks you through three steps:</p>
 <ol class="steps"><li><strong>Choose fighter</strong>.</li><li><strong>Choose warning</strong>, for example <em>Warning</em> or <em>Ring out</em> (the list comes from the ruleset).</li><li><strong>Choose penalty</strong>: the points to deduct (0 or more), then <strong>Register warning</strong> and confirm. Some warnings also offer <strong>Disqualify</strong>.</li></ol>
-<figure class="shot phone"><img src="screenshots/sk-warning-confirm.png" alt="Step 3 of a warning: the points to deduct." loading="lazy"><figcaption>Step 3 of a warning: the points to deduct.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-warning-confirm.png" alt="Step 3 of a warning: the points to deduct." decoding="async"><figcaption>Step 3 of a warning: the points to deduct.</figcaption></figure>
 <p>The bout screen shows the warnings per fighter (<strong>Warnings 0–1</strong>).</p>
 <h4 id="t-score-keeper-bout-undo">Undo</h4>
 <p><strong>Undo</strong> takes back the last recorded action. Use it right away when a wrong button was pressed.</p>
@@ -223,13 +223,13 @@
 <p>The big clock button under <strong>Hit</strong> and <strong>Warning</strong> is the only way to stop the clock, and every stop is a <strong>timeout</strong>, whoever asked for it.</p>
 <ol class="steps"><li>Press <strong>Timeout</strong>: the clock pauses and the timeout starts. The button now reads <strong>Continue</strong>.</li><li>Press <strong>Continue</strong>: the timeout ends and the clock runs again.</li></ol>
 <p>The next exchange and finishing the bout also end a timeout. A timeout has no set length.</p>
-<figure class="shot phone"><img src="screenshots/sk-timeout.png" alt="During a timeout the button reads Continue." loading="lazy"><figcaption>During a timeout the button reads Continue.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-timeout.png" alt="During a timeout the button reads Continue." decoding="async"><figcaption>During a timeout the button reads Continue.</figcaption></figure>
 <h4 id="t-score-keeper-clock-and-timeout-what-the-screens-show">What the screens show</h4>
 <ul><li>The hall screen's clock shows <strong>Timeout</strong> at once, without a time.</li><li>The screen keeps the score view for the first 5 seconds, so short pauses between exchanges never change the view. After 5 seconds it switches to its timeout content (with the default settings that is the same score view with &quot;Timeout&quot;).</li></ul>
-<figure class="shot"><img src="screenshots/display-hall-timeout.png" alt="The hall scoreboard during a timeout." loading="lazy"><figcaption>The hall scoreboard during a timeout.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-hall-timeout.png" alt="The hall scoreboard during a timeout." decoding="async"><figcaption>The hall scoreboard during a timeout.</figcaption></figure>
 <h4 id="t-score-keeper-clock-and-timeout-time-up">Time up</h4>
 <p>When the time runs out the clock shows <strong>0:00</strong>. Pressing the clock button then starts no timeout (also not during a break between rounds). If the rules give an extension or sudden death, the clock continues with that; in sudden death the hall screen counts on in red below zero (−0:07, −0:08 …). Otherwise press <strong>End match</strong>.</p>
-<figure class="shot phone"><img src="screenshots/sk-time-up.png" alt="The bout at time up." loading="lazy"><figcaption>The bout at time up.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/sk-time-up.png" alt="The bout at time up." decoding="async"><figcaption>The bout at time up.</figcaption></figure>
 </section>
 <section class="topic" id="t-referee-approval">
 <h3>Approving a competition bout</h3>
@@ -255,7 +255,7 @@
 <section class="topic" id="t-displays-page">
 <h3>Setting up screens (Displays)</h3>
 <p>The Event's <strong>Displays</strong> page (Event page → <strong>Displays</strong>) manages every screen in the hall. Each screen opens from its own secret link, without signing in, and follows its ring by itself.</p>
-<figure class="shot"><img src="screenshots/ea-displays.png" alt="The Displays page: screens with their link and status, the add form and the logos." loading="lazy"><figcaption>The Displays page: screens with their link and status, the add form and the logos.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-displays.png" alt="The Displays page: screens with their link and status, the add form and the logos." decoding="async"><figcaption>The Displays page: screens with their link and status, the add form and the logos.</figcaption></figure>
 <h4 id="t-displays-page-add-a-screen">Add a screen</h4>
 <ol class="steps"><li>Under <strong>Add a screen</strong> enter a <strong>Name</strong>, for example &quot;Ring B scoreboard&quot;.</li><li>Choose the <strong>Kind</strong>: <strong>Hall</strong> (a TV or projector in the hall) or <strong>Overlay</strong> (for OBS, transparent background).</li><li>Choose the <strong>Ring</strong> (an arena), or <strong>Free (label only)</strong> for a screen that isn't tied to a ring.</li><li>Press <strong>Add screen</strong>. The screen appears with <strong>Open</strong>, its <strong>Screen link</strong> with <strong>Copy link</strong>, and a QR code.</li></ol>
 <p>Open the link on the device that drives the screen (a mini-PC, smart TV browser, laptop, or OBS). The page shows <strong>Connected</strong> and <strong>Last seen</strong> for every screen, so you can check from the desk that all screens are up.</p>
@@ -269,18 +269,18 @@
 <h3>Hall scoreboard</h3>
 <p>A <strong>hall</strong> screen tied to a ring follows that ring all day, also when several tournaments use the arena. It needs no attention once the link is open.</p>
 <table><thead><tr><th>Ring state</th><th>The screen shows</th></tr></thead><tbody><tr><td>Before a bout</td><td>The Event banner with your logos and <strong>Next</strong> / <strong>After that</strong>: the next match and the one after.</td></tr><tr><td>Running</td><td>Banner, both names in the ring colours, the score, warnings, the phase (&quot;Pool Phase · Round 1 - Pools&quot;, &quot;Semi-final&quot; …) and the clock. It switches by itself when a bout starts.</td></tr><tr><td>Timeout</td><td>The clock shows <strong>Timeout</strong>; after 5 seconds the timeout content.</td></tr><tr><td>Bout ended</td><td>The <strong>Result</strong> for about 15 seconds, then back to the next matches.</td></tr><tr><td>Idle (no bouts)</td><td>The banner and the <strong>Schedule</strong>.</td></tr></tbody></table>
-<figure class="shot"><img src="screenshots/display-hall-oncall.png" alt="Before a bout: banner, the current pairing and who's next." loading="lazy"><figcaption>Before a bout: banner, the current pairing and who's next.</figcaption></figure>
-<figure class="shot"><img src="screenshots/display-hall-running.png" alt="A running bout on the hall scoreboard." loading="lazy"><figcaption>A running bout on the hall scoreboard.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-hall-oncall.png" alt="Before a bout: banner, the current pairing and who's next." decoding="async"><figcaption>Before a bout: banner, the current pairing and who's next.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-hall-running.png" alt="A running bout on the hall scoreboard." decoding="async"><figcaption>A running bout on the hall scoreboard.</figcaption></figure>
 <p>The clock counts down smoothly. In <strong>sudden death</strong> it shows negative time in red and counts on. Long names get smaller or are cut off with &quot;…&quot; instead of overlapping. The layout fits 16:9 and 4:3 screens.</p>
 <p>A <strong>free</strong> screen (not tied to a ring) shows the banner with the coming matches and schedule, never a running bout.</p>
-<figure class="shot"><img src="screenshots/display-hall-free.png" alt="A free hall screen: who fights next." loading="lazy"><figcaption>A free hall screen: who fights next.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-hall-free.png" alt="A free hall screen: who fights next." decoding="async"><figcaption>A free hall screen: who fights next.</figcaption></figure>
 <h4 id="t-hall-scoreboard-connection-lost">Connection lost</h4>
 <p>If the screen can't reach the server for 5 seconds it says <strong>Connection lost</strong> but keeps showing the last data. It recovers by itself when the server is back. Don't close the page.</p>
 </section>
 <section class="topic" id="t-obs-overlay">
 <h3>OBS overlay</h3>
 <p>An <strong>Overlay</strong> screen is made for streaming software such as OBS. Its background is transparent: a slim top bar (banner, phase, clock) and a score bar at the bottom, with the middle left free for the camera picture.</p>
-<figure class="shot"><img src="screenshots/display-overlay.png" alt="The OBS overlay of Arena B over a transparent background." loading="lazy"><figcaption>The OBS overlay of Arena B over a transparent background.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-overlay.png" alt="The OBS overlay of Arena B over a transparent background." decoding="async"><figcaption>The OBS overlay of Arena B over a transparent background.</figcaption></figure>
 <h4 id="t-obs-overlay-add-it-to-obs">Add it to OBS</h4>
 <ol class="steps"><li>On the Displays page add a screen with <strong>Kind</strong> <strong>Overlay</strong> and the ring you stream; copy its <strong>Screen link</strong>.</li><li>In OBS add a <strong>Browser</strong> source, paste the link as URL and set the size to <strong>1920 × 1080</strong>.</li><li>Put the browser source above your camera source.</li></ol>
 <p>The overlay follows the ring like a hall screen: it shows the running bout, a timeout, the result, and the next match between bouts.</p>
@@ -290,18 +290,18 @@
 <section class="topic" id="t-competition-admin-overview">
 <h3>Rating competitions: the admin app</h3>
 <p>A <strong>rating competition</strong> is a season-long ranking: fighters join, fight bouts whenever they meet, and every approved bout changes their <strong>rating</strong>. New fighters start at 1000 and are <strong>provisional</strong> for their first bouts.</p>
-<figure class="shot"><img src="screenshots/ca-home.png" alt="Competition admin: competitions grouped by status." loading="lazy"><figcaption>Competition admin: competitions grouped by status.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-home.png" alt="Competition admin: competitions grouped by status." decoding="async"><figcaption>Competition admin: competitions grouped by status.</figcaption></figure>
 <p>The home page groups your competitions by status: <strong>Draft</strong>, <strong>Registration open</strong>, <strong>Running</strong>, <strong>Closed</strong> and <strong>Archived</strong> (<strong>Show archived</strong> reveals those). <strong>Needs you</strong> in the top bar lists what waits for you; see <a href="#t-needs-you-and-objections">Needs you and objections</a>.</p>
 <h4 id="t-competition-admin-overview-create-a-competition">Create a competition</h4>
 <ol class="steps"><li>Press <strong>+ New competition</strong>.</li><li>Enter the <strong>Name</strong>, a <strong>Short name for links</strong> and the <strong>Date</strong>, then <strong>Create</strong>.</li><li>Set it up in <strong>Settings</strong> and open registration; see <a href="#t-competition-settings">Competition settings</a>.</li></ol>
 <h4 id="t-competition-admin-overview-participants">Participants</h4>
-<figure class="shot"><img src="screenshots/ca-participants.png" alt="The Participants tab: the standings with ratings." loading="lazy"><figcaption>The Participants tab: the standings with ratings.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-participants.png" alt="The Participants tab: the standings with ratings." decoding="async"><figcaption>The Participants tab: the standings with ratings.</figcaption></figure>
 <p>The <strong>Participants</strong> tab is the standings: position, fighter, rating, number of bouts with wins–draws–losses, and warnings. <strong>Search</strong> filters the list. Click a fighter for their history: rating, totals and every bout, newest first.</p>
 <p>The competition also has the tabs <strong>Board</strong> (see <a href="#t-board">The board</a>) and <strong>Settings</strong>.</p>
 </section>
 <section class="topic" id="t-competition-settings">
 <h3>Competition settings</h3>
-<figure class="shot"><img src="screenshots/ca-settings.png" alt="The Settings tab of a competition." loading="lazy"><figcaption>The Settings tab of a competition.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-settings.png" alt="The Settings tab of a competition." decoding="async"><figcaption>The Settings tab of a competition.</figcaption></figure>
 <h4 id="t-competition-settings-lifecycle">Lifecycle</h4>
 <p><strong>Now: {status}</strong> with the next step: <strong>Open registration</strong>, <strong>Start the competition</strong>, <strong>Close the competition</strong>, <strong>Reopen</strong> or <strong>Archive</strong>. A draft is &quot;Not ready yet&quot; until it has a scope and a date.</p>
 <h4 id="t-competition-settings-details">Details</h4>
@@ -318,8 +318,8 @@
 <h3>Sign-ups and invite links</h3>
 <p>Fighters join in the participant app in one of two ways:</p>
 <ul><li><strong>Find a competition</strong>: the list <strong>Open to join</strong> shows competitions open to their club.</li><li><strong>Invite link</strong>: the organiser shares the link or QR code from Settings → <strong>Invite link</strong>.</li></ul>
-<figure class="shot"><img src="screenshots/ca-invite.png" alt="Settings → Invite link with Copy link and the QR code." loading="lazy"><figcaption>Settings → Invite link with Copy link and the QR code.</figcaption></figure>
-<figure class="shot phone"><img src="screenshots/pa-invite.png" alt="Opening the invite link in the participant app." loading="lazy"><figcaption>Opening the invite link in the participant app.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-invite.png" alt="Settings → Invite link with Copy link and the QR code." decoding="async"><figcaption>Settings → Invite link with Copy link and the QR code.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-invite.png" alt="Opening the invite link in the participant app." decoding="async"><figcaption>Opening the invite link in the participant app.</figcaption></figure>
 <p>The fighter presses <strong>Join</strong>. If the organiser accepts sign-ups by hand, the fighter sees &quot;Waiting for the organiser to accept you.&quot; and the organiser finds the sign-up under <strong>Needs you → Sign-ups to accept</strong> with <strong>Accept</strong> and <strong>Decline</strong>. Fighters can <strong>Withdraw request</strong> while waiting, and <strong>Leave</strong> later (their bouts stay in the history).</p>
 <p>Messages a fighter may see: the competition is full, can't be joined right now, isn't open to their club, or the invite link no longer works (ask the organiser for a new one).</p>
 </section>
@@ -340,7 +340,7 @@
 <section class="topic" id="t-board">
 <h3>The board</h3>
 <p>The <strong>Board</strong> is the competition's notice board.</p>
-<figure class="shot"><img src="screenshots/ca-board.png" alt="The Board tab in Competition admin, with a pinned post." loading="lazy"><figcaption>The Board tab in Competition admin, with a pinned post.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-board.png" alt="The Board tab in Competition admin, with a pinned post." decoding="async"><figcaption>The Board tab in Competition admin, with a pinned post.</figcaption></figure>
 <p>For admins:</p>
 <ol class="steps"><li>Write the post in <strong>Write a post for the board</strong>.</li><li>Choose <strong>For</strong>: <strong>Participants</strong> or <strong>Public</strong> (visible to everyone who can see the competition).</li><li>Press <strong>Post</strong>.</li></ol>
 <p><strong>Pin</strong> moves a post to the top with <strong>Pinned</strong>; <strong>Unpin</strong> undoes it. <strong>Delete</strong> asks for confirmation and can't be undone. Posts can't be edited: delete and post again.</p>
@@ -367,21 +367,21 @@
 </section>
 <section class="topic" id="t-participant-account">
 <h3>Your account in the participant app</h3>
-<figure class="shot phone"><img src="screenshots/pa-signin.png" alt="Sign in, or create an account." loading="lazy"><figcaption>Sign in, or create an account.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-signin.png" alt="Sign in, or create an account." decoding="async"><figcaption>Sign in, or create an account.</figcaption></figure>
 <h4 id="t-participant-account-create-an-account">Create an account</h4>
 <ol class="steps"><li>Press <strong>No account yet? Create one</strong>.</li><li>Enter your <strong>Name</strong>, <strong>Username</strong> and <strong>Password</strong>, and <strong>Choose your club</strong>.</li><li>Press <strong>Create account</strong>. You are signed in.</li></ol>
-<figure class="shot phone"><img src="screenshots/pa-signup.png" alt="Creating an account." loading="lazy"><figcaption>Creating an account.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-signup.png" alt="Creating an account." decoding="async"><figcaption>Creating an account.</figcaption></figure>
 <h4 id="t-participant-account-home">Home</h4>
 <p>The bottom bar has <strong>Home</strong>, <strong>Competitions</strong> and <strong>Profile</strong>. <strong>Home</strong> shows <strong>My competitions</strong> with your rank and rating, and your <strong>To do</strong> list. Not in a competition yet? Use <strong>Find a competition</strong>.</p>
-<figure class="shot phone"><img src="screenshots/pa-home-joined.png" alt="Home with one competition: rank #2, rating 1000." loading="lazy"><figcaption>Home with one competition: rank #2, rating 1000.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-home-joined.png" alt="Home with one competition: rank #2, rating 1000." decoding="async"><figcaption>Home with one competition: rank #2, rating 1000.</figcaption></figure>
 <h4 id="t-participant-account-profile">Profile</h4>
 <p><strong>Profile</strong> shows your name, username and club (&quot;Ask an organiser if your name or club is wrong.&quot;), the <strong>Language</strong>, <strong>Notifications</strong> (see <a href="#t-participant-notifications">Notifications</a>) and <strong>Sign out</strong>.</p>
-<figure class="shot phone"><img src="screenshots/pa-profile.png" alt="The profile page." loading="lazy"><figcaption>The profile page.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-profile.png" alt="The profile page." decoding="async"><figcaption>The profile page.</figcaption></figure>
 </section>
 <section class="topic" id="t-participant-bouts-and-objections">
 <h3>Bouts, objections and the board</h3>
 <p>Open a competition from <strong>Home</strong> or <strong>Competitions</strong>. Its page shows the status, who may take part, places, <strong>Leave</strong>, the <strong>Board</strong> and the <strong>Standings</strong>; tap a fighter for their bouts.</p>
-<figure class="shot phone"><img src="screenshots/pa-competition.png" alt="A competition page with the board and your results." loading="lazy"><figcaption>A competition page with the board and your results.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-competition.png" alt="A competition page with the board and your results." decoding="async"><figcaption>A competition page with the board and your results.</figcaption></figure>
 <h4 id="t-participant-bouts-and-objections-your-to-do-list">Your To do list</h4>
 <p>After a competition bout, Home shows it under <strong>To do</strong>:</p>
 <table><thead><tr><th>Item</th><th>What you can do</th></tr></thead><tbody><tr><td><strong>Check the result</strong></td><td><strong>Approve</strong>, or <strong>Object</strong> if the result is wrong.</td></tr><tr><td><strong>Your objection is under review</strong></td><td><strong>Withdraw objection</strong> (the result counts again).</td></tr><tr><td><strong>You refereed this bout</strong></td><td><strong>Approve as referee</strong>.</td></tr></tbody></table>

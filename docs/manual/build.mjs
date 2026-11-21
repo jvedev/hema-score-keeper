@@ -97,7 +97,7 @@ function markdown(body, ctx) {
     }
     if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)(?:\{([a-z ]+)\})?\s*$/.exec(line))) {
       const cls = m[3] ? ` ${m[3]}` : "";
-      out.push(`<figure class="shot${cls}"><img src="${m[2]}" alt="${escapeHtml(m[1])}" loading="lazy"><figcaption>${inline(m[1], ctx)}</figcaption></figure>`);
+      out.push(`<figure class="shot${cls}"><img src="${m[2]}" alt="${escapeHtml(m[1])}" decoding="async"><figcaption>${inline(m[1], ctx)}</figcaption></figure>`);
       i++;
       continue;
     }

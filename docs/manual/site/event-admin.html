@@ -50,18 +50,18 @@
 <p>Everybody signs in with a <strong>username</strong> and <strong>password</strong>. One account works in every app; what you may do depends on your role and on what you were given access to.</p>
 <table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><strong>System admin</strong></td><td>Everything, in every Event and competition. Created on the server (see <a href="complete.html#t-database-and-accounts">Accounts and the database</a>).</td></tr><tr><td><strong>Competition admin</strong></td><td>Create rating competitions and manage the ones they own or co-manage.</td></tr><tr><td><strong>User</strong></td><td>A fighter or volunteer account. Can be made admin of a tournament (Access tab), co-admin of a competition, or keep a ring at a table.</td></tr></tbody></table>
 <ul><li><strong>Event-admin</strong> and <strong>Competition admin</strong> show a sign-in form when you open them. The top bar shows who is signed in and has <strong>Sign out</strong>.</li><li><strong>Score-keeper</strong>: a ring link asks you to sign in to keep that ring; a competition bout asks you to sign in to record it.</li><li><strong>Participant app</strong>: fighters create their own account with <strong>Create account</strong> (name, username, password, club). See <a href="complete.html#t-participant-account">Your account in the participant app</a>.</li><li><strong>Display screens</strong> never ask for a sign-in: the secret screen link is the key.</li></ul>
-<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." loading="lazy"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." decoding="async"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
 <aside class="callout note"><p><strong>Note:</strong> The Event-admin and the standalone Competition admin keep separate sign-ins. When you jump from one to the other you may have to sign in again.</p></aside>
 </section>
 <h2 class="part" id="p-event">Events</h2>
 <section class="topic" id="t-event-overview">
 <h3>Events</h3>
 <p>An <strong>Event</strong> is one gathering, for example a weekend championship. It owns the arenas, the day planning, the rulesets, the hall screens, and any number of tournaments and rating competitions.</p>
-<figure class="shot"><img src="screenshots/ea-events.png" alt="The Events page lists every Event you can manage." loading="lazy"><figcaption>The Events page lists every Event you can manage.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-events.png" alt="The Events page lists every Event you can manage." decoding="async"><figcaption>The Events page lists every Event you can manage.</figcaption></figure>
 <h4 id="t-event-overview-create-an-event">Create an Event</h4>
 <ol class="steps"><li>Open Event-admin and press <strong>New event</strong>.</li><li>Enter the <strong>Event name</strong> and choose a <strong>Default ruleset</strong> (or <em>No default ruleset</em>).</li><li>Press <strong>Create event</strong>. The Event's card appears on the Events page; click it to open the Event.</li></ol>
 <h4 id="t-event-overview-the-event-page">The Event page</h4>
-<figure class="shot"><img src="screenshots/ea-event-overview.png" alt="The Event page with its tournaments and rating competitions." loading="lazy"><figcaption>The Event page with its tournaments and rating competitions.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-event-overview.png" alt="The Event page with its tournaments and rating competitions." decoding="async"><figcaption>The Event page with its tournaments and rating competitions.</figcaption></figure>
 <ul><li><strong>Event planning</strong>, <strong>Rulesets</strong> and <strong>Displays</strong> (top right) open the Event's planning, rulesets and hall screens.</li><li><strong>Tournaments</strong>: one card per tournament with its number of participants and stages. <strong>New tournament</strong> adds one; see <a href="#t-tournament-create">Tournaments</a>.</li><li><strong>Rating competitions</strong>: competitions that are part of this Event. <strong>Add competition</strong> creates a new one or attaches an existing one; see <a href="#t-competitions-in-event-admin">Rating competitions inside an Event</a>.</li><li>The arena count shows how many arenas the Event has; see <a href="#t-event-arenas">Arenas and fighter colours</a>.</li><li>The breadcrumb at the top (Events / Event / …) and the Event selector in the top bar take you back up or to another Event.</li></ul>
 </section>
 <section class="topic" id="t-event-arenas">
@@ -75,7 +75,7 @@
 <section class="topic" id="t-event-planning">
 <h3>Event planning</h3>
 <p><strong>Event planning</strong> lays out the day: time slots (rows) and arenas (columns). You drag tournament stages into a time slot on an arena; the stage's pools are then fought there.</p>
-<figure class="shot"><img src="screenshots/ea-planning.png" alt="Event planning: a time slot with the Pool Phase placed on Arena A and Arena B." loading="lazy"><figcaption>Event planning: a time slot with the Pool Phase placed on Arena A and Arena B.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-planning.png" alt="Event planning: a time slot with the Pool Phase placed on Arena A and Arena B." decoding="async"><figcaption>Event planning: a time slot with the Pool Phase placed on Arena A and Arena B.</figcaption></figure>
 <h4 id="t-event-planning-set-up-time-slots">Set up time slots</h4>
 <ol class="steps"><li>Set the <strong>Start time</strong> of the day and press <strong>Save start time</strong>.</li><li>Add a time slot: <strong>Duration (min.)</strong>, a <strong>Label</strong> (for example &quot;Round 1 - Pools&quot;), a <strong>Color</strong>, and tick <strong>Break</strong> for a pause. Press <strong>Add time slot</strong>.</li><li>Choose the <strong>Active time slot</strong>: the one that is being fought now.</li></ol>
 <h4 id="t-event-planning-place-stages-on-arenas">Place stages on arenas</h4>
@@ -86,7 +86,7 @@
 <section class="topic" id="t-rulesets">
 <h3>Rulesets</h3>
 <p>A <strong>ruleset</strong> describes how bouts are scored and how the tournament advances. The Event has a default ruleset; a tournament and each stage can use another one.</p>
-<figure class="shot"><img src="screenshots/ea-rulesets.png" alt="The Rulesets page of an Event." loading="lazy"><figcaption>The Rulesets page of an Event.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-rulesets.png" alt="The Rulesets page of an Event." decoding="async"><figcaption>The Rulesets page of an Event.</figcaption></figure>
 <ul><li><strong>+</strong> creates a ruleset, <strong>✎</strong> edits one, <strong>Refresh</strong> reloads the list.</li><li>A ruleset has <strong>versions</strong>. Once matches use a version it is <strong>Locked</strong>: changing it makes a new version, so finished results never change underneath you.</li><li>The penalty rules list the warnings a table can give and how many points each may deduct (see <a href="complete.html#t-score-keeper-bout">Scoring a bout</a>).</li></ul>
 <h4 id="t-rulesets-elimination-bracket-settings">Elimination bracket settings</h4>
 <p>The section <strong>Elimination bracket</strong> sets how a bracket is filled from the pools:</p>
@@ -100,7 +100,7 @@
 <h4 id="t-tournament-create-create-a-tournament">Create a tournament</h4>
 <ol class="steps"><li>On the Event page press <strong>New tournament</strong>.</li><li>Enter its name and press the create button. The tournament gets the Event's ruleset unless you choose another.</li><li>A new tournament starts with two stages: <strong>Pools</strong> and <strong>Elimination</strong>.</li></ol>
 <h4 id="t-tournament-create-the-tournament-page">The tournament page</h4>
-<figure class="shot"><img src="screenshots/ea-tournament-overview.png" alt="The tournament overview with its Next step." loading="lazy"><figcaption>The tournament overview with its Next step.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-overview.png" alt="The tournament overview with its Next step." decoding="async"><figcaption>The tournament overview with its Next step.</figcaption></figure>
 <p>The top shows the ruleset, the number of participants and stages, and the current stage. <strong>Edit tournament</strong> changes the name and the ruleset (<em>Use the event's ruleset</em> or another one); the breadcrumb follows the new name.</p>
 <p>The <strong>Overview</strong> tab tells you the <strong>Next step</strong> in plain words, for example &quot;8 of 12 matches fought in Pool Phase.&quot; with a button to go there (<strong>Open stages</strong>, <strong>Open live results</strong>). Other possible steps: add the first stage, choose the stage to start with, schedule the pools in Event planning, move on to the next stage, or &quot;All stages are done.&quot;</p>
 <table><thead><tr><th>Tab</th><th>What it is for</th></tr></thead><tbody><tr><td><strong>Overview</strong></td><td>Next step and key facts.</td></tr><tr><td><strong>Participants</strong></td><td>Fighters and volunteers; see <a href="#t-participants">Participants</a>.</td></tr><tr><td><strong>Stages</strong></td><td>Pools and brackets, matches and results; see <a href="#t-stages">Stages</a>.</td></tr><tr><td><strong>Officials</strong></td><td>Judges, jury and table per stage; see <a href="#t-officials-and-access">Officials and access</a>.</td></tr><tr><td><strong>Access</strong></td><td>Tournament administrators.</td></tr><tr><td><strong>Live results</strong></td><td>Live scoring, ring links, ring rules and results; see <a href="#t-live-results-and-ring-links">Live scoring and ring links</a>.</td></tr></tbody></table>
@@ -108,7 +108,7 @@
 <section class="topic" id="t-participants">
 <h3>Participants</h3>
 <p>The <strong>Participants</strong> tab lists everybody in the tournament with their seed, name and role: <strong>Fighter</strong>, <strong>Volunteer</strong>, or <strong>Fighter and volunteer</strong>.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-participants.png" alt="The Participants tab." loading="lazy"><figcaption>The Participants tab.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-participants.png" alt="The Participants tab." decoding="async"><figcaption>The Participants tab.</figcaption></figure>
 <h4 id="t-participants-add-people">Add people</h4>
 <ul><li><strong>Add participant</strong>: enter the name; tick <strong>Also register as volunteer</strong> for someone who also helps (judge, jury, table).</li><li><strong>Bulk import</strong>: paste names, one per line. Names that are already in the tournament are skipped. What you typed survives switching tabs.</li></ul>
 <h4 id="t-participants-edit-a-participant">Edit a participant</h4>
@@ -120,17 +120,17 @@
 <h3>Officials and access</h3>
 <h4 id="t-officials-and-access-officials">Officials</h4>
 <p>The <strong>Officials</strong> tab lists the officials per stage. Officials come from the tournament's volunteers.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-officials.png" alt="The Officials tab: officials per stage." loading="lazy"><figcaption>The Officials tab: officials per stage.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-officials.png" alt="The Officials tab: officials per stage." decoding="async"><figcaption>The Officials tab: officials per stage.</figcaption></figure>
 <ol class="steps"><li>Under a stage press <strong>Add official</strong>.</li><li>Choose the participant and the <strong>Role</strong>: <strong>Judge</strong>, <strong>Jury</strong> or <strong>Table</strong>.</li><li>Press <strong>Add official</strong>. <strong>Remove</strong> takes an official off the stage again.</li></ol>
 <p>Stages must exist before you can assign officials. If nobody is listed, register people as volunteers on the Participants tab first.</p>
 <h4 id="t-officials-and-access-access">Access</h4>
 <p>The <strong>Access</strong> tab lists the <strong>Tournament administrators</strong>: accounts that may manage this tournament. <strong>Add admin</strong>, choose a user and confirm; <strong>Remove</strong> asks for confirmation. System admins and the Event's admins always have access.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-access.png" alt="The Access tab." loading="lazy"><figcaption>The Access tab.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-access.png" alt="The Access tab." decoding="async"><figcaption>The Access tab.</figcaption></figure>
 </section>
 <section class="topic" id="t-stages">
 <h3>Stages</h3>
 <p>A tournament is fought in <strong>stages</strong> in a fixed order, for example <em>Pools → Elimination</em>. The <strong>Stages</strong> tab shows the stage path with each stage marked <strong>Done</strong>, <strong>Current</strong> or <strong>To come</strong>, and a page per stage.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-stages.png" alt="The Stages tab: the stage path, the stage's settings, arenas, officials and pool results." loading="lazy"><figcaption>The Stages tab: the stage path, the stage's settings, arenas, officials and pool results.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-stages.png" alt="The Stages tab: the stage path, the stage's settings, arenas, officials and pool results." decoding="async"><figcaption>The Stages tab: the stage path, the stage's settings, arenas, officials and pool results.</figcaption></figure>
 <h4 id="t-stages-create-or-edit-a-stage">Create or edit a stage</h4>
 <ol class="steps"><li>Press <strong>New stage</strong> (or <strong>Edit</strong> on a stage).</li><li>Fill in the <strong>Stage name</strong> and the <strong>Type</strong>: <strong>Pool</strong>, <strong>Elimination</strong>, <strong>Semi-final</strong>, <strong>Final</strong> or <strong>Bronze final</strong>.</li><li>Choose the <strong>Ruleset</strong> (<em>Same as the tournament</em> unless the stage differs).</li><li>For pools: <strong>Fighters per pool</strong> with a minimum, a <strong>Preferred pool size</strong> and a maximum. The minimum may not be larger than the maximum and the preferred size must lie between them.</li><li>For an elimination stage: <strong>Fighters in the bracket</strong>, or leave it <em>Worked out from the pools</em>.</li><li><strong>Minutes between matches</strong>, then <strong>Create stage</strong> or <strong>Save</strong>.</li></ol>
 <p>If something is wrong the form tells you what and keeps what you typed. <strong>Delete</strong> asks for confirmation and cannot be undone.</p>
@@ -163,7 +163,7 @@
 <section class="topic" id="t-live-results-and-ring-links">
 <h3>Live scoring and ring links</h3>
 <p>The <strong>Live results</strong> tab connects the tournament to the tables. Each arena with planned bouts becomes a <strong>ring</strong>.</p>
-<figure class="shot"><img src="screenshots/ea-tournament-live-results.png" alt="The Live results tab: rings with their links, and the live results." loading="lazy"><figcaption>The Live results tab: rings with their links, and the live results.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-tournament-live-results.png" alt="The Live results tab: rings with their links, and the live results." decoding="async"><figcaption>The Live results tab: rings with their links, and the live results.</figcaption></figure>
 <h4 id="t-live-results-and-ring-links-switch-on-live-scoring">Switch on live scoring</h4>
 <p>Press <strong>Activate live tournament</strong> and confirm. This cannot be undone. The status then reads <strong>Live active</strong> with the number of rings and bouts.</p>
 <h4 id="t-live-results-and-ring-links-rings-and-links">Rings and links</h4>
@@ -180,7 +180,7 @@
 <section class="topic" id="t-displays-page">
 <h3>Setting up screens (Displays)</h3>
 <p>The Event's <strong>Displays</strong> page (Event page → <strong>Displays</strong>) manages every screen in the hall. Each screen opens from its own secret link, without signing in, and follows its ring by itself.</p>
-<figure class="shot"><img src="screenshots/ea-displays.png" alt="The Displays page: screens with their link and status, the add form and the logos." loading="lazy"><figcaption>The Displays page: screens with their link and status, the add form and the logos.</figcaption></figure>
+<figure class="shot"><img src="screenshots/ea-displays.png" alt="The Displays page: screens with their link and status, the add form and the logos." decoding="async"><figcaption>The Displays page: screens with their link and status, the add form and the logos.</figcaption></figure>
 <h4 id="t-displays-page-add-a-screen">Add a screen</h4>
 <ol class="steps"><li>Under <strong>Add a screen</strong> enter a <strong>Name</strong>, for example &quot;Ring B scoreboard&quot;.</li><li>Choose the <strong>Kind</strong>: <strong>Hall</strong> (a TV or projector in the hall) or <strong>Overlay</strong> (for OBS, transparent background).</li><li>Choose the <strong>Ring</strong> (an arena), or <strong>Free (label only)</strong> for a screen that isn't tied to a ring.</li><li>Press <strong>Add screen</strong>. The screen appears with <strong>Open</strong>, its <strong>Screen link</strong> with <strong>Copy link</strong>, and a QR code.</li></ol>
 <p>Open the link on the device that drives the screen (a mini-PC, smart TV browser, laptop, or OBS). The page shows <strong>Connected</strong> and <strong>Last seen</strong> for every screen, so you can check from the desk that all screens are up.</p>
