@@ -56,6 +56,18 @@ function signedIn(): void {
 }
 
 describe("ApiSession", () => {
+  it("a raw body keeps the content type the caller gives", async () => {
+    signedIn();
+    const seen: Array<string | null> = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit = {}) => {
+      seen.push(new Headers(init.headers).get("Content-Type"));
+      return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    await session.send("POST", "/logos", new Blob([new Uint8Array([1, 2])]), true, { headers: { "Content-Type": "image/png" } });
+    await session.send("POST", "/raw", new Blob([new Uint8Array([1])]));
+    expect(seen).toEqual(["image/png", "application/octet-stream"]);
+  });
+
   it("stores a session, maps the user and reads it back after a reload", () => {
     const stored = session.store(auth("a1", "r1"));
     expect(stored).toEqual({ accessToken: "a1", refreshToken: "r1", user: { id: "u1", name: "Eva", language: "nl" } });

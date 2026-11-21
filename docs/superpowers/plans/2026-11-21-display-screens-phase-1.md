@@ -359,3 +359,14 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   `docs/competition-deploy.md` "five apps", `.claude/launch.json` `display-live` (:5183) and
   `VITE_DISPLAY_URL` for `event-admin-live`. Verified: 13 app tests, typecheck, app build, deployment route check
   (5 apps). `npm run package:windows` not run (it installs packages).
+- **Task 7 done.** `<displays-view>` (`packages/ui/src/components/displays-view/`, subpath `@hema/ui/displays-view`):
+  screens with ring or "Free (label only)", kind tag, connected (seen < 60 s) and last seen, Open link, link + QR
+  (reuses `<invite-share>`), edit (name and ring), new link and delete (both `window.confirm`), add form (name, kind,
+  ring), logos with thumbnails, upload (type and 2 MB checked before sending) and delete; refreshes every 15 s; takes
+  an injectable `api` (`DisplaysApi`) and `now`. Event-admin: route `event-displays` (`/events/:id/displays`),
+  "Displays" button on the Event overview (`displays-requested`), breadcrumb, `VITE_DISPLAY_URL` for the screen
+  links in dev (default `<origin>/display`). `@hema/event-admin-api`: display types and 7 calls (logo upload sends
+  the raw file with its own `Content-Type`); the package got a `test` script and `vitest` devDependency (lockfile
+  line added by hand, no install). `@hema/api-session`: a raw body now keeps a `Content-Type` the caller gives
+  (test added). Verified: ui 483 (11 new), event-admin-api 3, api-session 31, ui/event-admin/event-admin-api
+  typechecks.

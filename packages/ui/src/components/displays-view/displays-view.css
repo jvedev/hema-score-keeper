@@ -1,0 +1,249 @@
+:host {
+  display: block;
+  color: var(--admin-text);
+  font-family: var(--admin-font-body);
+}
+
+.displays {
+  display: grid;
+  gap: 16px;
+  max-width: 1100px;
+}
+
+.displays-header h2 {
+  margin: 0;
+  font-family: var(--admin-font-display);
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.displays-header p,
+.muted {
+  margin: 4px 0 0;
+  color: var(--admin-muted);
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius);
+  background: var(--admin-surface);
+}
+
+.card h3,
+.add-form h4 {
+  margin: 0;
+  font-family: var(--admin-font-display);
+  font-size: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.screen-list,
+.logo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.screen-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-small);
+  background: var(--admin-raised);
+}
+
+.screen-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.screen-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.screen-name {
+  font-size: 16px;
+}
+
+.tag {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-line-strong);
+  color: var(--admin-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tag.kind-overlay {
+  color: var(--admin-accent);
+  border-color: var(--admin-accent);
+}
+
+.screen-ring {
+  color: var(--admin-muted);
+}
+
+.screen-state {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.screen-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--admin-muted);
+}
+
+.screen-status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--admin-line-strong);
+}
+
+.screen-status.connected {
+  color: var(--admin-positive);
+}
+
+.screen-status.connected .dot {
+  background: var(--admin-positive);
+}
+
+.screen-seen {
+  color: var(--admin-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.screen-link {
+  grid-column: 1 / -1;
+}
+
+.screen-link summary {
+  cursor: pointer;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+button,
+.open,
+select,
+input[type="text"] {
+  font: inherit;
+  color: var(--admin-text);
+  background: var(--admin-sunken);
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-small);
+  padding: 6px 12px;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+
+button,
+.open {
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+button.primary {
+  background: var(--admin-primary-bg);
+  color: var(--admin-primary-text);
+  border-color: var(--admin-primary-bg);
+  font-weight: 700;
+}
+
+button.danger {
+  color: var(--admin-danger);
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.add-form,
+.edit-form {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-line);
+}
+
+.edit-form {
+  grid-column: 1 / -1;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.add-form h4 {
+  flex-basis: 100%;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--admin-muted);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius-small);
+  background: var(--admin-raised);
+}
+
+.logo img {
+  height: 40px;
+  width: 80px;
+  object-fit: contain;
+  background: var(--admin-sunken);
+  border-radius: 4px;
+}
+
+.logo-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload input {
+  color: var(--admin-text);
+}
+
+.error {
+  margin: 0;
+  color: var(--admin-danger);
+}

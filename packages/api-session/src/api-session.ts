@@ -203,7 +203,9 @@ export class ApiSession<User> {
   #fetch(method: string, path: string, body: unknown, authenticated: boolean, extraHeaders?: Readonly<Record<string, string>>, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
     const raw = isRawBody(body);
-    if (body !== undefined) {
+    // A raw body (a file) may name its own type, e.g. image/png for a logo upload.
+    const typeGiven = Object.keys(headers).some((name) => name.toLowerCase() === "content-type");
+    if (body !== undefined && !(raw && typeGiven)) {
       headers["Content-Type"] = raw ? "application/octet-stream" : "application/json";
     }
     if (authenticated && this.#session) {

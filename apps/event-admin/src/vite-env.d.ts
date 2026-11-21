@@ -8,4 +8,6 @@ interface ImportMetaEnv {
    * (for example `http://localhost:5174/score-keeper`).
    */
   readonly VITE_SCORE_KEEPER_URL?: string;
+  /** The display app's address when it runs on its own dev server (default: this site's /display). */
+  readonly VITE_DISPLAY_URL?: string;
 }

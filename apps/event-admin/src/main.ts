@@ -4,6 +4,7 @@ import "@hema/ui/events-index-view";
 import "@hema/ui/event-overview-view";
 import "@hema/ui/tournament-workspace-view";
 import "@hema/ui/ruleset-view";
+import "@hema/ui/displays-view";
 import {
   parseEventAdminRoute,
   formatEventAdminRoute,
@@ -85,6 +86,9 @@ function renderRoute(): void {
       break;
     case "event-rulesets":
       renderEventRulesets(contentArea, route.eventId);
+      break;
+    case "event-displays":
+      renderEventDisplays(contentArea, route.eventId);
       break;
     case "not-found":
       renderNotFound(contentArea, route.path);
@@ -203,6 +207,16 @@ function renderBreadcrumbs(bar: HTMLElement, route: EventAdminRoute, isDutch: bo
       <span>/</span>
       <span>${escapeHtml(competitionName)}</span>
     `;
+  } else if (route.kind === "event-displays") {
+    const eventName = activeEvent?.id === route.eventId ? activeEvent.eventName : (isDutch ? "Evenement" : "Event");
+    const eventUrl = withAppBase(`/events/${encodeURIComponent(route.eventId)}`, baseUrl);
+    bar.innerHTML = `
+      <a href="${eventsUrl}" data-route>${eventsLabel}</a>
+      <span>/</span>
+      <a href="${eventUrl}" data-route>${escapeHtml(eventName)}</a>
+      <span>/</span>
+      <span>${isDutch ? "Schermen" : "Displays"}</span>
+    `;
   } else if (route.kind === "event-rulesets") {
     const eventName = activeEvent?.id === route.eventId ? activeEvent.eventName : (isDutch ? "Evenement" : "Event");
     const eventUrl = withAppBase(`/events/${encodeURIComponent(route.eventId)}`, baseUrl);
@@ -296,6 +310,10 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
 
     view.addEventListener("rulesets-requested", () => {
       navigateTo({ kind: "event-rulesets", eventId });
+    });
+
+    view.addEventListener("displays-requested", () => {
+      navigateTo({ kind: "event-displays", eventId });
     });
 
     view.addEventListener("tournament-create-requested", async (e: any) => {
@@ -459,6 +477,30 @@ function renderEventRulesets(container: HTMLElement, eventId: string): void {
         activeEvent = event;
         const session = api.currentSession();
         if (session) renderShell(session, { kind: "event-rulesets", eventId });
+      })
+      .catch(() => undefined);
+  }
+}
+
+/** Where screens open: the display app on this site, or `VITE_DISPLAY_URL` (a separate dev server). */
+function displayAppUrl(): string {
+  const configured = import.meta.env.VITE_DISPLAY_URL;
+  return typeof configured === "string" && configured !== "" ? configured : `${window.location.origin}/display`;
+}
+
+function renderEventDisplays(container: HTMLElement, eventId: string): void {
+  const view = document.createElement("displays-view");
+  view.setAttribute("display-url", displayAppUrl());
+  view.setAttribute("event-id", eventId);
+  container.replaceChildren(view);
+  // The breadcrumb shows the Event's name, which a direct link has not loaded yet.
+  if (activeEvent?.id !== eventId) {
+    void api
+      .getEvent(eventId)
+      .then((event) => {
+        activeEvent = event;
+        const session = api.currentSession();
+        if (session) renderShell(session, { kind: "event-displays", eventId });
       })
       .catch(() => undefined);
   }

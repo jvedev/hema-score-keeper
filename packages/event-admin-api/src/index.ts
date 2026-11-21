@@ -389,6 +389,63 @@ export interface ApiEvent {
   colors: ApiEventColor[];
 }
 
+export type ApiDisplayKind = "HALL" | "OVERLAY";
+
+/** A display screen (hall scoreboard or OBS overlay); `token` is its secret link. */
+export interface ApiDisplayScreen {
+  id: string;
+  eventId: string;
+  name: string;
+  kind: ApiDisplayKind;
+  /** The arena (ring) it follows; null for a free screen. */
+  arenaId: string | null;
+  arenaName: string | null;
+  token: string;
+  settings: Record<string, unknown>;
+  lastSeenAt: string | null;
+  createdAt: string;
+  /** Per ring state: the view or collection shown. */
+  rules: Record<string, { type: "VIEW" | "COLLECTION"; id: string }>;
+}
+
+export interface ApiDisplayView {
+  id: string;
+  templateKey: string | null;
+  name: string;
+  kind: ApiDisplayKind;
+  layout: unknown;
+}
+
+export interface ApiDisplayCollection {
+  id: string;
+  templateKey: string | null;
+  name: string;
+  items: { viewId: string; seconds: number }[];
+}
+
+export interface ApiEventLogo {
+  id: string;
+  fileName: string;
+  contentType: string;
+  bytes: number;
+  createdAt: string;
+  /** Public URL (no sign-in), relative to the site. */
+  url: string;
+}
+
+export interface ApiDisplays {
+  screens: ApiDisplayScreen[];
+  views: ApiDisplayView[];
+  collections: ApiDisplayCollection[];
+  logos: ApiEventLogo[];
+}
+
+export interface ApiDisplayScreenUpdate {
+  name?: string;
+  arenaId?: string | null;
+  rules?: Record<string, { type: "VIEW" | "COLLECTION"; id: string }>;
+}
+
 export interface ApiEventMutationResult {
   id: string;
   eventName: string;
@@ -626,6 +683,16 @@ export interface ApiClient {
   listRounds(): Promise<ApiRound[]>;
   listMatches(): Promise<ApiMatch[]>;
   completeMatch(id: string, body: ApiMatchCompletionInput): Promise<ApiMatch>;
+  /** The Event's screens, views, collections and logos (the first call seeds the default views). */
+  getDisplays(eventId: string): Promise<ApiDisplays>;
+  createDisplayScreen(eventId: string, body: { name: string; kind: ApiDisplayKind; arenaId: string | null }): Promise<ApiDisplayScreen>;
+  updateDisplayScreen(id: string, body: ApiDisplayScreenUpdate): Promise<ApiDisplayScreen>;
+  deleteDisplayScreen(id: string): Promise<void>;
+  /** A new secret link; the old one stops working. */
+  rotateDisplayScreenToken(id: string): Promise<ApiDisplayScreen>;
+  /** Sends the file as it is (PNG, JPEG or WebP, at most 2 MB). */
+  uploadLogo(eventId: string, file: Blob, fileName: string): Promise<ApiEventLogo>;
+  deleteLogo(id: string): Promise<void>;
 }
 
 const defaultBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
@@ -847,6 +914,17 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
         method: "POST",
         body,
       }),
+    getDisplays: (eventId) => requestJson<ApiDisplays>(baseUrl, `/events/${encodeURIComponent(eventId)}/displays`),
+    createDisplayScreen: (eventId, body) =>
+      requestJson<ApiDisplayScreen>(baseUrl, `/events/${encodeURIComponent(eventId)}/display-screens`, { method: "POST", body }),
+    updateDisplayScreen: (id, body) => requestJson<ApiDisplayScreen>(baseUrl, `/display-screens/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+    deleteDisplayScreen: (id) => requestJson<void>(baseUrl, `/display-screens/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    rotateDisplayScreenToken: (id) => requestJson<ApiDisplayScreen>(baseUrl, `/display-screens/${encodeURIComponent(id)}/rotate-token`, { method: "POST", body: {} }),
+    uploadLogo: (eventId, file, fileName) =>
+      apiSession.send<ApiEventLogo>("POST", `/events/${encodeURIComponent(eventId)}/logos?fileName=${encodeURIComponent(fileName)}`, file, true, {
+        headers: { "Content-Type": file.type },
+      }),
+    deleteLogo: (id) => requestJson<void>(baseUrl, `/logos/${encodeURIComponent(id)}`, { method: "DELETE" }),
   };
 }
 

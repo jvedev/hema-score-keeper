@@ -13,6 +13,7 @@ export type EventAdminRoute =
   | { kind: "competition-workspace"; eventId: string; competitionId: string; view?: CompetitionWorkspaceView }
   | { kind: "event-planning"; eventId: string }
   | { kind: "event-rulesets"; eventId: string }
+  | { kind: "event-displays"; eventId: string }
   | { kind: "not-found"; path: string };
 
 export function parseEventAdminRoute(pathname: string, baseUrl?: string): EventAdminRoute {
@@ -35,6 +36,10 @@ export function parseEventAdminRoute(pathname: string, baseUrl?: string): EventA
 
   if (parts.length === 3 && parts[0] === "events" && parts[1] && parts[2] === "rulesets") {
     return { kind: "event-rulesets", eventId: parts[1] };
+  }
+
+  if (parts.length === 3 && parts[0] === "events" && parts[1] && parts[2] === "displays") {
+    return { kind: "event-displays", eventId: parts[1] };
   }
 
   if (parts.length === 3 && parts[0] === "events" && parts[1] && parts[2] === "planning") {
@@ -91,6 +96,9 @@ export function formatEventAdminRoute(route: EventAdminRoute, baseUrl?: string):
       break;
     case "event-rulesets":
       relativePath = `/events/${encodeURIComponent(route.eventId)}/rulesets`;
+      break;
+    case "event-displays":
+      relativePath = `/events/${encodeURIComponent(route.eventId)}/displays`;
       break;
     case "not-found":
       relativePath = route.path;

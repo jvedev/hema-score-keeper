@@ -156,6 +156,13 @@ describe("event-overview-view", () => {
     expect(eventId).toBe("evt-1");
   });
 
+  it("fires displays-requested from the displays button", () => {
+    let eventId = "";
+    view.addEventListener("displays-requested", (e: Event) => (eventId = (e as CustomEvent<{ eventId: string }>).detail.eventId));
+    $(".displays-link-btn")!.click();
+    expect(eventId).toBe("evt-1");
+  });
+
   it("renders zero-components state properly", () => {
     view.event = {
       ...mockEvent,

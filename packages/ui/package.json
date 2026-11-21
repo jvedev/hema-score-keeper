@@ -40,6 +40,10 @@
       "types": "./src/components/ruleset-view/ruleset-view.ts",
       "default": "./src/components/ruleset-view/ruleset-view.ts"
     },
+    "./displays-view": {
+      "types": "./src/components/displays-view/displays-view.ts",
+      "default": "./src/components/displays-view/displays-view.ts"
+    },
     "./display-view": {
       "types": "./src/components/display-view/display-view.ts",
       "default": "./src/components/display-view/display-view.ts"
