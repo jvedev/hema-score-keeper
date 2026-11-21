@@ -41,6 +41,10 @@ plain-text password (user to rotate/delete); demo Competitions are auto-added on
 Event-admin client calls a missing `GET /api/v1/events/:id`; stale tracked
 `pages-stage/competition/**`.
 
+**Resume point (2026-11-21, phase 8):** the competition apps' phase 8 (bout chat, board, web push) is approved:
+[`plans/2026-11-21-competition-phase-8-chat-board-push.md`](plans/2026-11-21-competition-phase-8-chat-board-push.md).
+Build it autonomously, one commit per task; its Status / next is the resume point.
+
 **Resume point (2026-11-21, end of day):** the unified Event-admin plan is complete (Phases 1–5 and 7; Phase 6
 cancelled). After Phase 4 the open issues were fixed (skill routes protected, `google.md` untracked, demo
 competitions only via the seed, ring rules validated, live bouts follow bracket advancing, Rulesets page with

@@ -65,4 +65,4 @@ Each task: tests first, then code, verification, one commit; status recorded her
 
 ## Status / next
 
-2026-11-21: plan written. Awaiting the user's approval (including Claude's calls above) before building.
+2026-11-21: plan written and **approved by the user, including Claude's calls 1–4**. Build it task by task (tests first, one commit per task, status recorded here) without asking between tasks. Next: task 1 (chat backend).
