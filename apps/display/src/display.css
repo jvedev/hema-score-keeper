@@ -1,0 +1,57 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: #e4e9ec;
+  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+.display-hall {
+  background: #0a0f13;
+}
+
+/* OBS browser source: nothing but the blocks; the camera image shows through. */
+.display-overlay,
+.display-overlay body {
+  background: transparent;
+}
+
+.display-canvas {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+}
+
+.display-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 5vh 5vw;
+  text-align: center;
+  font-family: "Big Shoulders Display", system-ui, sans-serif;
+  font-size: clamp(24px, 6vh, 72px);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.display-lost {
+  position: absolute;
+  top: 1.5vh;
+  right: 1.5vw;
+  margin: 0;
+  padding: 0.6vh 1.2vw;
+  border-radius: 6px;
+  background: #b3261e;
+  color: #fff;
+  font-size: clamp(14px, 2.4vh, 28px);
+  font-weight: 700;
+}
+
+[hidden] {
+  display: none !important;
+}

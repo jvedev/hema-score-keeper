@@ -2,8 +2,8 @@ import Fastify from "fastify";
 import { productionAppMounts, registerStaticApps } from "../apps/backend/dist/static-apps.js";
 
 const mounts = productionAppMounts();
-if (mounts.length !== 4) {
-  throw new Error(`Expected four built apps, found ${mounts.length}.`);
+if (mounts.length !== 5) {
+  throw new Error(`Expected five built apps, found ${mounts.length}.`);
 }
 
 const app = Fastify();

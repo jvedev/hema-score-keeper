@@ -347,3 +347,15 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   `scoreboard-view.ts` and now depends on display-domain (added to its `package.json` and, by hand, the same line in
   `package-lock.json`; no install). i18n `display.*` (en/nl). No screenshot tests (the package does not keep
   `__screenshots__` for new views). Verified: ui 472 tests (15 new), ui typecheck, score-keeper 122.
+- **Task 6 done.** `apps/display`: `display-client.ts` (polls 1 s, 4 s request timeout, lost after 5 s keeps the
+  data, 404 → invalid and polls every 10 s, recovers by itself), `display-screen.ts` (pure `screenModel`,
+  `tickValues`, `layoutOf`, `pageStyleFor`, `canvasScale`, `tokenFromPath`, plus the `DisplayScreen` page: ticks
+  every 250 ms, sets the layout only when it changed, overlay = transparent page with a 1920×1080 canvas scaled to
+  the window, wake lock), `main.ts` (language from the browser; imports `@hema/ui/i18n` and the new
+  `@hema/ui/display-view` subpath only), `display.css`, `index.html` (competition fonts). The app's tests run in
+  Node (no DOM imports in the tested modules). Wiring: `deployment/apps.json` (from Task 2), backend index label
+  "Display screens", root scripts `display:dev` / `display:build`, `scripts/package-windows.mjs` (copies the app and
+  the `display-domain` workspace), `scripts/verify-deployment-build.mjs` now expects five apps,
+  `docs/competition-deploy.md` "five apps", `.claude/launch.json` `display-live` (:5183) and
+  `VITE_DISPLAY_URL` for `event-admin-live`. Verified: 13 app tests, typecheck, app build, deployment route check
+  (5 apps). `npm run package:windows` not run (it installs packages).

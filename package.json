@@ -18,6 +18,8 @@
     "competition-admin:dev": "npm run dev --workspace @hema/competition-admin",
     "competition-admin:build": "npm run build --workspace @hema/competition-admin",
     "competition-admin:typecheck": "npm run typecheck --workspace @hema/competition-admin",
+    "display:dev": "npm run dev --workspace @hema/display",
+    "display:build": "npm run build --workspace @hema/display",
     "build": "npm run build --workspaces --if-present",
     "build:deployment": "node scripts/build-deployment.mjs",
     "package:windows": "node scripts/package-windows.mjs",

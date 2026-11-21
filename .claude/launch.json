@@ -62,7 +62,12 @@
     {
       "name": "backend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--workspace", "@hema/backend"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--workspace",
+        "@hema/backend"
+      ],
       "port": 3001
     },
     {
@@ -80,8 +85,24 @@
       ],
       "port": 5182,
       "env": {
-        "VITE_SCORE_KEEPER_URL": "http://localhost:5180/score-keeper"
+        "VITE_SCORE_KEEPER_URL": "http://localhost:5180/score-keeper",
+        "VITE_DISPLAY_URL": "http://localhost:5183/display"
       }
+    },
+    {
+      "name": "display-live",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--workspace",
+        "@hema/display",
+        "--",
+        "--port",
+        "5183",
+        "--strictPort"
+      ],
+      "port": 5183
     }
   ]
 }

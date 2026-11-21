@@ -115,7 +115,7 @@ npm run create-admin --workspace @hema/backend -- --username <username> --name "
 It asks for a password interactively. Confirm that the actual Alwaysdata account supports
 Node >=22, installs the native `better-sqlite3` dependency, and permits the existing
 background workers within its resource limits. Those account-specific checks cannot be
-verified from this repository. Open the site's HTTPS root page to reach all four apps.
+verified from this repository. Open the site's HTTPS root page to reach all five apps.
 
 The Windows package is built on Windows because `better-sqlite3` contains native code;
 Alwaysdata installs Linux-native dependencies on its own platform. Source, app paths, and

@@ -44,7 +44,7 @@ try {
     throw new Error(`The package already exists and will not be overwritten: ${packageRoot}`);
   }
 
-  for (const app of ["competition", "competition-admin", "score-keeper", "event-admin"]) {
+  for (const app of ["competition", "competition-admin", "score-keeper", "event-admin", "display"]) {
     await cp(path.join(repoRoot, "apps", app, "dist"), path.join(serverRoot, "apps", app, "dist"), {
       recursive: true,
     });
@@ -64,7 +64,7 @@ try {
   await mkdir(path.join(serverRoot, "deployment"), { recursive: true });
   await cp(path.join(repoRoot, "deployment", "apps.json"), path.join(serverRoot, "deployment", "apps.json"));
 
-  for (const workspace of ["competition-domain", "ranking"]) {
+  for (const workspace of ["competition-domain", "display-domain", "ranking"]) {
     const workspaceRoot = path.join(serverRoot, "packages", workspace);
     await mkdir(workspaceRoot, { recursive: true });
     await cp(path.join(repoRoot, "packages", workspace, "dist"), path.join(workspaceRoot, "dist"), {
@@ -76,6 +76,8 @@ try {
     delete manifest.devDependencies;
     if (workspace === "competition-domain") {
       manifest.dependencies = { "@hema/ranking": "file:../ranking" };
+    } else if (workspace === "display-domain") {
+      manifest.dependencies = { "@hema/competition-domain": "file:../competition-domain" };
     } else {
       delete manifest.dependencies;
     }
@@ -84,6 +86,7 @@ try {
 
   const dependencies = { ...backendManifest.dependencies };
   dependencies["@hema/competition-domain"] = "file:./packages/competition-domain";
+  dependencies["@hema/display-domain"] = "file:./packages/display-domain";
   dependencies["@hema/ranking"] = "file:./packages/ranking";
   await writeFile(
     path.join(serverRoot, "package.json"),
@@ -96,7 +99,7 @@ try {
     [
       "HEMA Score Keeper local server",
       "",
-      "Start HemaScoreKeeper.Launcher.exe. The server and all four apps are served from one origin.",
+      "Start HemaScoreKeeper.Launcher.exe. The server and all five apps are served from one origin.",
       "Connect phones to the same Wi-Fi and open one of the LAN addresses printed by the launcher.",
       "Allow its TCP port on the Windows Private network profile if Windows Firewall asks.",
       "Do not configure public router port forwarding. This local HTTP setup does not support Web Push.",
