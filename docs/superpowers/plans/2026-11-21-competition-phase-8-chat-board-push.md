@@ -148,3 +148,24 @@ Each task: tests first, then code, verification, one commit; status recorded her
   (there is none yet); `NotificationJob` rows are never cleaned up (like `LivePushJob`).
   **Next:** the user's browser acceptance of phase 8; then plan roadmap phase 9 (media consent, links, streams).
 
+## Follow-up: objections as a competition setting (user request 2026-11-21)
+
+Decided with the user: a per-competition setting "Fighters can object" (`objectionsEnabled`), **off by
+default**. Off: referee approval makes the bout FINAL at once (no window, no fighter approval, no objection,
+no chat). The competition the bout was fought for decides. Claude's call: copied onto the bout when recorded
+(`Bout.objectionsEnabled`), so a later change only affects new bouts. Steps: domain `approveByReferee` option;
+schema 7 (`Competition.objectionsEnabled`, `Bout.objectionsEnabled`, both default 0); `POST /bouts` copies it;
+objection route refuses (409 `OBJECTIONS_DISABLED`); competition PATCH/detail carry it; admin Settings toggle;
+tests; dev DB reset; browser check.
+
+Status (done, 2026-11-21): domain `approveByReferee(..., objectionsAllowed)`; schema 7 (`Competition.objectionsEnabled`,
+`Bout.objectionsEnabled`, default 0); `POST /bouts` copies the fought-for competition's setting; referee approval
+→ FINAL when off; objection 409 `OBJECTIONS_DISABLED`; `GET /bouts/competition-options` returns
+`startedIn.objectionsEnabled`; competition detail/PATCH carry it. Score-keeper approval screen: without objections
+only the referee toggle and the note "the referee's approval makes the bout final". Admin Settings → Details:
+checkbox "Fighters can object to a bout" with an explanation. Test helper `insertCompetition` turns objections
+on by default (most bout tests use the flow); the product default is off. Verified: `test/bout-objection-setting
+.test.ts` (5), domain, ui, score-keeper, admin, competition suites; full `npm test`, `npm run typecheck`,
+`npm run build`, smoke; dev DB reset to schema 7; in the browser the toggle saves (API shows it on). Not
+browser-checked: the score-keeper approval screen without objections (unit-tested). Note: the seed's competitions
+now have objections off, so the demo objection flow needs the toggle turned on first.

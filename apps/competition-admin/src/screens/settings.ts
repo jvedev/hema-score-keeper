@@ -66,6 +66,7 @@ export async function renderSettingsScreen(container: HTMLElement, context: AppC
         visibility: String(data.get("visibility")),
         scope: { kind: String(data.get("scopeKind")), values: parseScopeValues(String(data.get("scopeValues") ?? "")) },
         acceptsOtherBouts: data.get("acceptsOtherBouts") === "on",
+        objectionsEnabled: data.get("objectionsEnabled") === "on",
       }),
     );
   });
@@ -198,6 +199,8 @@ function detailsSection(competition: CompetitionDetail): string {
       <label class="field">${t("settings.scopeValues")}<input name="scopeValues" value="${escapeHtml(competition.scope.values.join(", "))}" /></label>
     </div>
     <label class="check"><input type="checkbox" name="acceptsOtherBouts" ${competition.acceptsOtherBouts ? "checked" : ""} />${t("settings.acceptsOtherBouts")}</label>
+    <label class="check"><input type="checkbox" name="objectionsEnabled" ${competition.objectionsEnabled ? "checked" : ""} />${t("settings.objectionsEnabled")}</label>
+    <p class="muted">${t("settings.objectionsNote")}</p>
     <p class="error" hidden></p>
     <div class="row"><button type="submit" class="primary">${t("settings.save")}</button></div>
   </form>`;

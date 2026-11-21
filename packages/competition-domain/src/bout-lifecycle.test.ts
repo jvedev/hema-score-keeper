@@ -19,7 +19,7 @@ const at = (ms: number): Date => new Date(t0.getTime() + ms);
 const noneOnSpot = { A: false, B: false };
 
 function counted(): BoutLifecycle {
-  return approveByReferee(createScoredBout(), t0, noneOnSpot);
+  return approveByReferee(createScoredBout(), t0, noneOnSpot, true);
 }
 
 function objected(): BoutLifecycle {
@@ -63,17 +63,25 @@ describe("approveByReferee", () => {
   });
 
   it("makes the bout final when both fighters approve on the spot", () => {
-    expect(approveByReferee(createScoredBout(), t0, { A: true, B: true }).status).toBe("FINAL");
+    expect(approveByReferee(createScoredBout(), t0, { A: true, B: true }, true).status).toBe("FINAL");
   });
 
   it("records a single on-the-spot approval", () => {
-    const bout = approveByReferee(createScoredBout(), t0, { A: true, B: false });
+    const bout = approveByReferee(createScoredBout(), t0, { A: true, B: false }, true);
     expect(bout.status).toBe("COUNTED");
     expect(bout.fighterApproved).toEqual({ A: true, B: false });
   });
 
   it("only works on a scored bout", () => {
-    expectError(() => approveByReferee(counted(), t0, noneOnSpot), "INVALID_STATE");
+    expectError(() => approveByReferee(counted(), t0, noneOnSpot, true), "INVALID_STATE");
+  });
+
+  it("makes the bout final at once when its competition doesn't allow objections", () => {
+    const bout = approveByReferee(createScoredBout(), t0, { A: false, B: true }, false);
+    expect(bout.status).toBe("FINAL");
+    expect(bout.windowStartedAt).toBeNull();
+    expect(boutCounts(bout)).toBe(true);
+    expectError(() => objectToBout(bout, "A", at(1)), "INVALID_STATE");
   });
 });
 
@@ -110,7 +118,7 @@ describe("objectToBout", () => {
   });
 
   it("is refused on a final bout", () => {
-    expectError(() => objectToBout(approveByReferee(createScoredBout(), t0, { A: true, B: true }), "A", at(1)), "INVALID_STATE");
+    expectError(() => objectToBout(approveByReferee(createScoredBout(), t0, { A: true, B: true }, true), "A", at(1)), "INVALID_STATE");
   });
 });
 
@@ -161,7 +169,7 @@ describe("voidBout", () => {
   });
 
   it("can't void a final bout", () => {
-    expectError(() => voidBout(approveByReferee(createScoredBout(), t0, { A: true, B: true }), "x"), "INVALID_STATE");
+    expectError(() => voidBout(approveByReferee(createScoredBout(), t0, { A: true, B: true }, true), "x"), "INVALID_STATE");
   });
 });
 

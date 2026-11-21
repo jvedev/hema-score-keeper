@@ -31,6 +31,8 @@ export class CompetitionMode {
   #competitionNames = new Map<string, string>();
   #setup: BoutSetupResult | null = null;
   #ruleSet: RuleSet | null = null;
+  /** Whether the competition the bout is fought for lets fighters object (decides the approval screen). */
+  #objectionsEnabled = false;
   #startedAt = "";
   #pending: PendingBout | null = null;
   /** The pair whose options were asked for last; older answers are ignored. */
@@ -136,6 +138,7 @@ export class CompetitionMode {
     // Competitions may have closed or stopped accepting other bouts since the ticks were made.
     this.#setup = { ...setup, alsoCountIn: reconcileAlsoCountIn(setup.alsoCountIn, choice.others) };
     this.#ruleSet = parseRuleSet({ id: choice.startedIn.id, name: choice.startedIn.name }, choice.startedIn.rulesetJson);
+    this.#objectionsEnabled = choice.startedIn.objectionsEnabled;
     this.#startedAt = new Date().toISOString();
     await this.host.startFight({
       ruleSet: this.#ruleSet,
@@ -156,6 +159,7 @@ export class CompetitionMode {
       scoreB: payload.scoreB,
       winnerSide: payload.winnerSide,
       refereeName: this.#nameOf(payload.refereeUserId),
+      objectionsEnabled: this.#objectionsEnabled,
     };
   }
 

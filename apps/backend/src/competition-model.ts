@@ -51,6 +51,8 @@ export interface CompetitionSummary {
   clubId: string | null;
   scope: CompetitionScope;
   acceptsOtherBouts: boolean;
+  /** Fighters may object within three days of the referee's approval (off by default: final at once). */
+  objectionsEnabled: boolean;
   signupsNeedApproval: boolean;
   /** Most fighters (ACTIVE + PENDING) the competition takes; null means no limit. */
   placeLimit: number | null;
@@ -111,6 +113,7 @@ function toSummary(row: CompetitionRow): CompetitionSummary {
     clubId: row.clubId,
     scope: scopeFromRow(row),
     acceptsOtherBouts: row.acceptsOtherBouts === 1,
+    objectionsEnabled: row.objectionsEnabled === 1,
     signupsNeedApproval: row.signupsNeedApproval === 1,
     placeLimit: row.placeLimit,
     eventId: row.eventId,

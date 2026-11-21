@@ -21,6 +21,8 @@ export interface CompetitionSummary {
   clubId: string | null;
   scope: { kind: ScopeKind; values: string[] };
   acceptsOtherBouts: boolean;
+  /** Fighters may object within three days; off (the default), the referee's approval makes a bout final. */
+  objectionsEnabled: boolean;
   signupsNeedApproval: boolean;
   /** Null means no limit. Counts active and pending fighters. */
   placeLimit: number | null;

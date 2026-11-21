@@ -127,7 +127,16 @@ export function bearer(user: TestUser): { authorization: string } {
 /** A competition with the given users enrolled as participants (participant id = `${competitionId}:${userId}`). */
 export async function insertCompetition(
   database: Kysely<BackendDatabase>,
-  input: { id: string; status: string; userIds: string[]; adminUserId?: string; adminRole?: "OWNER" | "CO_ADMIN"; date?: string },
+  input: {
+    id: string;
+    status: string;
+    userIds: string[];
+    adminUserId?: string;
+    adminRole?: "OWNER" | "CO_ADMIN";
+    date?: string;
+    /** Most bout tests exercise the objection flow, so it is on here; the product default is off. */
+    objectionsEnabled?: boolean;
+  },
 ): Promise<void> {
   await database
     .insertInto("Competition")
@@ -140,6 +149,7 @@ export async function insertCompetition(
       rulesetJson: "{}",
       visibility: "PUBLIC",
       clubId: null,
+      objectionsEnabled: input.objectionsEnabled === false ? 0 : 1,
     })
     .execute();
   for (const userId of input.userIds) {

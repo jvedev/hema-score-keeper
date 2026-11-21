@@ -42,6 +42,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       throw new HttpError(400, `The bout can't also count in "${refused}": both fighters must be in it, it must be running and accept other bouts.`);
     }
     const competitionIds = [input.startedInCompetitionId, ...input.alsoCountIn].sort();
+    // The competition the bout is fought for decides whether fighters may object; the bout keeps that choice.
+    const objectionsEnabled = choice.startedIn.objectionsEnabled ? 1 : 0;
 
     const id = generateId();
     await database.transaction().execute(async (transaction) => {
@@ -62,6 +64,7 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
           exchangesJson: JSON.stringify(input.exchanges),
           startedInCompetitionId: input.startedInCompetitionId,
           createdByUserId: user.id,
+          objectionsEnabled,
           objectionReason: null,
           ...lifecycleColumns(createScoredBout()),
         })
@@ -132,7 +135,7 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     return withBout(requirePathParam(request, "id"), async (row, transaction) => {
       requireRefereeOrRecorder(user, row);
       const now = app.now();
-      const view = await applyTransition(transaction, row, (bout) => approveByReferee(bout, now, fightersApprovedOnSpot), now);
+      const view = await applyTransition(transaction, row, (bout) => approveByReferee(bout, now, fightersApprovedOnSpot, row.objectionsEnabled === 1), now);
       if (view.status === "COUNTED") {
         // The three-day window starts: the fighters who didn't approve on the spot should know.
         await notifyBoutCounted(transaction, row.id, now);
@@ -155,6 +158,9 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     const reason = requireString(ensureObject(request.body, "Objection").reason, "Reason");
     return withBout(requirePathParam(request, "id"), async (row, transaction) => {
       const side = requireFighterSide(user, row);
+      if (row.objectionsEnabled !== 1) {
+        throw new HttpError(409, "Objections are off in the competition this bout was fought for.", { code: "OBJECTIONS_DISABLED" });
+      }
       const now = app.now();
       const view = await applyTransition(transaction, row, (bout) => objectToBout(bout, side, now), now, { objectionReason: reason });
       // The first objection opens the bout chat (spec 4.5); every objection is posted in it.
@@ -414,7 +420,7 @@ async function requireUsersExist(executor: DbExecutor, input: BoutInput): Promis
 }
 
 export interface CompetitionChoice {
-  startedIn: { id: string; name: string; rulesetJson: unknown };
+  startedIn: { id: string; name: string; rulesetJson: unknown; objectionsEnabled: boolean };
   /** Other running competitions both fighters are in that accept bouts fought elsewhere. */
   others: Array<{ id: string; name: string }>;
 }
@@ -430,6 +436,7 @@ async function competitionChoice(executor: DbExecutor, userAId: string, userBId:
       "Competition.status as status",
       "Competition.rulesetJson as rulesetJson",
       "Competition.acceptsOtherBouts as acceptsOtherBouts",
+      "Competition.objectionsEnabled as objectionsEnabled",
       "CompetitionParticipant.userId as userId",
     ])
     .where("CompetitionParticipant.userId", "in", [userAId, userBId])
@@ -438,7 +445,7 @@ async function competitionChoice(executor: DbExecutor, userAId: string, userBId:
     .execute();
 
   const enrolments = new Map<string, { competitionId: string; status: CompetitionStatus; enrolledUserIds: Set<string> }>();
-  const details = new Map<string, { name: string; rulesetJson: string; acceptsOtherBouts: boolean }>();
+  const details = new Map<string, { name: string; rulesetJson: string; acceptsOtherBouts: boolean; objectionsEnabled: boolean }>();
   for (const row of rows) {
     const enrolment = enrolments.get(row.competitionId) ?? {
       competitionId: row.competitionId,
@@ -449,7 +456,12 @@ async function competitionChoice(executor: DbExecutor, userAId: string, userBId:
       enrolment.enrolledUserIds.add(row.userId);
     }
     enrolments.set(row.competitionId, enrolment);
-    details.set(row.competitionId, { name: row.name, rulesetJson: row.rulesetJson, acceptsOtherBouts: row.acceptsOtherBouts === 1 });
+    details.set(row.competitionId, {
+      name: row.name,
+      rulesetJson: row.rulesetJson,
+      acceptsOtherBouts: row.acceptsOtherBouts === 1,
+      objectionsEnabled: row.objectionsEnabled === 1,
+    });
   }
 
   const shared = competitionsForBout(userAId, userBId, [...enrolments.values()]);
@@ -458,7 +470,12 @@ async function competitionChoice(executor: DbExecutor, userAId: string, userBId:
     throw new HttpError(400, "Both fighters must be in the competition the bout is fought for, and it must be running.");
   }
   return {
-    startedIn: { id: startedInId, name: startedIn.name, rulesetJson: JSON.parse(startedIn.rulesetJson) as unknown },
+    startedIn: {
+      id: startedInId,
+      name: startedIn.name,
+      rulesetJson: JSON.parse(startedIn.rulesetJson) as unknown,
+      objectionsEnabled: startedIn.objectionsEnabled,
+    },
     others: shared
       .filter((id) => id !== startedInId && details.get(id)!.acceptsOtherBouts)
       .map((id) => ({ id, name: details.get(id)!.name }))

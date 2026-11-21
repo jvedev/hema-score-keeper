@@ -230,6 +230,7 @@ interface CompetitionTable {
   scopeKind: Generated<string>;
   scopeValuesJson: Generated<string>;
   acceptsOtherBouts: Generated<SqliteBoolean>;
+  objectionsEnabled: Generated<SqliteBoolean>;
   signupsNeedApproval: Generated<SqliteBoolean>;
   placeLimit: Generated<number | null>;
   /** Only ever shown to the competition's admins. */
@@ -289,6 +290,7 @@ interface BoutTable {
   exchangesJson: string;
   startedInCompetitionId: string | null;
   createdByUserId: string;
+  objectionsEnabled: Generated<SqliteBoolean>;
   status: string;
   revision: number;
   windowStartedAt: string | null;

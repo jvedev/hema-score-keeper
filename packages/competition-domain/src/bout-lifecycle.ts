@@ -43,8 +43,15 @@ export function createScoredBout(): BoutLifecycle {
   };
 }
 
-export function approveByReferee(bout: BoutLifecycle, now: Date, onSpot: { A: boolean; B: boolean }): BoutLifecycle {
+/**
+ * The referee approves: the bout counts. With objections allowed (a setting of the competition it was fought
+ * for, off by default) the three-day window opens; without, the bout is final at once.
+ */
+export function approveByReferee(bout: BoutLifecycle, now: Date, onSpot: { A: boolean; B: boolean }, objectionsAllowed: boolean): BoutLifecycle {
   requireStatus(bout, ["SCORED"], "approve");
+  if (!objectionsAllowed) {
+    return { ...bout, status: "FINAL" };
+  }
   const fighterApproved = { ...onSpot };
   return {
     ...bout,

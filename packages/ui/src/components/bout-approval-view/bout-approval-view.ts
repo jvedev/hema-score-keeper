@@ -10,6 +10,8 @@ export interface BoutApprovalSummary {
   scoreB: number;
   winnerSide: "A" | "B" | null;
   refereeName: string;
+  /** The competition the bout was fought for lets fighters object; when not, the referee's approval makes it final. */
+  objectionsEnabled: boolean;
 }
 
 export interface BoutSaveRequestedDetail {
@@ -102,10 +104,10 @@ export class BoutApprovalView extends BaseComponent {
       <p class="winner">${winner}</p>
       <div class="approvals">
         ${toggle("referee", t("approval.referee", { name: escapeHtml(summary.refereeName) }))}
-        ${toggle("A", t("approval.fighter", { name: escapeHtml(summary.fighterA) }))}
-        ${toggle("B", t("approval.fighter", { name: escapeHtml(summary.fighterB) }))}
+        ${summary.objectionsEnabled ? toggle("A", t("approval.fighter", { name: escapeHtml(summary.fighterA) })) : ""}
+        ${summary.objectionsEnabled ? toggle("B", t("approval.fighter", { name: escapeHtml(summary.fighterB) })) : ""}
       </div>
-      <p class="note">${t("approval.note")}</p>
+      <p class="note">${t(summary.objectionsEnabled ? "approval.note" : "approval.noteFinal")}</p>
       <p class="error" role="alert" hidden></p>
       <button type="button" class="save"></button>`,
     );

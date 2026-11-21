@@ -13,7 +13,7 @@ beforeEach(() => {
   saves = [];
   view = document.createElement("bout-approval-view");
   view.addEventListener("bout-save-requested", (event) => saves.push(event.detail));
-  view.summary = { fighterA: "Ilse Bakker", fighterB: "Tomas Kuiper", scoreA: 3, scoreB: 5, winnerSide: "B", refereeName: "Joris Meijer" };
+  view.summary = { fighterA: "Ilse Bakker", fighterB: "Tomas Kuiper", scoreA: 3, scoreB: 5, winnerSide: "B", refereeName: "Joris Meijer", objectionsEnabled: true };
   document.body.appendChild(view);
 });
 
@@ -23,6 +23,13 @@ afterEach(() => {
 });
 
 describe("bout-approval-view", () => {
+  it("asks only the referee when the competition has no objections", () => {
+    view.summary = { fighterA: "Ilse Bakker", fighterB: "Tomas Kuiper", scoreA: 3, scoreB: 5, winnerSide: "B", refereeName: "Joris Meijer", objectionsEnabled: false };
+    expect(view.shadowRoot!.querySelector('input[data-approval="A"]')).toBeNull();
+    expect(view.shadowRoot!.querySelector('input[data-approval="referee"]')).not.toBeNull();
+    expect(view.shadowRoot!.querySelector(".note")!.textContent).toContain("final");
+  });
+
   it("shows the result", () => {
     expect(view.shadowRoot!.querySelector(".score")!.textContent).toBe("3–5");
     expect(view.shadowRoot!.textContent).toContain("Tomas Kuiper");

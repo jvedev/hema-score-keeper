@@ -112,6 +112,9 @@ export function registerCompetitionAdminRoutes(app: FastifyInstance, database: K
     if (body.acceptsOtherBouts !== undefined) {
       changes.acceptsOtherBouts = requireBoolean(body.acceptsOtherBouts, "Accepts other bouts") ? 1 : 0;
     }
+    if (body.objectionsEnabled !== undefined) {
+      changes.objectionsEnabled = requireBoolean(body.objectionsEnabled, "Objections enabled") ? 1 : 0;
+    }
     if (body.signupsNeedApproval !== undefined) {
       changes.signupsNeedApproval = requireBoolean(body.signupsNeedApproval, "Sign-ups need approval") ? 1 : 0;
     }

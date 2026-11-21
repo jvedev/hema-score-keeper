@@ -127,6 +127,11 @@ Clubs therefore need an **area** and a **country**. Scope decides who may sign u
    - A corrected bout gets a new three-day window for both fighters.
    - A competition can be closed with objections still open; those bouts stay out of the
      ratings until resolved, and resolving them still updates the closed competition's ratings.
+10. **Objections are a competition setting, off by default** (decided by the user, 2026-11-21). When off,
+    the referee's approval makes the bout **final at once**: no three-day window, no fighter approval step,
+    no objection and so no bout chat. When on, rules 5–6 above apply. For a bout that counts in several
+    competitions, the competition it was **fought for** decides (as its ruleset does). *Claude's call:* the
+    setting is copied onto the bout when it is recorded, so changing it later only affects new bouts.
 
 ### 4.5 Bout chat
 - One private chat per bout, opened by the first objection.

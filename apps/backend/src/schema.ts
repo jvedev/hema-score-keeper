@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -352,6 +352,8 @@ CREATE TABLE "Competition" (
   "scopeKind" TEXT NOT NULL DEFAULT 'OPEN',
   "scopeValuesJson" TEXT NOT NULL DEFAULT '[]',
   "acceptsOtherBouts" INTEGER NOT NULL DEFAULT 1,
+  -- Fighters may object within three days of the referee's approval; off: the bout is final at once.
+  "objectionsEnabled" INTEGER NOT NULL DEFAULT 0,
   "signupsNeedApproval" INTEGER NOT NULL DEFAULT 0,
   "placeLimit" INTEGER,
   "inviteCode" TEXT,
@@ -434,6 +436,8 @@ CREATE TABLE "Bout" (
   "exchangesJson" TEXT NOT NULL DEFAULT '[]',
   "startedInCompetitionId" TEXT REFERENCES "Competition" ("id") ON DELETE SET NULL,
   "createdByUserId" TEXT NOT NULL REFERENCES "User" ("id"),
+  -- Copied from the competition the bout was fought for when it is recorded.
+  "objectionsEnabled" INTEGER NOT NULL DEFAULT 0,
   "status" TEXT NOT NULL,
   "revision" INTEGER NOT NULL DEFAULT 1,
   "windowStartedAt" TEXT,

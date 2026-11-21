@@ -72,7 +72,7 @@ describe("GET /api/v1/bouts/competition-options", () => {
     const response = await options("fighterA=f1&fighterB=f2&startedIn=X");
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
-      startedIn: { id: "X", name: "X", rulesetJson: { weaponClass: "longsword" } },
+      startedIn: { id: "X", name: "X", rulesetJson: { weaponClass: "longsword" }, objectionsEnabled: true },
       others: [{ id: "Y", name: "Y" }],
     });
   });

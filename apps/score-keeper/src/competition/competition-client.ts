@@ -22,7 +22,7 @@ export interface PersonOption {
 }
 
 export interface CompetitionChoice {
-  startedIn: { id: string; name: string; rulesetJson: unknown };
+  startedIn: { id: string; name: string; rulesetJson: unknown; objectionsEnabled: boolean };
   others: CompetitionOption[];
 }
 
