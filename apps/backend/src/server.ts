@@ -21,7 +21,7 @@ import { registerRingRoutes } from "./live/ring-routes.js";
 import { registerEventColorRoutes } from "./events/event-color-routes.js";
 import { defaultPaletteColors, insertDefaultEventColors, requirePaletteColors } from "./events/event-colors.js";
 import { startPushWorker } from "./live/push-notifications.js";
-import { appPaths, productionAppMounts, registerStaticApps, type StaticAppMount } from "./static-apps.js";
+import { appPaths, manualMount, productionAppMounts, registerStaticApps, type StaticAppMount } from "./static-apps.js";
 import { registerClubRoutes } from "./club-routes.js";
 import { registerPeopleRoutes } from "./people-routes.js";
 import { competitionAccessFilter, competitionAdminRole, requireCompetitionAccess } from "./competitions/access.js";
@@ -2337,7 +2337,7 @@ async function start(): Promise<void> {
       "WARNING: AUTH_SECRET is not set; sign-in tokens use the built-in development secret. Set AUTH_SECRET to a long random value before using this server at a venue.",
     );
   }
-  const app = createApp(db, { staticApps: productionAppMounts() });
+  const app = createApp(db, { staticApps: [...productionAppMounts(), ...manualMount()] });
   const host = process.env.IP?.trim() || process.env.HOST?.trim() || "0.0.0.0";
   const port = Number(process.env.PORT ?? 3001);
   if (process.env.NODE_ENV !== "test") {

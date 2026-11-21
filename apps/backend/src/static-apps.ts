@@ -33,6 +33,17 @@ export function productionAppMounts(): StaticAppMount[] {
   });
 }
 
+/**
+ * The generated user manual (`docs/manual/site`, built by `node docs/manual/build.mjs`), served at `/manual/` when it
+ * is present. Same origin as the apps, so the manual's on-device "Ask the manual" works on localhost. Optional: a
+ * deployment without the docs folder simply has no manual.
+ */
+export function manualMount(root = path.resolve(APP_ROOT, "../../docs/manual/site")): StaticAppMount[] {
+  return statSync(path.join(root, "index.html"), { throwIfNoEntry: false })?.isFile()
+    ? [{ id: "manual", base: "/manual/", root }]
+    : [];
+}
+
 function readDeployment(): { apps: AppDeployment[] } {
   const configPath = path.resolve(APP_ROOT, "../../deployment/apps.json");
   return JSON.parse(readFileSync(configPath, "utf8")) as { apps: AppDeployment[] };

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import { registerStaticApps } from "../src/static-apps.js";
+import { manualMount, registerStaticApps } from "../src/static-apps.js";
 
 describe("production app hosting", () => {
   it("serves app assets and deep links without intercepting API routes", async () => {
@@ -64,6 +64,25 @@ describe("production app hosting", () => {
       expect(api.json()).toEqual({ ok: true });
     } finally {
       await app.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("user manual hosting", () => {
+  it("mounts the generated manual at /manual/ only when it has been built", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "hema-manual-"));
+    try {
+      expect(manualMount(root)).toEqual([]);
+      await writeFile(path.join(root, "index.html"), "<main>manual</main>");
+      expect(manualMount(root)).toEqual([{ id: "manual", base: "/manual/", root }]);
+      const app = Fastify();
+      registerStaticApps(app, manualMount(root));
+      const page = await app.inject({ method: "GET", url: "/manual/" });
+      expect(page.statusCode).toBe(200);
+      expect(page.body).toContain("manual");
+      await app.close();
+    } finally {
       await rm(root, { recursive: true, force: true });
     }
   });
