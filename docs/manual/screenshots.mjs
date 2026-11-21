@@ -57,7 +57,7 @@ function deepText(page) {
         if (node.nodeType === 3) { const t = node.textContent.trim(); if (t) out.push(t); continue; }
         if (node.nodeType !== 1) continue;
         const el = node;
-        if (["SCRIPT", "STYLE", "TEMPLATE"].includes(el.tagName)) continue;
+        if (["SCRIPT", "STYLE", "TEMPLATE"].includes(el.tagName) || (el.checkVisibility && !el.checkVisibility())) continue;
         if (el.tagName === "BUTTON") out.push("[button]");
         if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") out.push(`[${el.type || "field"}: ${el.getAttribute("aria-label") || el.placeholder || el.name || ""}${el.value ? ` = ${el.value}` : ""}]`);
         if (el.shadowRoot) walk(el.shadowRoot);
@@ -70,10 +70,11 @@ function deepText(page) {
 }
 
 /** Signs in on whatever sign-in form the app shows (all apps use username + password). */
-async function signIn(page, username) {
-  const password = page.locator('input[type="password"]').first();
-  await password.waitFor({ timeout: 10000 });
-  await page.locator('input:not([type="password"]):not([type="hidden"])').first().fill(username);
+async function signIn(page, username, beforeShot) {
+  const password = page.locator('input[type="password"]:visible').first();
+  if (!(await password.waitFor({ timeout: 6000 }).then(() => true, () => false))) return;
+  if (beforeShot) await shot(page, beforeShot);
+  await page.locator('input:not([type="password"]):not([type="hidden"]):not([type="checkbox"]):visible').first().fill(username);
   await password.fill(PASSWORD);
   await password.press("Enter");
   await page.waitForLoadState("networkidle");
@@ -121,7 +122,188 @@ async function eventAdmin() {
   return { eventUrl, tournamentUrl };
 }
 
-const steps = { eventAdmin };
+async function eventUrls(page) {
+  await page.goto(`${URL.eventAdmin}/events`);
+  await signIn(page, "admin");
+  await page.goto(`${URL.eventAdmin}/events`);
+  await page.getByText("HEMA Championship 2026").first().click();
+  await page.waitForLoadState("networkidle");
+  const eventUrl = page.url();
+  await page.getByText("Open Steel Longsword").first().click();
+  await page.waitForLoadState("networkidle");
+  return { eventUrl, tournamentUrl: page.url() };
+}
+
+/** A made-up club logo, rendered to a PNG so it can be uploaded. */
+async function makeLogo() {
+  const file = path.join(OUT, "..", "..", "example-logo.png");
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 400 } });
+  const page = await ctx.newPage();
+  await page.setContent(`<body style="margin:0;background:transparent"><svg width="400" height="400" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#8a1c1c"/><path d="M50 12 L54 70 L50 78 L46 70 Z" fill="#f2e6c9"/><rect x="34" y="68" width="32" height="5" rx="2" fill="#f2e6c9"/><text x="50" y="92" font-size="10" text-anchor="middle" fill="#f2e6c9" font-family="Georgia">HEMA</text></svg></body>`);
+  await page.locator("svg").screenshot({ path: file, omitBackground: true });
+  await ctx.close();
+  return file;
+}
+
+// ---------------- Displays ----------------
+async function displays() {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  const { eventUrl } = await eventUrls(page);
+  await page.goto(`${eventUrl}/displays`);
+  await page.waitForLoadState("networkidle");
+  const add = async (name, kind, ring) => {
+    if (await page.getByText(name, { exact: true }).count()) return; // re-run: keep the existing screen
+    await page.getByPlaceholder("Ring 1 scoreboard").fill(name);
+    await page.getByLabel("Kind").selectOption({ label: kind });
+    await page.getByLabel("Ring").selectOption({ label: ring });
+    await page.getByRole("button", { name: "Add screen" }).click();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(400);
+  };
+  await add("Ring B scoreboard", "Hall", "Arena B (Pool 2)");
+  await add("Hall main screen", "Hall", "Free (label only)");
+  await add("OBS ring B", "Overlay", "Arena B (Pool 2)");
+  if (!(await page.getByText("example-logo.png").count())) await page.locator('input[type="file"]').setInputFiles(await makeLogo());
+  await page.waitForLoadState("networkidle");
+  await shot(page, "ea-displays", { fullPage: true });
+  await ctx.close();
+}
+
+/** The table (keeper) link of a ring, read from the tournament's Live results tab. */
+async function ringLinks(ringIndex = 1) {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  const urls = await eventUrls(page);
+  await page.getByRole("button", { name: "Live results", exact: true }).first().click();
+  await page.waitForLoadState("networkidle");
+  const keeper = await page.locator('a:has-text("Table keeper link")').nth(ringIndex).getAttribute("href");
+  const scoreboard = await page.locator('a:has-text("Scoreboard link")').nth(ringIndex).getAttribute("href");
+  await ctx.close();
+  return { ...urls, keeper, scoreboard };
+}
+
+// ---------------- Score-keeper ----------------
+async function scoreKeeper() {
+  const { keeper } = await ringLinks(1);
+  const ctx = await context(PHONE);
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${URL.scoreKeeper}/ring/${keeper}`);
+  await signIn(page, "admin", "sk-ring-signin");
+  await page.waitForTimeout(1000);
+  const take = page.getByRole("button", { name: "Take this ring" });
+  if (await take.count()) {
+    await shot(page, "sk-ring-kept-by-other", { fullPage: true });
+    await take.click();
+    await page.waitForTimeout(1000);
+  }
+  await shot(page, "sk-ring", { fullPage: true });
+  await page.locator("li.ring-bout-pending button[data-action=open]").first().click();
+  await page.waitForTimeout(1200);
+  await shot(page, "sk-bout");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.waitForTimeout(1500);
+  await shot(page, "sk-bout-running");
+  await page.getByRole("button", { name: "Hit", exact: true }).click();
+  await page.waitForTimeout(500);
+  await shot(page, "sk-hit-dialog");
+  await page.getByRole("button", { name: "2", exact: true }).first().click();
+  await page.waitForTimeout(800);
+  await shot(page, "sk-after-hit");
+  await ctx.close();
+}
+
+async function api(pathname, token, init = {}) {
+  const res = await fetch(`${URL.api}${pathname}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+  if (!res.ok) throw new Error(`${pathname}: ${res.status}`);
+  return res.json();
+}
+
+/** Screen links by screen name (the screens are made by the `displays` step). */
+async function screenLinks() {
+  const { accessToken } = await apiLogin("admin");
+  const events = await api("/api/v1/events", accessToken);
+  const list = events.events ?? events;
+  const event = list.find((e) => Object.values(e).includes("HEMA Championship 2026")) ?? list[0];
+  const { screens } = await api(`/api/v1/events/${event.id}/displays`, accessToken);
+  return Object.fromEntries(screens.map((s) => [s.name, `${URL.display}/${s.token}`]));
+}
+
+// ---------------- A live bout: score-keeper + hall screen + OBS overlay ----------------
+async function liveBout() {
+  const links = await screenLinks();
+  const { keeper } = await ringLinks(1);
+  const hallCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, locale: "en-GB" });
+  const hall = await hallCtx.newPage();
+  const overlay = await hallCtx.newPage();
+  await hall.goto(links["Ring B scoreboard"]);
+  await overlay.goto(links["OBS ring B"]);
+  await hall.waitForTimeout(2500);
+  await shot(hall, "display-hall-oncall");
+  const free = await hallCtx.newPage();
+  await free.goto(links["Hall main screen"]);
+  await free.waitForTimeout(2500);
+  await shot(free, "display-hall-free");
+  await free.close();
+
+  const ctx = await context(PHONE);
+  const sk = await ctx.newPage();
+  sk.on("dialog", (d) => d.accept());
+  await sk.goto(`${URL.scoreKeeper}/ring/${keeper}`);
+  await signIn(sk, "admin");
+  await sk.waitForTimeout(1000);
+  const take = sk.getByRole("button", { name: "Take this ring" });
+  if (await take.count()) { await take.click(); await sk.waitForTimeout(1000); }
+  // Earlier runs may have left bouts running on this ring: finish them first.
+  for (let i = 0; i < 6 && (await sk.locator("li.ring-bout-running button[data-action=open]").count()); i++) {
+    await sk.locator("li.ring-bout-running button[data-action=open]").first().click();
+    await sk.waitForTimeout(800);
+    await sk.getByRole("button", { name: "End match", exact: true }).click();
+    await sk.waitForTimeout(800);
+    const back = sk.getByRole("button", { name: "Back to ring" });
+    if (await back.isVisible()) await back.click();
+    await sk.waitForTimeout(800);
+  }
+  await sk.locator("li.ring-bout-pending button[data-action=open]").first().click();
+  await sk.waitForTimeout(1000);
+  await sk.getByRole("button", { name: "Start", exact: true }).click();
+  // A hit for the left fighter.
+  await sk.getByRole("button", { name: "Hit", exact: true }).click();
+  await sk.locator(".score-options[data-fighter=a] button", { hasText: "2" }).click().catch(() => sk.getByRole("button", { name: "2", exact: true }).first().click());
+  await shot(sk, "sk-hit-dialog-chosen", { wait: 300 });
+  await sk.locator(".outcomes button.hit").click();
+  await sk.waitForTimeout(1200);
+  await shot(hall, "display-hall-running", { wait: 200 });
+  await shot(overlay, "display-overlay", { wait: 200 });
+  // A warning for the right fighter.
+  await sk.getByRole("button", { name: "Warning", exact: true }).click();
+  await shot(sk, "sk-warning-fighter", { wait: 300 });
+  await sk.locator("button.fighter-b").click();
+  await shot(sk, "sk-warning-penalty", { wait: 300 });
+  await sk.locator("button.penalty-option").first().click();
+  await sk.locator("button.deduction-option").first().click();
+  await shot(sk, "sk-warning-confirm", { wait: 300 });
+  await sk.getByRole("button", { name: "Register warning" }).click();
+  await sk.getByRole("button", { name: "Confirm warning?" }).click().catch(() => {});
+  await sk.waitForTimeout(800);
+  // Timeout: the hall screen says "Timeout" at once, and switches to the timeout content after 5 s.
+  await sk.getByRole("button", { name: "Timeout", exact: true }).click();
+  await shot(sk, "sk-timeout", { wait: 500 });
+  await shot(hall, "display-hall-timeout", { wait: 800 });
+  await sk.getByRole("button", { name: "Continue", exact: true }).click();
+  await sk.waitForTimeout(12000); // the 10-second round runs out
+  await shot(sk, "sk-time-up");
+  await shot(hall, "display-hall-time-up", { wait: 200 });
+  await sk.getByRole("button", { name: "End match", exact: true }).click();
+  await shot(sk, "sk-end-match", { wait: 800 });
+  await hall.waitForTimeout(2000);
+  await shot(hall, "display-hall-result");
+  await ctx.close();
+  await hallCtx.close();
+}
+
+const steps = { eventAdmin, displays, scoreKeeper, liveBout };
 const only = process.env.STEPS ? process.env.STEPS.split(",") : Object.keys(steps);
 try {
   for (const step of only) {
