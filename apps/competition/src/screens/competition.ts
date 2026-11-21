@@ -36,13 +36,15 @@ const ACTION_LABELS: Record<BoutAction, MessageKey> = {
 export async function renderCompetitionScreen(container: HTMLElement, context: AppContext, route: CompetitionRoute): Promise<void> {
   const competitionId = route.competitionId;
   const userId = context.client.currentSession()!.user.id;
-  const [competition, standings, history, participants, joinable, clubs] = await Promise.all([
+  const [competition, standings, history, participants, joinable, clubs, board] = await Promise.all([
     context.client.competition(competitionId),
     context.client.standings(competitionId),
     context.client.boutHistory(competitionId),
     context.client.participants(competitionId),
     context.client.joinable(),
     context.client.clubs(),
+    // The board is extra: the competition still opens when it can't be read.
+    context.client.board(competitionId).catch(() => null),
   ]);
   const own = ownRow(standings, userId);
   if (route.name === "fighter") {
@@ -64,6 +66,13 @@ export async function renderCompetitionScreen(container: HTMLElement, context: A
       reload,
     ),
   );
+  if (board && board.posts.length > 0 && (route.name === "competition" || route.name === "standings")) {
+    // Spec 4.7: the board's posts (pinned first) on the competition's own page; fighters only read it.
+    const boardElement = document.createElement("competition-board");
+    boardElement.className = "panel";
+    boardElement.board = board;
+    container.append(boardElement);
+  }
   container.insertAdjacentHTML(
     "beforeend",
     `<div class="drill">

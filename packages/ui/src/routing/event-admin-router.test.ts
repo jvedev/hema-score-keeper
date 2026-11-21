@@ -120,6 +120,7 @@ describe("event-admin-router", () => {
     it.each<[string, EventAdminRoute]>([
       ["/events/e1/competitions/c1", { kind: "competition-workspace", eventId: "e1", competitionId: "c1" }],
       ["/events/e1/competitions/c1/settings", { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "settings" } }],
+      ["/events/e1/competitions/c1/board", { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "board" } }],
       ["/events/e1/competitions/c1/fighters/p1", { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "fighter", participantId: "p1" } }],
       ["/events/e1/competitions/c1/bouts/b1", { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "bout", boutId: "b1" } }],
       ["/events/e1/competitions/c1/objections/b1", { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "objection", boutId: "b1" } }],

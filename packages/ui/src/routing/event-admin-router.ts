@@ -1,6 +1,7 @@
 /** A page inside a rating Competition's workspace; absent means its participants page. */
 export type CompetitionWorkspaceView =
   | { name: "settings" }
+  | { name: "board" }
   | { name: "fighter"; participantId: string }
   | { name: "bout"; boutId: string }
   | { name: "objection"; boutId: string };
@@ -57,6 +58,9 @@ export function parseEventAdminRoute(pathname: string, baseUrl?: string): EventA
     if (parts.length === 5 && section === "settings") {
       return { ...base, view: { name: "settings" } };
     }
+    if (parts.length === 5 && section === "board") {
+      return { ...base, view: { name: "board" } };
+    }
     if (parts.length === 6 && id) {
       if (section === "fighters") return { ...base, view: { name: "fighter", participantId: id } };
       if (section === "bouts") return { ...base, view: { name: "bout", boutId: id } };
@@ -101,6 +105,8 @@ function competitionViewPath(view: CompetitionWorkspaceView | undefined): string
       return "";
     case "settings":
       return "/settings";
+    case "board":
+      return "/board";
     case "fighter":
       return `/fighters/${encodeURIComponent(view.participantId)}`;
     case "bout":

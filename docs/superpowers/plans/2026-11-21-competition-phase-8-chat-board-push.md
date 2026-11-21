@@ -99,4 +99,14 @@ Each task: tests first, then code, verification, one commit; status recorded her
   characters, trimmed), `PATCH /board/:postId` with only `{ pinned }` (anything else 400: posts are not edited),
   `DELETE /board/:postId`; another competition's post id is 404. Verified: `test/competition-board.test.ts` (8),
   backend suite (405) and typecheck green. Next: task 4.
+- **Task 4 done (2026-11-21):** `<competition-board>` in `packages/ui` (posts in the backend's order, "Pinned"
+  and audience labels, text escaped with line breaks kept; with the `manage` attribute and `canPost` a post form
+  — Participants (default) / Public — plus Pin/Unpin and Delete; en/nl). Admin app: "Board" sub-tab between
+  Participants and Settings (`/competitions/:id/board`; hosted in Event-admin as
+  `/events/:e/competitions/:c/board`), toasts, delete asks for confirmation. Participant app: the board (when it
+  has posts) on the competition's landing page (`competition` / `standings` routes), read-only. Dev DB reset to
+  schema 5. Verified: ui 456, competition 106, competition-admin 95 tests, typechecks; in the browser: Jeroen
+  posted a participants and a public post and pinned the first (it moved to the top); fighter `tom` sees both on
+  the competition page without admin buttons. Not browser-checked: the board inside the Event-admin shell (same
+  screen code; route mapping is unit-tested). Next: task 5.
 

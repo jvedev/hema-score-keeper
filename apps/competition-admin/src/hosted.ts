@@ -8,6 +8,7 @@ import { fromEventAdminRoute, toEventAdminRoute } from "./hosted-routes";
 import { renderCompetitionScreen } from "./screens/competition";
 import { renderObjectionScreen } from "./screens/objection";
 import { renderSettingsScreen } from "./screens/settings";
+import { renderBoardScreen } from "./screens/board";
 import { scopedStyles } from "./hosted-styles";
 import styles from "./styles.css?inline";
 
@@ -98,6 +99,9 @@ export async function renderHostedCompetition(
     switch (target.name) {
       case "settings":
         await renderSettingsScreen(screen, context, competitionId);
+        break;
+      case "board":
+        await renderBoardScreen(screen, context, competitionId);
         break;
       case "objection":
         await renderObjectionScreen(screen, context, target.boutId);

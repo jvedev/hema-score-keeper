@@ -41,6 +41,7 @@ export * from "./components/needs-you-list/needs-you-list.js";
 export * from "./components/objection-review/objection-review.js";
 export * from "./components/bout-chat/bout-chat.js";
 export * from "./components/bout-chat/connect-bout-chat.js";
+export * from "./components/competition-board/competition-board.js";
 export * from "./components/todo-list/todo-list.js";
 export * from "./components/my-competition-list/my-competition-list.js";
 export * from "./components/join-card/join-card.js";

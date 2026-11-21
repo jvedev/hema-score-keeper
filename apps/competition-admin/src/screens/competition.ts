@@ -15,11 +15,12 @@ const lastFighter = new Map<string, string>();
 
 export function competitionHeader(
   competition: CompetitionDetail & { eventName?: string | null },
-  active: "participants" | "settings",
+  active: "participants" | "board" | "settings",
   context: AppContext,
 ): string {
   const participantsLink = routeLinkAttributes({ name: "competition", competitionId: competition.id }, context.href);
   const settingsLink = routeLinkAttributes({ name: "settings", competitionId: competition.id }, context.href);
+  const boardLink = routeLinkAttributes({ name: "board", competitionId: competition.id }, context.href);
   const eventLink =
     competition.eventId && context.eventHref
       ? ` <a class="chip event-chip" href="${escapeHtml(context.eventHref(competition.eventId, competition.id))}">${escapeHtml(
@@ -32,6 +33,7 @@ export function competitionHeader(
     </div>
     <nav class="subnav">
       <a ${participantsLink} ${active === "participants" ? 'aria-current="page"' : ""}>${t("admin.participants")}</a>
+      <a ${boardLink} ${active === "board" ? 'aria-current="page"' : ""}>${t("board.title")}</a>
       <a ${settingsLink} ${active === "settings" ? 'aria-current="page"' : ""}>${t("admin.settings")}</a>
     </nav>`;
 }

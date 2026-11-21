@@ -6,6 +6,7 @@ import type { Route } from "./router";
 const pairs: Array<[Route, Extract<EventAdminRoute, { kind: "competition-workspace" }>]> = [
   [{ name: "competition", competitionId: "c1" }, { kind: "competition-workspace", eventId: "e1", competitionId: "c1" }],
   [{ name: "settings", competitionId: "c1" }, { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "settings" } }],
+  [{ name: "board", competitionId: "c1" }, { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "board" } }],
   [
     { name: "fighter", competitionId: "c1", participantId: "p1" },
     { kind: "competition-workspace", eventId: "e1", competitionId: "c1", view: { name: "fighter", participantId: "p1" } },

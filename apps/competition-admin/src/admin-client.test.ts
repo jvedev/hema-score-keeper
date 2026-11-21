@@ -105,6 +105,20 @@ describe("AdminClient", () => {
     expect(calls[1]).toMatchObject({ method: "POST", url: "/api/v1/bouts/b1/chat", body: { body: "Hello @daan" } });
   });
 
+  it("reads, posts, pins and deletes on a competition's board", async () => {
+    await signedIn();
+    await client.board("c 1");
+    await client.postToBoard("c1", { audience: "PUBLIC", body: "Welcome" });
+    await client.pinBoardPost("c1", "p 1", true);
+    await client.deleteBoardPost("c1", "p1");
+    expect(calls.map((call) => [call.method, call.url, call.body ?? null])).toEqual([
+      ["GET", "/api/v1/competitions/c%201/board", null],
+      ["POST", "/api/v1/competitions/c1/board", { audience: "PUBLIC", body: "Welcome" }],
+      ["PATCH", "/api/v1/competitions/c1/board/p%201", { pinned: true }],
+      ["DELETE", "/api/v1/competitions/c1/board/p1", null],
+    ]);
+  });
+
   it("calls the endpoints the screens need", async () => {
     await signedIn();
     await client.needsYou();

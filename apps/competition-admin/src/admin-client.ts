@@ -16,7 +16,7 @@ import type {
   StandingRow,
 } from "./api-types";
 import { ApiSession, type AuthResponse, type Session as ApiSessionState } from "@hema/api-session";
-import type { BoutChatMessageView, BoutChatView } from "@hema/ui";
+import type { BoardAudienceView, BoardPostView, BoutChatMessageView, BoutChatView, CompetitionBoardView } from "@hema/ui";
 
 export { ApiError, SessionExpiredError } from "@hema/api-session";
 
@@ -78,6 +78,12 @@ export class AdminClient {
   addParticipant = (id: string, input: { name: string; userId: string }) => this.#send<ParticipantRow>("POST", `/competitions/${e(id)}/participants`, input);
   bout = (boutId: string) => this.#send<BoutResponse>("GET", `/bouts/${e(boutId)}`);
   resolveObjection = (boutId: string, body: ObjectionResolution) => this.#send<BoutResponse>("POST", `/bouts/${e(boutId)}/resolution`, body);
+  board = (id: string) => this.#send<CompetitionBoardView>("GET", `/competitions/${e(id)}/board`);
+  postToBoard = (id: string, post: { audience: BoardAudienceView; body: string }) =>
+    this.#send<BoardPostView>("POST", `/competitions/${e(id)}/board`, post);
+  pinBoardPost = (id: string, postId: string, pinned: boolean) =>
+    this.#send<BoardPostView>("PATCH", `/competitions/${e(id)}/board/${e(postId)}`, { pinned });
+  deleteBoardPost = (id: string, postId: string) => this.#send<{ ok: boolean }>("DELETE", `/competitions/${e(id)}/board/${e(postId)}`);
   boutChat = (boutId: string) => this.#send<BoutChatView>("GET", `/bouts/${e(boutId)}/chat`);
   postChatMessage = (boutId: string, body: string) => this.#send<BoutChatMessageView>("POST", `/bouts/${e(boutId)}/chat`, { body });
   admins = (id: string) => this.#send<CompetitionAdminEntry[]>("GET", `/competitions/${e(id)}/admins`);

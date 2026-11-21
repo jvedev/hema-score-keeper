@@ -6,6 +6,7 @@ export type Route =
   | { name: "fighter"; competitionId: string; participantId: string }
   | { name: "bout"; competitionId: string; boutId: string }
   | { name: "settings"; competitionId: string }
+  | { name: "board"; competitionId: string }
   | { name: "objection"; boutId: string };
 
 export const APP_BASE = normalizeBase(import.meta.env.BASE_URL ?? "/");
@@ -29,6 +30,9 @@ export function parseRoute(pathname: string): Route {
     }
     if (id && second === "settings" && parts.length === 3) {
       return { name: "settings", competitionId: id };
+    }
+    if (id && second === "board" && parts.length === 3) {
+      return { name: "board", competitionId: id };
     }
     if (id && second === "fighters" && third && parts.length === 4) {
       return { name: "fighter", competitionId: id, participantId: third };
@@ -64,6 +68,9 @@ export function href(route: Route): string {
       break;
     case "settings":
       path = `competitions/${e(route.competitionId)}/settings`;
+      break;
+    case "board":
+      path = `competitions/${e(route.competitionId)}/board`;
       break;
     case "objection":
       path = `objections/${e(route.boutId)}`;

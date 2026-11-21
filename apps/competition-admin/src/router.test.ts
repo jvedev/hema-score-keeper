@@ -8,6 +8,7 @@ const cases: Array<[string, Route]> = [
   ["/competitions/c1/fighters/p1", { name: "fighter", competitionId: "c1", participantId: "p1" }],
   ["/competitions/c1/bouts/b1", { name: "bout", competitionId: "c1", boutId: "b1" }],
   ["/competitions/c1/settings", { name: "settings", competitionId: "c1" }],
+  ["/competitions/c1/board", { name: "board", competitionId: "c1" }],
   ["/objections/b1", { name: "objection", boutId: "b1" }],
 ];
 

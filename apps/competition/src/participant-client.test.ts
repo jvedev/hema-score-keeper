@@ -135,6 +135,13 @@ describe("ParticipantClient", () => {
     expect(calls[1]).toMatchObject({ url: "/api/v1/bouts/b1/chat", method: "POST", body: { body: "@ref please look" } });
   });
 
+  it("reads a competition's board", async () => {
+    await signedIn();
+    responses.push({ status: 200, body: { canPost: false, posts: [] } });
+    await client.board("c 1");
+    expect(calls[0]).toMatchObject({ url: "/api/v1/competitions/c%201/board", method: "GET", authorization: "Bearer a1" });
+  });
+
   it("reads the home data", async () => {
     await signedIn();
     responses.push({ status: 200, body: emptyHome });

@@ -128,6 +128,24 @@ export interface BoutChatView {
   messages: BoutChatMessageView[];
 }
 
+export type BoardAudienceView = "PARTICIPANTS" | "PUBLIC";
+
+export interface BoardPostView {
+  id: string;
+  audience: BoardAudienceView;
+  body: string;
+  pinned: boolean;
+  author: PersonView | null;
+  createdAt: string;
+}
+
+/** A competition's board (spec 4.7), as `GET /competitions/:id/board` returns it. */
+export interface CompetitionBoardView {
+  /** The reader is one of the competition's admins. */
+  canPost: boolean;
+  posts: BoardPostView[];
+}
+
 export interface SetupCompetitionView {
   id: string;
   name: string;

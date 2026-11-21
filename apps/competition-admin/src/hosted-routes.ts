@@ -20,6 +20,8 @@ export function toEventAdminRoute(route: Route, eventId: string, competitionId: 
       return workspace(route.competitionId);
     case "settings":
       return workspace(route.competitionId, { name: "settings" });
+    case "board":
+      return workspace(route.competitionId, { name: "board" });
     case "fighter":
       return workspace(route.competitionId, { name: "fighter", participantId: route.participantId });
     case "bout":
@@ -37,6 +39,8 @@ export function fromEventAdminRoute(route: CompetitionWorkspaceRoute): Route {
       return { name: "competition", competitionId };
     case "settings":
       return { name: "settings", competitionId };
+    case "board":
+      return { name: "board", competitionId };
     case "fighter":
       return { name: "fighter", competitionId, participantId: route.view.participantId };
     case "bout":

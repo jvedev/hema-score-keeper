@@ -12,6 +12,7 @@ import { renderLogin } from "./screens/login";
 import { renderNeedsYouScreen } from "./screens/needs-you";
 import { renderObjectionScreen } from "./screens/objection";
 import { renderSettingsScreen } from "./screens/settings";
+import { renderBoardScreen } from "./screens/board";
 import { createShell, type Shell } from "./shell";
 
 const root = document.querySelector<HTMLElement>("#app");
@@ -111,6 +112,9 @@ async function showRoute(route: Route): Promise<void> {
         break;
       case "settings":
         await renderSettingsScreen(screen, context, route.competitionId);
+        break;
+      case "board":
+        await renderBoardScreen(screen, context, route.competitionId);
         break;
     }
     if (token === renderToken) {
