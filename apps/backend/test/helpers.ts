@@ -57,7 +57,7 @@ export class YieldAfterEachQuery implements KyselyPlugin {
   }
 }
 
-export async function createTestContext(options: { now?: () => Date; plugins?: KyselyPlugin[]; demoCompetitions?: boolean } = {}): Promise<TestContext> {
+export async function createTestContext(options: { now?: () => Date; plugins?: KyselyPlugin[]; demoCompetitions?: boolean; dataDir?: string } = {}): Promise<TestContext> {
   const native = new BetterSqlite3(":memory:");
   // The real baseline schema, exactly as the server creates it.
   let database = initializeDatabase(native);
@@ -65,7 +65,7 @@ export async function createTestContext(options: { now?: () => Date; plugins?: K
   for (const plugin of options.plugins ?? []) {
     database = database.withPlugin(plugin);
   }
-  const app = createApp(database, options.now ? { now: options.now } : {});
+  const app = createApp(database, { ...(options.now ? { now: options.now } : {}), ...(options.dataDir ? { dataDir: options.dataDir } : {}) });
   await app.ready();
   return { app, database };
 }

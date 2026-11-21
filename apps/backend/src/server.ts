@@ -31,6 +31,9 @@ import { registerEventLinkRoutes } from "./competitions/event-link-routes.js";
 import { registerBracketRoutes } from "./tournaments/bracket-routes.js";
 import { advanceBracket } from "./tournaments/bracket-advance.js";
 import { registerParticipantRoutes } from "./competitions/participant-routes.js";
+import { appDataDir } from "./app-root.js";
+import { registerDisplayRoutes } from "./displays/display-routes.js";
+import { LogoFiles } from "./displays/logo-files.js";
 import { withInviteCodeForAdmins } from "./competitions/signup-routes.js";
 import { requireEventTournamentAdmin } from "./tournaments/access.js";
 import {
@@ -122,6 +125,8 @@ export interface AppOptions {
   now?: () => Date;
   /** Production SPA bundles to serve under their path prefixes. */
   staticApps?: readonly StaticAppMount[];
+  /** Persistent data folder (logo files); defaults to `appDataDir()`. Tests pass a temporary folder. */
+  dataDir?: string;
 }
 
 declare module "fastify" {
@@ -133,6 +138,7 @@ declare module "fastify" {
 export function createApp(database: Kysely<BackendDatabase> = db, options: AppOptions = {}) {
   const app = Fastify();
   app.decorate("now", options.now ?? (() => new Date()));
+  const logoFiles = new LogoFiles(options.dataDir ?? appDataDir());
 
   app.addHook("onRequest", async (request, reply) => {
     reply.header("Access-Control-Allow-Origin", "*");
@@ -157,6 +163,13 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
 
     if (isSqliteConstraintError(error)) {
       reply.status(409).send({ error: error.message });
+      return;
+    }
+
+    // Fastify's own refusals of a body: too large (413) or a content type nobody parses (415).
+    const status = (error as { statusCode?: unknown }).statusCode;
+    if (status === 413 || status === 415) {
+      reply.status(status).send({ error: status === 413 ? "The upload is too large." : "This content type is not accepted." });
       return;
     }
 
@@ -321,6 +334,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerEventLinkRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
+  registerDisplayRoutes(app, database, logoFiles);
 
   app.post("/api/v1/auth/enrollment-tokens", async (request) => {
     const admin = await requireAdminUser(request, database);
@@ -937,7 +951,9 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
     const user = await requireUser(request, database);
     const id = requirePathParam(request, "id");
     await requireEventAdmin(database, id, user);
+    const logos = await database.selectFrom("EventLogo").select("id").where("eventId", "=", id).execute();
     await database.deleteFrom("Event").where("id", "=", id).execute();
+    await logoFiles.remove(logos.map((logo) => logo.id));
     reply.status(204).send();
   });
 

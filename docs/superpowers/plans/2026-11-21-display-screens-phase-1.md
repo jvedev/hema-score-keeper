@@ -317,3 +317,13 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   bout bar next to Undo, amber while active. `apps/display` got a placeholder skeleton (tsconfig, vite config,
   index.html, `src/main.ts`, `test --passWithNoTests`) and its `deployment/apps.json` entry so workspace scripts
   pass until Task 6. Verified: backend 430 tests, competition-domain 96, score-keeper 122, `npm run typecheck`.
+- **Task 3 done.** Tables `EventLogo`, `DisplayView`, `DisplayCollection`, `DisplayScreen`, `DisplayScreenRule`
+  (schema 8; templates unique per Event by `templateKey`). `src/displays/`: `display-store.ts` (template seeding,
+  rule checks: known ring states only, content of the same Event, `viewProblems` for the screen's kind),
+  `logo-files.ts` (`<data dir>/logos/<id>`, signature check so a PNG/JPEG/WebP label must match the bytes → 415),
+  `display-routes.ts` (all routes of the plan; screen JSON = id, name, kind, arenaId, arenaName, token, settings,
+  lastSeenAt, createdAt, `rules: {STATE: {type, id}}`; logo upload takes `?fileName=`). `AppOptions.dataDir`
+  (tests use a temp dir); the error handler now answers Fastify's own 413/415 instead of 500; deleting an Event
+  removes its logo files. Dev database reset to schema 8 with the user's OK (backup kept); the backend only starts
+  when every `deployment/apps.json` app has a build, so the display placeholder was built. Verified: 12 new tests,
+  backend 442, typecheck.

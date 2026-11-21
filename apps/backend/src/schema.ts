@@ -57,6 +57,11 @@ export const BACKEND_TABLES = [
   "LivePushSubscription",
   "LivePushJob",
   "NotificationJob",
+  "EventLogo",
+  "DisplayView",
+  "DisplayCollection",
+  "DisplayScreen",
+  "DisplayScreenRule",
 ] as const;
 
 export type BackendTableName = (typeof BACKEND_TABLES)[number];
@@ -651,6 +656,66 @@ CREATE TABLE "NotificationJob" (
   UNIQUE ("subscriptionId", "dedupeKey")
 );
 CREATE INDEX "NotificationJob_status_nextAttemptAt_idx" ON "NotificationJob" ("status", "nextAttemptAt");
+
+-- Display screens (hall scoreboards, OBS overlays) --------------------------------------------------------------
+
+-- An uploaded logo; the file lives under <app data dir>/logos/<id>.
+CREATE TABLE "EventLogo" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE,
+  "fileName" TEXT NOT NULL,
+  "contentType" TEXT NOT NULL CHECK ("contentType" IN ('image/png', 'image/jpeg', 'image/webp')),
+  "bytes" INTEGER NOT NULL,
+  "createdAt" TEXT NOT NULL
+);
+CREATE INDEX "EventLogo_eventId_idx" ON "EventLogo" ("eventId");
+
+-- A named layout (blocks in fixed regions, see @hema/display-domain). Seeded templates carry their templateKey.
+CREATE TABLE "DisplayView" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE,
+  "templateKey" TEXT,
+  "name" TEXT NOT NULL,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('HALL', 'OVERLAY')),
+  "layoutJson" TEXT NOT NULL,
+  UNIQUE ("eventId", "name")
+);
+CREATE UNIQUE INDEX "DisplayView_eventId_templateKey_key" ON "DisplayView" ("eventId", "templateKey") WHERE "templateKey" IS NOT NULL;
+
+-- A rotating set of views: itemsJson is [{ "viewId", "seconds" }].
+CREATE TABLE "DisplayCollection" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE,
+  "templateKey" TEXT,
+  "name" TEXT NOT NULL,
+  "itemsJson" TEXT NOT NULL,
+  UNIQUE ("eventId", "name")
+);
+CREATE UNIQUE INDEX "DisplayCollection_eventId_templateKey_key" ON "DisplayCollection" ("eventId", "templateKey") WHERE "templateKey" IS NOT NULL;
+
+-- A display device. Tied to an Arena (follows its rings) or free (arenaId null). The token is its secret link.
+CREATE TABLE "DisplayScreen" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE,
+  "name" TEXT NOT NULL,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('HALL', 'OVERLAY')),
+  "arenaId" TEXT REFERENCES "Arena" ("id") ON DELETE SET NULL,
+  "token" TEXT NOT NULL UNIQUE,
+  "settingsJson" TEXT NOT NULL DEFAULT '{}',
+  "lastSeenAt" TEXT,
+  "createdAt" TEXT NOT NULL,
+  UNIQUE ("eventId", "name")
+);
+
+-- What a screen shows per ring state. The state is an open list (no CHECK); contentId names a DisplayView or a
+-- DisplayCollection of the same Event, by contentType.
+CREATE TABLE "DisplayScreenRule" (
+  "screenId" TEXT NOT NULL REFERENCES "DisplayScreen" ("id") ON DELETE CASCADE,
+  "state" TEXT NOT NULL,
+  "contentType" TEXT NOT NULL CHECK ("contentType" IN ('VIEW', 'COLLECTION')),
+  "contentId" TEXT NOT NULL,
+  PRIMARY KEY ("screenId", "state")
+);
 `;
 
 /** The database holds data from another schema than this backend's baseline; it must be recreated. */

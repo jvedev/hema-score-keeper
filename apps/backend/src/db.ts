@@ -510,6 +510,52 @@ interface NotificationJobTable {
   updatedAt: string;
 }
 
+interface EventLogoTable {
+  id: string;
+  eventId: string;
+  fileName: string;
+  contentType: "image/png" | "image/jpeg" | "image/webp";
+  bytes: number;
+  createdAt: string;
+}
+
+interface DisplayViewTable {
+  id: string;
+  eventId: string;
+  templateKey: string | null;
+  name: string;
+  kind: "HALL" | "OVERLAY";
+  layoutJson: string;
+}
+
+interface DisplayCollectionTable {
+  id: string;
+  eventId: string;
+  templateKey: string | null;
+  name: string;
+  itemsJson: string;
+}
+
+interface DisplayScreenTable {
+  id: string;
+  eventId: string;
+  name: string;
+  kind: "HALL" | "OVERLAY";
+  arenaId: string | null;
+  token: string;
+  settingsJson: Generated<string>;
+  lastSeenAt: string | null;
+  createdAt: string;
+}
+
+interface DisplayScreenRuleTable {
+  screenId: string;
+  /** A ring state (open list, stored as text). */
+  state: string;
+  contentType: "VIEW" | "COLLECTION";
+  contentId: string;
+}
+
 /** The Kysely view of the baseline schema (`schema.ts`); `BACKEND_TABLES` there must list exactly these tables. */
 export interface BackendDatabase {
   Club: ClubTable;
@@ -563,6 +609,11 @@ export interface BackendDatabase {
   LivePushSubscription: LivePushSubscriptionTable;
   LivePushJob: LivePushJobTable;
   NotificationJob: NotificationJobTable;
+  EventLogo: EventLogoTable;
+  DisplayView: DisplayViewTable;
+  DisplayCollection: DisplayCollectionTable;
+  DisplayScreen: DisplayScreenTable;
+  DisplayScreenRule: DisplayScreenRuleTable;
 }
 
 export type DbExecutor = Kysely<BackendDatabase> | Transaction<BackendDatabase>;
