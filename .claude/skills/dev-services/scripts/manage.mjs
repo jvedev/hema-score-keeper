@@ -10,29 +10,31 @@ import net from "node:net";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-// De workspace-root is niet altijd de git-root: in dit project staat de root package.json met de
-// "workspaces" globs onder js/. Zoek hem op in plaats van vier niveaus omhoog te gokken.
-const repoRoot = findWorkspaceRoot(path.resolve(__dirname, "..", "..", "..", ".."));
+const gitRoot = path.resolve(__dirname, "..", "..", "..", "..");
+// The workspace root is usually the git root, but look for the package.json with "workspaces" instead of assuming.
+const repoRoot = findWorkspaceRoot(gitRoot);
 
-function findWorkspaceRoot(gitRoot) {
-  const candidates = [gitRoot, ...fs
-    .readdirSync(gitRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-    .map((entry) => path.join(gitRoot, entry.name))];
-
+function findWorkspaceRoot(root) {
+  const candidates = [
+    root,
+    ...fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules")
+      .map((entry) => path.join(root, entry.name)),
+  ];
   for (const dir of candidates) {
     const pkgPath = path.join(dir, "package.json");
     if (!fs.existsSync(pkgPath)) continue;
     try {
       if (JSON.parse(fs.readFileSync(pkgPath, "utf8")).workspaces) return dir;
     } catch {
-      // onleesbare package.json: negeren, volgende kandidaat proberen
+      // unreadable package.json: try the next candidate
     }
   }
-  return gitRoot;
+  return root;
 }
 
-const LOG_DIR = path.join(os.tmpdir(), "quick-mcp-test-dev-services");
+const LOG_DIR = path.join(os.tmpdir(), "hema-score-keeper-dev-services");
 fs.mkdirSync(LOG_DIR, { recursive: true });
 
 function isWindows() {
@@ -43,13 +45,8 @@ function logPath(name) {
   return path.join(LOG_DIR, `${name}.log`);
 }
 
-// On Windows, npm itself is npm.cmd - a batch file, which needs its own cmd.exe
-// to interpret. That nested cmd.exe has no console to inherit from a
-// windowsHide'd/CREATE_NO_WINDOW parent, so Windows allocates it a brand new
-// (visible) one - windowsHide on our own spawn only suppresses OUR immediate
-// child's console, not a grandchild's. Running npm's actual JS CLI directly
-// through node.exe (the same binary running this script) removes that nested
-// cmd.exe/.cmd layer entirely, so there's nothing left to pop a window.
+// On Windows, npm itself is npm.cmd - a batch file that needs its own cmd.exe, which gets a new visible
+// console when the parent is hidden. Running npm's JS CLI through node.exe removes that layer.
 function resolveNpmCliScript() {
   const candidate = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
   return fs.existsSync(candidate) ? candidate : null;
@@ -61,8 +58,6 @@ function spawnNpm(args, options) {
   if (npmCliScript) {
     return spawn(process.execPath, [npmCliScript, ...args], options);
   }
-  // Fallback (non-Windows, or an npm install layout without a co-located
-  // npm-cli.js): plain npm, shell-wrapped only where actually needed.
   return spawn("npm", args, { ...options, shell: isWindows() });
 }
 
@@ -70,13 +65,28 @@ function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
-// --- generic service discovery ---
-// No hardcoded service list: every npm workspace with a "dev" or "start"
-// script AND a network port we can find in its own source is treated as a
-// service. A package whose dev/start script doesn't bind a port (e.g. a
-// library's watch-build script) is simply not a "service" and gets skipped -
-// there's nothing to health-check or stop for it. This means a newly added
-// workspace package is picked up automatically, with no edit to this script.
+// --- service discovery ---
+// Primary source: `.claude/launch.json` (the same list the desktop app's preview tools use), so this
+// script and the Browser pane agree on names, commands, ports and env. Scanning the workspaces for a
+// dev script with a literal port is only the fallback for a repo without that file.
+
+function discoverFromLaunchJson() {
+  const launchPath = path.join(gitRoot, ".claude", "launch.json");
+  if (!fs.existsSync(launchPath)) return null;
+  const launch = readJson(launchPath);
+  return (launch.configurations || [])
+    .filter((config) => config.runtimeExecutable && Number.isInteger(config.port))
+    .map((config) => ({
+      name: config.name,
+      launch: { executable: config.runtimeExecutable, args: config.runtimeArgs || [] },
+      env: config.env || {},
+      dir: gitRoot,
+      port: config.port,
+      healthPath: "/health",
+      // Build steps (e.g. the backend's) finish before this clock starts; Storybook's first start is slow.
+      timeoutMs: 90000,
+    }));
+}
 
 function listWorkspaceDirs(globs) {
   const dirs = [];
@@ -95,10 +105,7 @@ function listWorkspaceDirs(globs) {
   return dirs;
 }
 
-// Best-effort: scan a package's Vite config and top-level src/*.ts(js) files
-// for a literal `.listen(PORT)` (Express-style) or `port: PORT` (Vite-style)
-// number. Not a full parser - just enough to find what this repo's services
-// already do, without hardcoding which package uses which pattern.
+// Best-effort: a literal `.listen(PORT)` or `port: PORT` in a package's Vite config or top-level src files.
 function guessPortFromSource(dir) {
   const filesToScan = [];
   for (const name of ["vite.config.ts", "vite.config.js", "vite.config.mjs"]) {
@@ -108,12 +115,9 @@ function guessPortFromSource(dir) {
   const srcDir = path.join(dir, "src");
   if (fs.existsSync(srcDir)) {
     for (const file of fs.readdirSync(srcDir, { withFileTypes: true })) {
-      if (file.isFile() && /\.(ts|js|mjs)$/.test(file.name)) {
-        filesToScan.push(path.join(srcDir, file.name));
-      }
+      if (file.isFile() && /\.(ts|js|mjs)$/.test(file.name)) filesToScan.push(path.join(srcDir, file.name));
     }
   }
-
   for (const file of filesToScan) {
     const text = fs.readFileSync(file, "utf8");
     const listenMatch = text.match(/\.listen\(\s*(\d{2,5})\b/);
@@ -124,53 +128,115 @@ function guessPortFromSource(dir) {
   return undefined;
 }
 
-function discoverServices() {
+function discoverWorkspaceServices() {
   const rootPkg = readJson(path.join(repoRoot, "package.json"));
-  const dirs = listWorkspaceDirs(rootPkg.workspaces || []);
   const services = [];
-
-  for (const dir of dirs) {
+  for (const dir of listWorkspaceDirs(rootPkg.workspaces || [])) {
     const pkgPath = path.join(dir, "package.json");
     if (!fs.existsSync(pkgPath)) continue;
-
     const pkg = readJson(pkgPath);
     const scripts = pkg.scripts || {};
-    // Prefer "dev" (usually watch mode - auto-reloads on the edit you're
-    // testing) and fall back to "start" if that's all a package offers.
     const scriptName = ["dev", "start"].find((candidate) => scripts[candidate]);
     if (!scriptName) continue;
-
     const port = guessPortFromSource(dir);
-    if (!port) continue; // no discoverable network port -> not a "service" to manage
-
+    if (!port) continue;
     services.push({
       name: pkg.name || path.basename(dir),
-      workspaceName: pkg.name,
-      npmScript: scriptName,
-      command: scripts[scriptName],
-      dir,
+      launch: { executable: "npm", args: ["run", scriptName, "--workspace", pkg.name] },
+      env: {},
+      dir: repoRoot,
       port,
       healthPath: "/health",
-      timeoutMs: 20000,
+      timeoutMs: 30000,
     });
   }
-
   return services;
 }
 
-// Resolves an installed package's real executable JS file from its own
-// package.json "bin" field (walking up from `fromDir` to find a hoisted
-// node_modules/<name>, same resolution npm workspaces itself relies on).
+/** All services, or only the named ones (`start backend competition-app`); an unknown name is an error. */
+function discoverServices(names = []) {
+  const services = discoverFromLaunchJson() ?? discoverWorkspaceServices();
+  if (names.length === 0) return services;
+  const unknown = names.filter((name) => !services.some((service) => service.name === name));
+  if (unknown.length > 0) {
+    throw new Error(`Onbekende service(s): ${unknown.join(", ")}. Bekend: ${services.map((service) => service.name).join(", ")}`);
+  }
+  return services.filter((service) => names.includes(service.name));
+}
+
+// --- turning a launch command into node.exe steps ---
+// "npm run <script>" shells out to cmd.exe on Windows, which opens a visible console when the parent is
+// hidden. So npm scripts are resolved here: `npm run x [--workspace w] [-- extra]` becomes that package's
+// script, `a && b` becomes separate steps, `node ...` runs on this node.exe, and any other command runs its
+// package's real JS bin through node.exe. All steps but the last (builds) run to completion first; the last
+// one is the long-running server. Anything that can't be resolved falls back to npm or the shell.
+
+/** Splits a command line into words, honouring "double" and 'single' quotes. */
+function tokenize(command) {
+  const tokens = [];
+  let current = "";
+  let quote = null;
+  let inToken = false;
+  for (const char of command) {
+    if (quote) {
+      if (char === quote) quote = null;
+      else current += char;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      inToken = true;
+    } else if (/\s/.test(char)) {
+      if (inToken) tokens.push(current);
+      current = "";
+      inToken = false;
+    } else {
+      current += char;
+      inToken = true;
+    }
+  }
+  if (inToken) tokens.push(current);
+  return tokens;
+}
+
+function splitSteps(tokens) {
+  const steps = [[]];
+  for (const token of tokens) {
+    if (token === "&&") steps.push([]);
+    else steps[steps.length - 1].push(token);
+  }
+  return steps.filter((step) => step.length > 0);
+}
+
+let workspaceDirsByName = null;
+function workspaceDir(name) {
+  if (!workspaceDirsByName) {
+    workspaceDirsByName = new Map();
+    for (const dir of listWorkspaceDirs(readJson(path.join(repoRoot, "package.json")).workspaces || [])) {
+      const pkgPath = path.join(dir, "package.json");
+      if (fs.existsSync(pkgPath)) workspaceDirsByName.set(readJson(pkgPath).name, dir);
+    }
+  }
+  return workspaceDirsByName.get(name) ?? null;
+}
+
+// The real executable JS file of an installed package, from its "bin" field (walking up node_modules).
 function resolveBinEntry(fromDir, commandName) {
   let dir = fromDir;
   while (true) {
     const pkgDir = path.join(dir, "node_modules", commandName);
     const pkgJsonPath = path.join(pkgDir, "package.json");
     if (fs.existsSync(pkgJsonPath)) {
-      const pkg = readJson(pkgJsonPath);
-      let bin = pkg.bin;
+      let bin = readJson(pkgJsonPath).bin;
       if (bin && typeof bin === "object") bin = bin[commandName] ?? Object.values(bin)[0];
       if (typeof bin === "string") return path.join(pkgDir, bin);
+    }
+    // A bin whose name differs from its package (tsc -> typescript): npm's POSIX shim names the target.
+    const shim = path.join(dir, "node_modules", ".bin", commandName);
+    if (fs.existsSync(shim)) {
+      const target = fs.readFileSync(shim, "utf8").match(/\$basedir\/([^"\s]+\.(?:c?js|mjs)|[^"\s]+\/bin\/[^"\s]+)"/);
+      if (target) {
+        const entry = path.join(dir, "node_modules", ".bin", target[1]);
+        if (fs.existsSync(entry)) return entry;
+      }
     }
     const parent = path.dirname(dir);
     if (parent === dir) return null;
@@ -178,38 +244,72 @@ function resolveBinEntry(fromDir, commandName) {
   }
 }
 
-// Builds the actual spawn() command/args for a service's dev/start script.
-//
-// On Windows, "npm run <script>" - even routed through npm's own JS CLI
-// instead of npm.cmd - still shells out to cmd.exe internally to run the
-// script string, and that internal cmd.exe has no console to inherit from a
-// windowsHide'd parent, so Windows opens it a brand new (visible) one. The
-// only way to avoid that nested shell entirely is to not go through "npm run"
-// for the long-running process at all: parse the script's own command (e.g.
-// "tsx watch src/server.ts") and, for a simple `<bin> <args...>` shape, run
-// that bin's real JS entry point directly via node.exe - the same binary
-// already running this script, with nothing shell-related left in the chain.
-function buildSpawnPlan(service) {
-  const tokens = service.command.trim().split(/\s+/);
-  const [commandName, ...args] = tokens;
-
-  if (isWindows()) {
-    const binEntry = resolveBinEntry(service.dir, commandName);
-    if (binEntry) {
-      return { command: process.execPath, args: [binEntry, ...args] };
+/** One command (as tokens) run in `cwd`, as node.exe steps; null when some part can't be resolved. */
+function resolveCommand(tokens, cwd, depth = 0) {
+  if (depth > 8) return null;
+  const steps = [];
+  for (const step of splitSteps(tokens)) {
+    const [commandName, ...args] = step;
+    if (commandName === "npm" && args[0] === "run" && args[1]) {
+      const dashDash = args.indexOf("--");
+      const own = dashDash === -1 ? args.slice(2) : args.slice(2, dashDash);
+      const extra = dashDash === -1 ? [] : args.slice(dashDash + 1);
+      let pkgDir = cwd;
+      for (let index = 0; index < own.length; index += 1) {
+        const flag = own[index];
+        if (flag === "--workspace" || flag === "-w") {
+          pkgDir = workspaceDir(own[index + 1]);
+          index += 1;
+        } else if (flag.startsWith("--workspace=")) {
+          pkgDir = workspaceDir(flag.slice("--workspace=".length));
+        } else {
+          return null; // other npm flags: leave it to npm
+        }
+      }
+      if (!pkgDir) return null;
+      const script = (readJson(path.join(pkgDir, "package.json")).scripts || {})[args[1]];
+      if (!script) return null;
+      const inner = resolveCommand(tokenize(script), pkgDir, depth + 1);
+      if (!inner || inner.length === 0) return null;
+      inner[inner.length - 1].args.push(...extra);
+      steps.push(...inner);
+    } else if (commandName === "node") {
+      steps.push({ command: process.execPath, args, cwd });
+    } else {
+      const binEntry = resolveBinEntry(cwd, commandName);
+      if (!binEntry) return null;
+      steps.push({ command: process.execPath, args: [binEntry, ...args], cwd });
     }
   }
+  return steps;
+}
 
-  // POSIX (no nested-console problem there), or bin resolution failed for
-  // some reason: fall back to letting npm run the script itself.
-  return { command: null, args: ["run", service.npmScript, `--workspace=${service.workspaceName}`], useNpmRun: true };
+function buildSpawnPlan(service) {
+  const { executable, args } = service.launch;
+  const steps = resolveCommand([executable, ...args], service.dir);
+  if (steps && steps.length > 0) return { steps };
+  if (executable === "npm") return { npmArgs: args };
+  return { shellCommand: [executable, ...args].join(" ") };
+}
+
+/** Runs a preparation step (a build) to completion; its output goes to the service log. */
+function runStep(step, logFile, env) {
+  return new Promise((resolve, reject) => {
+    const fd = fs.openSync(logFile, "a");
+    const child = spawn(step.command, step.args, { cwd: step.cwd, env, windowsHide: true, stdio: ["ignore", fd, fd] });
+    fs.closeSync(fd);
+    child.on("error", reject);
+    child.on("exit", (code) =>
+      code === 0 ? resolve() : reject(new Error(`voorbereidende stap faalde (exit code ${code}); zie ${logFile}`)),
+    );
+  });
 }
 
 // --- readiness probes ---
 
 function httpProbe(port, healthPath, timeoutMs = 1500) {
   return new Promise((resolve) => {
-    const req = http.get({ host: "127.0.0.1", port, path: healthPath, timeout: timeoutMs }, (res) => {
+    const req = http.get({ host: "localhost", port, path: healthPath, timeout: timeoutMs }, (res) => {
       const ok = typeof res.statusCode === "number" && res.statusCode < 500;
       res.resume();
       resolve(ok);
@@ -224,7 +324,7 @@ function httpProbe(port, healthPath, timeoutMs = 1500) {
 
 function tcpProbe(port, timeoutMs = 1000) {
   return new Promise((resolve) => {
-    const socket = net.createConnection({ host: "127.0.0.1", port, timeout: timeoutMs });
+    const socket = net.createConnection({ host: "localhost", port, timeout: timeoutMs });
     socket.on("connect", () => {
       socket.destroy();
       resolve(true);
@@ -237,11 +337,7 @@ function tcpProbe(port, timeoutMs = 1000) {
   });
 }
 
-// Deliberately HTTP-only, no bare-TCP fallback: a socket that merely accepts
-// connections but never answers (a hung/zombie process) must count as "not
-// ready", not "ready" - that distinction is the entire point of this check.
-// tcpProbe() is used elsewhere for the separate question "is this port
-// occupied at all", which does want to include an unhealthy process.
+// HTTP only: a socket that accepts connections but never answers (a hung process) is "not ready".
 async function isReady(service) {
   return httpProbe(service.port, service.healthPath);
 }
@@ -258,9 +354,8 @@ function waitUntil(conditionFn, timeoutMs, intervalMs) {
   });
 }
 
-// --- finding + force-stopping whatever owns a tracked port ---
-// No identity check: these are dev-only, well-known ports for this project's
-// own stack, so anything bound to them gets stopped, no questions asked.
+// --- finding + force-stopping whatever owns a service's port ---
+// No identity check: these are this project's dev ports, so whatever listens there is stopped.
 
 function findPidsOnPort(port) {
   return new Promise((resolve) => {
@@ -269,27 +364,18 @@ function findPidsOnPort(port) {
         if (err || !stdout) return resolve([]);
         const pids = new Set();
         for (const rawLine of stdout.split(/\r?\n/)) {
-          const line = rawLine.trim();
-          if (!line) continue;
-          const parts = line.split(/\s+/);
+          const parts = rawLine.trim().split(/\s+/);
           if (parts.length < 5) continue;
           const [proto, localAddr, , state, pid] = parts;
-          if (proto !== "TCP") continue;
-          if (!/LISTENING/i.test(state)) continue;
-          if (!localAddr.endsWith(`:${port}`)) continue;
-          if (/^\d+$/.test(pid)) pids.add(pid);
+          if (proto !== "TCP" || !/LISTENING/i.test(state) || !localAddr.endsWith(`:${port}`)) continue;
+          if (/^\d+$/.test(pid) && pid !== "0") pids.add(pid);
         }
         resolve([...pids]);
       });
     } else {
-      execFile("lsof", ["-ti", `:${port}`], (err, stdout) => {
+      execFile("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"], (err, stdout) => {
         if (err || !stdout) return resolve([]);
-        resolve(
-          stdout
-            .split(/\r?\n/)
-            .map((s) => s.trim())
-            .filter(Boolean)
-        );
+        resolve(stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean));
       });
     }
   });
@@ -298,15 +384,13 @@ function findPidsOnPort(port) {
 function killPid(pid) {
   return new Promise((resolve) => {
     if (isWindows()) {
-      // /T kills the whole process tree - without it, killing e.g. only npm's
-      // cmd.exe wrapper leaves the actual node process running as an orphan
-      // (exactly the zombie-process problem this skill exists to prevent).
+      // /T kills the whole tree, so no node process is left behind as an orphan.
       execFile("taskkill", ["/F", "/T", "/PID", pid], () => resolve());
     } else {
       try {
         process.kill(Number(pid), "SIGKILL");
       } catch {
-        // already gone - fine
+        // already gone
       }
       resolve();
     }
@@ -319,33 +403,26 @@ async function stopService(service) {
     console.log(`[${service.name}] niets actief op poort ${service.port}`);
     return;
   }
-
   for (const pid of pids) {
     await killPid(pid);
     console.log(`[${service.name}] PID ${pid} op poort ${service.port} gestopt`);
   }
-
-  // Even wachten tot de OS de poort echt vrijgeeft, anders lijkt een meteen
-  // volgende start-poging alsof de poort nog steeds bezet is.
+  // Wait until the OS really frees the port, or an immediate start sees it as still taken.
   await waitUntil(async () => !(await tcpProbe(service.port, 300)), 5000, 200);
 }
 
-async function stopAll() {
-  const services = discoverServices();
-  if (services.length === 0) {
-    console.log("Geen services gevonden (geen package met een dev/start-script + herkenbare poort).");
-    return;
-  }
-  // Volgorde maakt niet uit bij stoppen - parallel is prima.
+function noServices() {
+  console.log("Geen services gevonden (geen .claude/launch.json en geen package met een dev/start-script + herkenbare poort).");
+}
+
+async function stopAll(names) {
+  const services = discoverServices(names);
+  if (services.length === 0) return noServices();
   await Promise.all(services.map((service) => stopService(service)));
 }
 
 // --- starting ---
-// Geen vaste startvolgorde: services starten parallel. Als de een de ander
-// nodig heeft bij opstart (zoals backend <- mcp-server in dit project) en te
-// vroeg crasht, lost een korte herstartpoging dat vanzelf op zodra de ander
-// intussen klaar is - zonder dat dit script iets over onderlinge
-// afhankelijkheden hoeft te weten.
+// Services start in parallel. One that crashes because something it needs isn't up yet gets retried.
 
 const MAX_START_ATTEMPTS = 3;
 
@@ -354,29 +431,38 @@ async function startService(service, attempt = 1) {
     console.log(`[${service.name}] draait al en reageert op poort ${service.port}`);
     return;
   }
-
-  // Poort is bezet maar reageert niet gezond (zombie/vastgelopen proces) - eerst opruimen.
   if (await tcpProbe(service.port, 300)) {
     console.log(`[${service.name}] poort ${service.port} bezet maar ongezond, wordt herstart`);
     await stopService(service);
   }
 
-  const logFd = fs.openSync(logPath(service.name), attempt === 1 ? "w" : "a");
+  const logFile = logPath(service.name);
+  fs.writeFileSync(logFile, "", { flag: attempt === 1 ? "w" : "a" });
+  const env = { ...process.env, ...service.env };
   const plan = buildSpawnPlan(service);
-  const child = plan.useNpmRun
-    ? spawnNpm(plan.args, {
-        cwd: repoRoot,
-        detached: true,
-        windowsHide: true,
-        stdio: ["ignore", logFd, logFd],
-      })
-    : spawn(plan.command, plan.args, {
-        cwd: service.dir,
-        detached: true,
-        windowsHide: true,
-        stdio: ["ignore", logFd, logFd],
-      });
-  fs.closeSync(logFd);
+  const detached = (cwd) => {
+    const fd = fs.openSync(logFile, "a");
+    return { fd, options: { cwd, env, detached: true, windowsHide: true, stdio: ["ignore", fd, fd] } };
+  };
+
+  let child;
+  if (plan.steps) {
+    for (const step of plan.steps.slice(0, -1)) {
+      await runStep(step, logFile, env);
+    }
+    const last = plan.steps[plan.steps.length - 1];
+    const { fd, options } = detached(last.cwd);
+    child = spawn(last.command, last.args, options);
+    fs.closeSync(fd);
+  } else if (plan.npmArgs) {
+    const { fd, options } = detached(service.dir);
+    child = spawnNpm(plan.npmArgs, options);
+    fs.closeSync(fd);
+  } else {
+    const { fd, options } = detached(service.dir);
+    child = spawn(plan.shellCommand, { ...options, shell: true });
+    fs.closeSync(fd);
+  }
   child.unref();
 
   let crashed = false;
@@ -387,38 +473,25 @@ async function startService(service, attempt = 1) {
 
   const ready = await waitUntil(async () => crashed || isReady(service), service.timeoutMs, 500);
   readySignaled = true;
-
-  if (ready) {
-    console.log(`[${service.name}] klaar op poort ${service.port}`);
+  if (ready && !crashed) {
+    console.log(`[${service.name}] klaar op poort ${service.port} (log: ${logFile})`);
     return;
   }
-
   if (attempt < MAX_START_ATTEMPTS) {
-    console.log(
-      `[${service.name}] ${crashed ? "crashte meteen" : "niet op tijd klaar"} ` +
-        `(poging ${attempt}/${MAX_START_ATTEMPTS}), nieuwe poging...`
-    );
+    console.log(`[${service.name}] ${crashed ? "crashte meteen" : "niet op tijd klaar"} (poging ${attempt}/${MAX_START_ATTEMPTS}), nieuwe poging...`);
     await new Promise((resolve) => setTimeout(resolve, 2000));
     return startService(service, attempt + 1);
   }
-
-  throw new Error(
-    `[${service.name}] na ${MAX_START_ATTEMPTS} pogingen niet gestart. Log: ${logPath(service.name)}`
-  );
+  throw new Error(`[${service.name}] na ${MAX_START_ATTEMPTS} pogingen niet gestart. Log: ${logFile}`);
 }
 
-async function startAll() {
-  const services = discoverServices();
-  if (services.length === 0) {
-    console.log("Geen services gevonden (geen package met een dev/start-script + herkenbare poort).");
-    return;
-  }
-
+async function startAll(names) {
+  const services = discoverServices(names);
+  if (services.length === 0) return noServices();
   const results = await Promise.allSettled(services.map((service) => startService(service)));
   const failures = results
     .map((result, index) => ({ result, service: services[index] }))
     .filter(({ result }) => result.status === "rejected");
-
   if (failures.length > 0) {
     for (const { result, service } of failures) {
       console.error(`[${service.name}] ${result.reason?.message ?? result.reason}`);
@@ -427,12 +500,9 @@ async function startAll() {
   }
 }
 
-async function status() {
-  const services = discoverServices();
-  if (services.length === 0) {
-    console.log("Geen services gevonden (geen package met een dev/start-script + herkenbare poort).");
-    return;
-  }
+async function status(names) {
+  const services = discoverServices(names);
+  if (services.length === 0) return noServices();
   for (const service of services) {
     const ready = await isReady(service);
     const occupied = ready || (await tcpProbe(service.port, 300));
@@ -441,41 +511,49 @@ async function status() {
   }
 }
 
-async function runTests() {
-  await startAll();
+function list(names) {
+  for (const service of discoverServices(names)) {
+    const plan = buildSpawnPlan(service);
+    const how = plan.steps ? `${plan.steps.length} stap(pen) via node.exe` : plan.npmArgs ? "via npm" : "via de shell";
+    console.log(`${service.name}\t:${service.port}\t${[service.launch.executable, ...service.launch.args].join(" ")}\t(${how})`);
+  }
+}
+
+async function runTests(names) {
+  await startAll(names);
   console.log("--- npm test ---");
   await new Promise((resolve, reject) => {
     const child = spawnNpm(["test"], { cwd: repoRoot, stdio: "inherit" });
-    child.on("exit", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`npm test faalde (exit code ${code})`));
-    });
+    child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`npm test faalde (exit code ${code})`))));
     child.on("error", reject);
   });
 }
 
 async function main() {
   const command = process.argv[2];
-
+  const names = process.argv.slice(3);
   switch (command) {
     case "stop":
-      await stopAll();
+      await stopAll(names);
       break;
     case "start":
-      await startAll();
+      await startAll(names);
       break;
     case "restart":
-      await stopAll();
-      await startAll();
+      await stopAll(names);
+      await startAll(names);
       break;
     case "test":
-      await runTests();
+      await runTests(names);
       break;
     case "status":
-      await status();
+      await status(names);
+      break;
+    case "list":
+      list(names);
       break;
     default:
-      console.log("Gebruik: node manage.mjs <stop|start|restart|test|status>");
+      console.log("Gebruik: node manage.mjs <stop|start|restart|status|list|test> [service-naam ...]");
       process.exit(1);
   }
 }
