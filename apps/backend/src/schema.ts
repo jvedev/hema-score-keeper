@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -56,6 +56,7 @@ export const BACKEND_TABLES = [
   "LiveExchange",
   "LivePushSubscription",
   "LivePushJob",
+  "NotificationJob",
 ] as const;
 
 export type BackendTableName = (typeof BACKEND_TABLES)[number];
@@ -627,6 +628,24 @@ CREATE TABLE "LivePushJob" (
   UNIQUE ("boutId", "subscriptionId")
 );
 CREATE INDEX "LivePushJob_status_nextAttemptAt_idx" ON "LivePushJob" ("status", "nextAttemptAt");
+
+-- Competition notifications (bout counted, objection, chat, sign-up decision, board post): one job per event
+-- (dedupe key) and device, sent by the same push worker as the live on-deck jobs.
+CREATE TABLE "NotificationJob" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "subscriptionId" TEXT NOT NULL REFERENCES "LivePushSubscription" ("id") ON DELETE CASCADE,
+  "kind" TEXT NOT NULL,
+  "dedupeKey" TEXT NOT NULL,
+  "payload" TEXT NOT NULL,
+  "status" TEXT NOT NULL DEFAULT 'PENDING' CHECK ("status" IN ('PENDING', 'SENDING', 'DONE', 'FAILED')),
+  "attempts" INTEGER NOT NULL DEFAULT 0,
+  "nextAttemptAt" TEXT NOT NULL,
+  "lastError" TEXT,
+  "createdAt" TEXT NOT NULL,
+  "updatedAt" TEXT NOT NULL,
+  UNIQUE ("subscriptionId", "dedupeKey")
+);
+CREATE INDEX "NotificationJob_status_nextAttemptAt_idx" ON "NotificationJob" ("status", "nextAttemptAt");
 `;
 
 /** The database holds data from another schema than this backend's baseline; it must be recreated. */

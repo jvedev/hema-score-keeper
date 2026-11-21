@@ -482,6 +482,30 @@ interface LivePushJobTable {
   updatedAt: string;
 }
 
+export type NotificationKind =
+  | "BOUT_COUNTED"
+  | "OBJECTION"
+  | "CHAT_MESSAGE"
+  | "CHAT_MENTION"
+  | "BOUT_UPDATE"
+  | "SIGNUP_APPROVED"
+  | "SIGNUP_DECLINED"
+  | "BOARD_POST";
+
+interface NotificationJobTable {
+  id: string;
+  subscriptionId: string;
+  kind: NotificationKind;
+  dedupeKey: string;
+  payload: string;
+  status: "PENDING" | "SENDING" | "DONE" | "FAILED";
+  attempts: number;
+  nextAttemptAt: string;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** The Kysely view of the baseline schema (`schema.ts`); `BACKEND_TABLES` there must list exactly these tables. */
 export interface BackendDatabase {
   Club: ClubTable;
@@ -534,6 +558,7 @@ export interface BackendDatabase {
   LiveExchange: LiveExchangeTable;
   LivePushSubscription: LivePushSubscriptionTable;
   LivePushJob: LivePushJobTable;
+  NotificationJob: NotificationJobTable;
 }
 
 export type DbExecutor = Kysely<BackendDatabase> | Transaction<BackendDatabase>;

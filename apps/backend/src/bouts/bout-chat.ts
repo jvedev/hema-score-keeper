@@ -3,7 +3,8 @@ import type { Kysely } from "kysely";
 import { requirePathParam, type AccessUser } from "../access-user.js";
 import type { BackendDatabase, BoutChatSystemEvent, DbExecutor } from "../db.js";
 import { ensureObject, HttpError, requireString } from "../http.js";
-import { boutCompetitionIds, loadBout, type BoutRow } from "./bout-store.js";
+import { notifyChatMessage } from "../notifications/notifications.js";
+import { boutCompetitionIds, loadBout, loadUnsettledBout, type BoutRow } from "./bout-store.js";
 
 export const MAX_CHAT_MESSAGE_LENGTH = 2000;
 
@@ -108,7 +109,7 @@ function isReadOnlyStatus(status: string): boolean {
   return status === "FINAL" || status === "VOIDED";
 }
 
-/** The app's own line in the chat: what happened, by whom, with the free text (reason) as body. */
+/** The app's own line in the chat: what happened, by whom, with the free text (reason) as body. Notifies the members. */
 export async function postSystemMessage(
   executor: DbExecutor,
   boutId: string,
@@ -116,7 +117,7 @@ export async function postSystemMessage(
   now: Date,
   options: { body?: string; details?: Record<string, unknown> } = {},
 ): Promise<void> {
-  await executor
+  const inserted = await executor
     .insertInto("BoutChatMessage")
     .values({
       boutId,
@@ -128,7 +129,10 @@ export async function postSystemMessage(
       mentionedUserIdsJson: "[]",
       createdAt: now.toISOString(),
     })
-    .execute();
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const members = await chatMembers(executor, await loadUnsettledBout(executor, boutId));
+  await notifyChatMessage(executor, { boutId, messageId: inserted.id, memberUserIds: members.map((member) => member.userId) }, now);
 }
 
 /** `@username` words that name a member; others stay plain text. */
@@ -176,20 +180,10 @@ async function loadMessages(executor: DbExecutor, boutId: string, members: ChatM
   }));
 }
 
-export interface ChatPostedEvent {
-  boutId: string;
-  messageId: number;
-  authorUserId: string;
-  members: ChatMember[];
-  mentionedUserIds: string[];
-  now: Date;
-}
-
 export function registerBoutChatRoutes(
   app: FastifyInstance,
   database: Kysely<BackendDatabase>,
   requireUser: (request: FastifyRequest) => Promise<AccessUser>,
-  onPosted: (executor: DbExecutor, event: ChatPostedEvent) => Promise<void> = async () => {},
 ): void {
   app.get("/api/v1/bouts/:id/chat", async (request): Promise<ChatView> => {
     const user = await requireUser(request);
@@ -234,7 +228,7 @@ export function registerBoutChatRoutes(
         })
         .returning("id")
         .executeTakeFirstOrThrow();
-      await onPosted(transaction, { boutId: row.id, messageId: inserted.id, authorUserId: user.id, members, mentionedUserIds, now });
+      await notifyChatMessage(transaction, { boutId: row.id, messageId: inserted.id, memberUserIds: members.map((member) => member.userId) }, now);
       const [message] = await loadMessages(transaction, row.id, members, inserted.id - 1);
       return message!;
     });

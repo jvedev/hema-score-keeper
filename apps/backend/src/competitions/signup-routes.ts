@@ -8,6 +8,7 @@ import type { BackendDatabase, DbExecutor, ParticipantStatus } from "../db.js";
 import { ensureObject, HttpError, requireBoolean, requireString } from "../http.js";
 import { generateId, requireUserRow } from "../read-model.js";
 import { competitionAdminRole, requireCompetitionAccess, requireCompetitionAdmin } from "./access.js";
+import { notifySignupDecision } from "../notifications/notifications.js";
 import { checkJoin, joinRefusalError, PLACE_HOLDING_STATUSES } from "./joining.js";
 
 /** `POST /competitions/:id/signup`: where the fighter now stands. */
@@ -238,10 +239,12 @@ export function registerSignupRoutes(app: FastifyInstance, database: Kysely<Back
       if (row.status !== "PENDING") {
         throw new HttpError(409, "This sign-up has already been decided.");
       }
+      const now = app.now();
+      await notifySignupDecision(transaction, { competitionId, participantId, userId: row.userId, accepted: accept }, now);
       if (accept) {
         await transaction
           .updateTable("CompetitionParticipant")
-          .set({ status: "ACTIVE", joinedAt: app.now().toISOString() })
+          .set({ status: "ACTIVE", joinedAt: now.toISOString() })
           .where("id", "=", participantId)
           .execute();
         return { participantId, status: "ACTIVE" };

@@ -109,4 +109,18 @@ Each task: tests first, then code, verification, one commit; status recorded her
   posted a participants and a public post and pinned the first (it moved to the top); fighter `tom` sees both on
   the competition page without admin buttons. Not browser-checked: the board inside the Event-admin shell (same
   screen code; route mapping is unit-tested). Next: task 5.
+- **Task 5 done (2026-11-21):** schema 6 adds `NotificationJob` (subscription, kind, dedupe key unique per
+  subscription, payload `{ title, body, tag, url }`, status / attempts / next attempt like `LivePushJob`).
+  `src/notifications/notifications.ts`: `queueNotification` (one job per device of each person, in the person's
+  language en/nl, body shortened to 180 characters, URLs into the participant app via
+  `COMPETITION_PWA_BASE_PATH`) and the triggers: **BOUT_COUNTED** on referee approval for the fighters who didn't
+  approve on the spot (dedupe `counted:<bout>:<revision>`); every chat line for all chat members except its
+  author or the deciding person (dedupe `chat:<message>`): the objection line as **OBJECTION** (reason as text),
+  the app's other lines as **BOUT_UPDATE**, a member's message as **CHAT_MENTION** for the people it names and
+  **CHAT_MESSAGE** for the rest; **SIGNUP_APPROVED / SIGNUP_DECLINED** to the fighter; **BOARD_POST** to the
+  competition's ACTIVE participants except the author (public posts too: there are no other followers).
+  Bout URLs use the competition the bout was fought for. The push worker (`runPushOnce`) now also sends
+  `NotificationJob`s with the same sender, retry/back-off and expired-subscription cleanup (shared `deliver` /
+  `settleJob`); live on-deck jobs work as before. Verified: `test/notifications.test.ts` (11), live push tests,
+  backend suite (416) and typecheck green. Next: task 6.
 

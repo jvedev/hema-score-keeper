@@ -5,6 +5,7 @@ import { requireCompetition } from "../competition-model.js";
 import type { BackendDatabase, BoardAudience, DbExecutor } from "../db.js";
 import { ensureObject, HttpError, requireBoolean, requireString } from "../http.js";
 import { generateId } from "../read-model.js";
+import { notifyBoardPost } from "../notifications/notifications.js";
 import { competitionAdminRole, requireCompetitionAccess } from "./access.js";
 
 export const MAX_BOARD_POST_LENGTH = 4000;
@@ -24,14 +25,6 @@ export interface BoardView {
   posts: BoardPostView[];
 }
 
-export interface BoardPostedEvent {
-  competitionId: string;
-  postId: string;
-  audience: BoardAudience;
-  authorUserId: string;
-  now: Date;
-}
-
 type PostRow = Selectable<BackendDatabase["CompetitionBoardPost"]> & { authorName: string | null };
 
 /**
@@ -39,11 +32,7 @@ type PostRow = Selectable<BackendDatabase["CompetitionBoardPost"]> & { authorNam
  * and deleted, not edited, and have no replies. Public posts are read by anyone who may see the competition;
  * participant posts by its active participants and its admins.
  */
-export function registerBoardRoutes(
-  app: FastifyInstance,
-  database: Kysely<BackendDatabase>,
-  onPosted: (executor: DbExecutor, event: BoardPostedEvent) => Promise<void> = async () => {},
-): void {
+export function registerBoardRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
   app.get("/api/v1/competitions/:id/board", async (request): Promise<BoardView> => {
     const user = await resolveAccessUser(request, database);
     const competition = await requireCompetition(database, requirePathParam(request, "id"));
@@ -85,7 +74,7 @@ export function registerBoardRoutes(
         .insertInto("CompetitionBoardPost")
         .values({ id, competitionId, authorUserId: user.id, audience, body: text, pinned: 0, createdAt: now.toISOString() })
         .execute();
-      await onPosted(transaction, { competitionId, postId: id, audience, authorUserId: user.id, now });
+      await notifyBoardPost(transaction, { competitionId, postId: id, authorUserId: user.id }, now);
     });
     return toView(await loadPost(database, competitionId, id));
   });

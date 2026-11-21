@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 import type { BackendDatabase } from "../db.js";
 import { requireUser } from "../bouts/bout-routes.js";
 import { ensureObject, HttpError, requireString } from "../http.js";
+import { participantAppBase } from "../notifications/notifications.js";
 
 const PUSH_INTERVAL_MS = 2_000;
 const MAX_ATTEMPTS = 8;
@@ -162,13 +163,11 @@ export async function queueOnDeckNotifications(db: Kysely<BackendDatabase>, now:
         .select("id")
         .where("userId", "=", fighter.userId)
         .execute();
-      const basePath = process.env.COMPETITION_PWA_BASE_PATH?.trim() || "/hema-score-keeper/competition/";
-      const appBase = basePath.startsWith("/") ? basePath : `/${basePath}`;
       const payload = JSON.stringify({
         title: "You're on deck",
         body: `${fighter.name} · ${bout.label} · ${bout.ringName}`,
         tag: `on-deck-${bout.boutId}`,
-        url: `${appBase.endsWith("/") ? appBase : `${appBase}/`}tournaments/${encodeURIComponent(bout.tournamentId)}`,
+        url: `${participantAppBase()}tournaments/${encodeURIComponent(bout.tournamentId)}`,
       });
       for (const subscription of subscriptions) {
         const inserted = await db
@@ -254,37 +253,101 @@ export async function runPushOnce(
       continue;
     }
 
-    try {
-      await sender.send({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, job.payload);
-      await db.updateTable("LivePushJob").set({ status: "DONE", lastError: null, updatedAt: now.toISOString() }).where("id", "=", job.id).execute();
-      totals.sent += 1;
-    } catch (error) {
-      const statusCode = errorStatusCode(error);
-      if (statusCode === 404 || statusCode === 410) {
-        await db.deleteFrom("LivePushSubscription").where("id", "=", subscription.id).execute();
-        totals.expired += 1;
-        continue;
-      }
-      const attempts = job.attempts + 1;
-      const lastError = statusCode ? `Push service returned HTTP ${statusCode}.` : "Push service request failed.";
-      const failed = attempts >= MAX_ATTEMPTS;
-      const nextAttemptAt = new Date(now.getTime() + Math.min(5_000 * 2 ** (attempts - 1), MAX_BACKOFF_MS)).toISOString();
-      await db
-        .updateTable("LivePushJob")
-        .set({
-          status: failed ? "FAILED" : "PENDING",
-          attempts,
-          nextAttemptAt,
-          lastError,
-          updatedAt: now.toISOString(),
-        })
-        .where("id", "=", job.id)
-        .execute();
-      console.error(`Web Push delivery ${failed ? "failed permanently" : "will retry"} for job ${job.id}: ${lastError}`);
-      totals.failed += 1;
+    const outcome = await deliver(sender, subscription, job.payload, job.attempts, now);
+    await settleJob(db, "LivePushJob", job.id, subscription.id, outcome, now);
+    totals[outcome.kind] += 1;
+  }
+
+  // Competition notifications (chat, objections, board, sign-ups): no live state to re-check before sending.
+  const notifications = await db
+    .selectFrom("NotificationJob")
+    .select(["id", "subscriptionId", "payload", "attempts"])
+    .where("status", "=", "PENDING")
+    .where("nextAttemptAt", "<=", now.toISOString())
+    .orderBy("createdAt")
+    .execute();
+  for (const job of notifications) {
+    const claimed = await db
+      .updateTable("NotificationJob")
+      .set({ status: "SENDING", updatedAt: now.toISOString() })
+      .where("id", "=", job.id)
+      .where("status", "=", "PENDING")
+      .executeTakeFirst();
+    if (Number(claimed.numUpdatedRows) === 0) continue;
+    const subscription = await db
+      .selectFrom("LivePushSubscription")
+      .select(["id", "endpoint", "p256dh", "auth"])
+      .where("id", "=", job.subscriptionId)
+      .executeTakeFirst();
+    if (!subscription) {
+      await db.updateTable("NotificationJob").set({ status: "DONE", updatedAt: now.toISOString() }).where("id", "=", job.id).execute();
+      continue;
     }
+    const outcome = await deliver(sender, subscription, job.payload, job.attempts, now);
+    await settleJob(db, "NotificationJob", job.id, subscription.id, outcome, now);
+    totals[outcome.kind] += 1;
   }
   return totals;
+}
+
+type DeliveryOutcome =
+  | { kind: "sent" }
+  | { kind: "expired" }
+  | { kind: "failed"; attempts: number; lastError: string; permanently: boolean; nextAttemptAt: string };
+
+async function deliver(
+  sender: PushSender,
+  subscription: { endpoint: string; p256dh: string; auth: string },
+  payload: string,
+  previousAttempts: number,
+  now: Date,
+): Promise<DeliveryOutcome> {
+  try {
+    await sender.send({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, payload);
+    return { kind: "sent" };
+  } catch (error) {
+    const statusCode = errorStatusCode(error);
+    if (statusCode === 404 || statusCode === 410) {
+      return { kind: "expired" };
+    }
+    const attempts = previousAttempts + 1;
+    return {
+      kind: "failed",
+      attempts,
+      lastError: statusCode ? `Push service returned HTTP ${statusCode}.` : "Push service request failed.",
+      permanently: attempts >= MAX_ATTEMPTS,
+      nextAttemptAt: new Date(now.getTime() + Math.min(5_000 * 2 ** (attempts - 1), MAX_BACKOFF_MS)).toISOString(),
+    };
+  }
+}
+
+/** Records a delivery: done, the subscription gone (the browser unsubscribed; its jobs go with it), or a retry. */
+async function settleJob(
+  db: Kysely<BackendDatabase>,
+  table: "LivePushJob" | "NotificationJob",
+  jobId: string,
+  subscriptionId: string,
+  outcome: DeliveryOutcome,
+  now: Date,
+): Promise<void> {
+  if (outcome.kind === "sent") {
+    await db.updateTable(table).set({ status: "DONE", lastError: null, updatedAt: now.toISOString() }).where("id", "=", jobId).execute();
+  } else if (outcome.kind === "expired") {
+    await db.deleteFrom("LivePushSubscription").where("id", "=", subscriptionId).execute();
+  } else {
+    await db
+      .updateTable(table)
+      .set({
+        status: outcome.permanently ? "FAILED" : "PENDING",
+        attempts: outcome.attempts,
+        nextAttemptAt: outcome.nextAttemptAt,
+        lastError: outcome.lastError,
+        updatedAt: now.toISOString(),
+      })
+      .where("id", "=", jobId)
+      .execute();
+    console.error(`Web Push delivery ${outcome.permanently ? "failed permanently" : "will retry"} for job ${jobId}: ${outcome.lastError}`);
+  }
 }
 
 async function isStillOnDeckForSubscriber(
@@ -327,11 +390,16 @@ export function startPushWorker(db: Kysely<BackendDatabase>, intervalMs = PUSH_I
   if (!sender) console.error("Web Push is disabled: set WEB_PUSH_PUBLIC_KEY, WEB_PUSH_PRIVATE_KEY, and WEB_PUSH_SUBJECT.");
   let stopped = false;
   let running = false;
-  const recover = db
-    .updateTable("LivePushJob")
-    .set({ status: "PENDING", nextAttemptAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
-    .where("status", "=", "SENDING")
-    .execute();
+  // Jobs a stopped server was sending are sent again.
+  const recover = Promise.all(
+    (["LivePushJob", "NotificationJob"] as const).map((table) =>
+      db
+        .updateTable(table)
+        .set({ status: "PENDING", nextAttemptAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+        .where("status", "=", "SENDING")
+        .execute(),
+    ),
+  );
   const tick = async () => {
     if (stopped || running) return;
     running = true;

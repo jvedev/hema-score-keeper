@@ -25,6 +25,7 @@ import { boutCompetitionIds, lifecycleColumns, loadBout, loadUnsettledBout, toLi
 import { toBoutView, toOutsiderView } from "./bout-view.js";
 import { competitionAdminRole } from "../competitions/access.js";
 import { isChatOpen, postSystemMessage, registerBoutChatRoutes } from "./bout-chat.js";
+import { notifyBoutCounted } from "../notifications/notifications.js";
 
 export function registerBoutRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
   registerBoutChatRoutes(app, database, (request) => requireUser(request, database));
@@ -131,7 +132,12 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     return withBout(requirePathParam(request, "id"), async (row, transaction) => {
       requireRefereeOrRecorder(user, row);
       const now = app.now();
-      return applyTransition(transaction, row, (bout) => approveByReferee(bout, now, fightersApprovedOnSpot), now);
+      const view = await applyTransition(transaction, row, (bout) => approveByReferee(bout, now, fightersApprovedOnSpot), now);
+      if (view.status === "COUNTED") {
+        // The three-day window starts: the fighters who didn't approve on the spot should know.
+        await notifyBoutCounted(transaction, row.id, now);
+      }
+      return view;
     });
   });
 
