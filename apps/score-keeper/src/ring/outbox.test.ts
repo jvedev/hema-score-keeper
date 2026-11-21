@@ -27,6 +27,7 @@ class FakeWriter implements LiveWriter {
   startBout = (_token: string, boutId: string) => this.#next(`start ${boutId}`, undefined);
   finishBout = (_token: string, boutId: string) => this.#next(`finish ${boutId}`, undefined);
   setClock = (_token: string, _boutId: string, clock: { seconds: number; running: boolean }) => this.#next(`clock ${clock.seconds}/${clock.running}`, clock);
+  setBoutTimeout = (_token: string, _boutId: string, active: boolean) => this.#next(`timeout ${active}`, undefined);
   undo = (_token: string, _boutId: string, expectedExchangeId: string) => this.#next(`undo ${expectedExchangeId}`, undefined);
   postExchange = async (_token: string, _boutId: string, exchange: LiveExchangeInput & { clientExchangeId: string }) => {
     await this.#next(`exchange ${exchange.clientExchangeId}`, exchange);
@@ -61,6 +62,16 @@ beforeEach(() => {
 });
 
 describe("Outbox", () => {
+  it("sends a timeout in order with the clock", async () => {
+    const box = outbox();
+    box.enqueueClock({ seconds: 9, running: false });
+    box.enqueueTimeout(true);
+    box.enqueueTimeout(false);
+    await box.flush();
+    expect(writer.calls).toEqual(["clock 9/false", "timeout true", "timeout false"]);
+    expect(box.pending()).toBe(0);
+  });
+
   it("outbox survives reload and sends in order", async () => {
     const first = outbox();
     first.enqueueStart();

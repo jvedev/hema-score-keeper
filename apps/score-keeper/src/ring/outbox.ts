@@ -18,6 +18,8 @@ export type OutboxOp =
   | (OpBase & { type: "start" })
   | (OpBase & { type: "finish" })
   | (OpBase & { type: "clock"; seconds: number; running: boolean; state?: BoutStateReport })
+  /** The table starts (active) or ends a timeout. */
+  | (OpBase & { type: "timeout"; active: boolean })
   /** The `clientExchangeId` is made when the exchange is queued and sent unchanged on every retry. */
   | (OpBase & { type: "exchange"; clientExchangeId: string; exchange: LiveExchangeInput })
   /** Names the exchange by its server id, or by the `clientExchangeId` of one queued here (its server id is looked up when it is sent). */
@@ -172,6 +174,10 @@ export class Outbox {
   enqueueClock(clock: { seconds: number; running: boolean; state?: BoutStateReport }): void {
     const state = clock.state ? { ...clock.state } : undefined;
     this.#enqueue((opId) => ({ opId, type: "clock", seconds: clock.seconds, running: clock.running, ...(state ? { state } : {}) }), (op) => op.type !== "clock" || op.opId === this.#inflight);
+  }
+
+  enqueueTimeout(active: boolean): void {
+    this.#enqueue((opId) => ({ opId, type: "timeout", active }));
   }
 
   /** Queues the exchange and returns its `clientExchangeId`. */
@@ -334,6 +340,9 @@ export class Outbox {
         return null;
       case "clock":
         await this.#writer.setClock(token, this.#boutId, { seconds: op.seconds, running: op.running, ...(op.state ? { state: op.state } : {}) });
+        return null;
+      case "timeout":
+        await this.#writer.setBoutTimeout(token, this.#boutId, op.active);
         return null;
       case "exchange": {
         const ack = await this.#writer.postExchange(token, this.#boutId, { clientExchangeId: op.clientExchangeId, ...op.exchange });

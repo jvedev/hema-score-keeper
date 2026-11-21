@@ -171,6 +171,9 @@ export class RingMode {
       case "undo":
         controller.undo();
         break;
+      case "timeout":
+        controller.toggleTimeout();
+        break;
       case "back":
         void controller.backToRing();
         break;
@@ -255,6 +258,7 @@ export class RingMode {
         }
       },
       clock: () => ({ seconds: fightView.clockSeconds, running: fightView.clockRunning }),
+      pauseClock: () => fightView.setClock(fightView.clockSeconds, true),
       setDuration: (totalSeconds: number, elapsedSeconds: number) => fightView.setDuration(totalSeconds, elapsedSeconds),
       close: async () => {
         this.#resetFightView();
@@ -477,6 +481,7 @@ function renderBar(state: Readonly<RingModeState>): string {
     <div class="ring-bar-row">
       ${renderStatus(state.status)}
       <button type="button" class="ring-bar-button" data-action="undo"${state.canUndo ? "" : " disabled"}>${escapeHtml(t("ring.undo"))}</button>
+      <button type="button" class="ring-bar-button ring-bar-timeout${state.timeout ? " ring-bar-timeout-active" : ""}" data-action="timeout" aria-pressed="${state.timeout}"${state.readOnly || !state.boutId ? " disabled" : ""}>${escapeHtml(t(state.timeout ? "ring.timeoutEnd" : "ring.timeout"))}</button>
       ${take ? `<button type="button" class="ring-bar-button" data-action="take">${escapeHtml(t("ring.take"))}</button>` : ""}
       <button type="button" class="ring-bar-button" data-action="back">${escapeHtml(t("ring.backToRing"))}</button>
     </div>

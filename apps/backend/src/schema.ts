@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -573,7 +573,8 @@ CREATE TABLE "LiveBout" (
   "extension" INTEGER NOT NULL DEFAULT 0,
   "periodStartedAt" TEXT,
   "warningsLeft" INTEGER NOT NULL DEFAULT 0,
-  "warningsRight" INTEGER NOT NULL DEFAULT 0
+  "warningsRight" INTEGER NOT NULL DEFAULT 0,
+  "timeoutStartedAt" TEXT
 );
 CREATE INDEX "LiveBout_ringId_order_idx" ON "LiveBout" ("ringId", "order");
 

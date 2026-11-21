@@ -305,3 +305,15 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   The one `npm install` (approved by the user) also linked `apps/display` (its `package.json` was created first) and
   added `@hema/display-domain` to backend and ui (ui also lists `@hema/competition-domain` now); the backend build
   builds display-domain. Verified: 18 tests, typecheck clean.
+- **Task 2 done.** `LiveBout.timeoutStartedAt` (schema version **8**; the dev-database reset is done once after
+  Task 3). `POST /api/v1/live-bouts/:id/timeout {active}` (ring access + keeper, 409 on a finished bout); start
+  pauses the clock (`clockRunning = 0`, seconds kept), end leaves it paused; the next exchange and finishing clear
+  it; `GET /live-bouts/:id` returns `timeout`. **Overtime choice (pinned in `ring-rules.test.ts`):** the keeper's
+  clock stops at 0, so `BoutDisplay.overtimeSeconds` counts wall time since sudden death began
+  (`periodStartedAt`); `BoutDisplayInput.breakElapsedSeconds` was renamed `periodElapsedSeconds`. Score-keeper:
+  outbox op `timeout` (sent in order after the paused clock), `LiveWriter.setBoutTimeout` (named so, not
+  `setTimeout`, to avoid confusion with the global), `RingController.toggleTimeout()`, `state.timeout`; restarting
+  the clock or scoring ends a timeout; button "Timeout"/"End timeout" (nl "Time-out"/"Time-out beëindigen") in the
+  bout bar next to Undo, amber while active. `apps/display` got a placeholder skeleton (tsconfig, vite config,
+  index.html, `src/main.ts`, `test --passWithNoTests`) and its `deployment/apps.json` entry so workspace scripts
+  pass until Task 6. Verified: backend 430 tests, competition-domain 96, score-keeper 122, `npm run typecheck`.

@@ -68,7 +68,7 @@ describe("baseline schema creates live tables", () => {
       "id", "tournamentId", "sourceMatchId", "scheduledPhaseId", "sourceScheduleSignature", "sourceResultSignature",
       "ringId", "order", "label", "fighterLeft", "fighterRight", "fighterLeftId", "fighterRightId",
       "status", "startedAt", "finishedAt", "clockSeconds", "clockRunning", "clockUpdatedAt",
-      "round", "period", "extension", "periodStartedAt", "warningsLeft", "warningsRight",
+      "round", "period", "extension", "periodStartedAt", "warningsLeft", "warningsRight", "timeoutStartedAt",
     ]);
     expect(await columnNames("LiveTournamentFighter")).toEqual(["id", "tournamentId", "name", "userId", "createdAt", "updatedAt"]);
     expect(await columnNames("LiveExchange")).toEqual([

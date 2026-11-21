@@ -8,6 +8,7 @@ const display = (patch: Partial<BoutDisplay> = {}): BoutDisplay => ({
   roundsWon: null,
   period: "REGULAR",
   extension: null,
+  overtimeSeconds: null,
   score: { left: 3, right: 1 },
   doubles: 0,
   maxDoublesReached: false,

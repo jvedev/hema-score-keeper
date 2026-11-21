@@ -90,7 +90,7 @@ describe("boutDisplay", () => {
     warnings: { left: 1, right: 0 },
     clock: { seconds: 50, running: true },
     done: false,
-    breakElapsedSeconds: 0,
+    periodElapsedSeconds: 0,
     ...patch,
   });
 
@@ -109,7 +109,18 @@ describe("boutDisplay", () => {
       remainingSeconds: 130,
       running: true,
       tone: "NORMAL",
+      overtimeSeconds: null,
     });
+  });
+
+  it("overtimeSeconds counts in sudden death", () => {
+    // The keeper's clock stops at 0, so sudden death counts on from when its period started (wall time).
+    const shown = boutDisplay(rules({ suddenDeath: true }), input({ phase: { round: 1, period: "SUDDEN_DEATH", extension: 0 }, periodElapsedSeconds: 7.6 }));
+    expect(shown).toMatchObject({ overtimeSeconds: 7, remainingSeconds: 0, tone: "OVERTIME" });
+  });
+
+  it("overtimeSeconds is null in regular time", () => {
+    expect(boutDisplay(rules(), input({ periodElapsedSeconds: 12 })).overtimeSeconds).toBeNull();
   });
 
   it("flags the point cap", () => {
@@ -126,7 +137,7 @@ describe("boutDisplay", () => {
   it("shows the round, rounds won and the break countdown", () => {
     const shown = boutDisplay(
       rules({ rounds: 3, breakSeconds: 60 }),
-      input({ phase: { round: 2, period: "BREAK", extension: 0 }, roundScores: [{ left: 3, right: 0, doubles: 0 }, { left: 0, right: 2, doubles: 0 }], breakElapsedSeconds: 20.5 }),
+      input({ phase: { round: 2, period: "BREAK", extension: 0 }, roundScores: [{ left: 3, right: 0, doubles: 0 }, { left: 0, right: 2, doubles: 0 }], periodElapsedSeconds: 20.5 }),
     );
     expect(shown).toMatchObject({ round: 2, rounds: 3, roundsWon: { left: 1, right: 0 }, score: { left: 0, right: 2 }, remainingSeconds: 40, running: true });
   });

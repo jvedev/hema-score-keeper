@@ -89,6 +89,15 @@ export interface BoutClock {
   updatedAt: string | null;
 }
 
+export interface BoutTimeout {
+  active: boolean;
+  startedAt: string | null;
+}
+
+export function timeoutOf(bout: Pick<LiveBoutRow, "timeoutStartedAt">): BoutTimeout {
+  return { active: bout.timeoutStartedAt !== null, startedAt: bout.timeoutStartedAt };
+}
+
 export function clockOf(bout: Pick<LiveBoutRow, "clockSeconds" | "clockRunning" | "clockUpdatedAt">): BoutClock {
   return { seconds: bout.clockSeconds, running: bout.clockRunning === 1, updatedAt: bout.clockUpdatedAt };
 }
@@ -187,6 +196,7 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       exchanges: exchanges.map(publicExchange),
       score: scoreOf(exchanges),
       clock: clockOf(bout),
+      timeout: timeoutOf(bout),
       display: displayOf(rules, bout, exchanges, app.now()),
     };
   });
@@ -248,6 +258,10 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
           const now = app.now().toISOString();
           if (bout.status === "PENDING") {
             await trx.updateTable("LiveBout").set({ status: "RUNNING", startedAt: now }).where("id", "=", boutId).execute();
+          }
+          // The next exchange ends a timeout the table forgot to end.
+          if (bout.timeoutStartedAt !== null) {
+            await trx.updateTable("LiveBout").set({ timeoutStartedAt: null }).where("id", "=", boutId).execute();
           }
           const last = await trx
             .selectFrom("LiveExchange")
@@ -342,12 +356,41 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
         const now = app.now().toISOString();
         await trx
           .updateTable("LiveBout")
-          .set({ status: "DONE", startedAt: bout.startedAt ?? now, finishedAt: now })
+          .set({ status: "DONE", startedAt: bout.startedAt ?? now, finishedAt: now, timeoutStartedAt: null })
           .where("id", "=", boutId)
           .execute();
       }
       await projectDatabaseBoutResult(trx, boutId);
       return { bout: await getBout(trx, boutId), score: await scoreFor(trx, boutId) };
+    });
+  });
+
+  // A timeout: starting one pauses the bout clock (the time is kept); ending one leaves the clock paused, the table
+  // restarts it as usual. Screens show only "Timeout", no time. The next exchange and finishing end it too.
+  app.post("/api/v1/live-bouts/:id/timeout", async (request) => {
+    const user = await requireUser(request, database);
+    const boutId = requirePathParam(request, "id");
+    const body = ensureObject(request.body ?? {}, "Timeout");
+    if (typeof body.active !== "boolean") throw new HttpError(400, "active must be true or false.");
+    const active = body.active;
+    return database.transaction().execute(async (trx) => {
+      const bout = await getBout(trx, boutId);
+      await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
+      await requireKeeper(trx, request, bout.ringId);
+      if (active) {
+        if (bout.status === "DONE") throw new HttpError(409, "This bout is finished.");
+        if (bout.timeoutStartedAt === null) {
+          const now = app.now().toISOString();
+          await trx
+            .updateTable("LiveBout")
+            .set({ timeoutStartedAt: now, clockRunning: 0, clockUpdatedAt: now })
+            .where("id", "=", boutId)
+            .execute();
+        }
+      } else if (bout.timeoutStartedAt !== null) {
+        await trx.updateTable("LiveBout").set({ timeoutStartedAt: null }).where("id", "=", boutId).execute();
+      }
+      return { timeout: timeoutOf(await getBout(trx, boutId)) };
     });
   });
 

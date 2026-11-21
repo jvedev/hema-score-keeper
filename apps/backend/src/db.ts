@@ -422,6 +422,8 @@ interface LiveBoutTable {
   periodStartedAt: string | null;
   warningsLeft: Generated<number>;
   warningsRight: Generated<number>;
+  /** Server time the table called a timeout; null when there is none. Screens show "Timeout" while it is set. */
+  timeoutStartedAt: Generated<string | null>;
 }
 
 interface LiveBoutRevisionTable {

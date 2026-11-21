@@ -188,8 +188,8 @@ export interface BoutDisplayInput {
   warnings: SideScore;
   clock: { seconds: number; running: boolean };
   done: boolean;
-  /** Seconds since the break started (only read in a break). */
-  breakElapsedSeconds: number;
+  /** Seconds since the current period started (read in a break and in sudden death). */
+  periodElapsedSeconds: number;
 }
 
 /** What a scoreboard shows for a bout. The scoreboard draws this and works nothing out itself. */
@@ -211,6 +211,8 @@ export interface BoutDisplay {
   remainingSeconds: number;
   running: boolean;
   tone: ClockTone;
+  /** Seconds into sudden death (counted from when it started: the keeper's clock stops at 0), else null. */
+  overtimeSeconds: number | null;
 }
 
 export function boutDisplay(rules: RingRules, input: BoutDisplayInput): BoutDisplay {
@@ -221,7 +223,7 @@ export function boutDisplay(rules: RingRules, input: BoutDisplayInput): BoutDisp
   let remaining: number;
   let running = input.clock.running;
   if (phase.period === "BREAK") {
-    remaining = Math.max(0, rules.format.breakSeconds - Math.floor(input.breakElapsedSeconds));
+    remaining = Math.max(0, rules.format.breakSeconds - Math.floor(input.periodElapsedSeconds));
     running = remaining > 0;
   } else if (phase.period === "SUDDEN_DEATH") {
     remaining = 0;
@@ -242,6 +244,7 @@ export function boutDisplay(rules: RingRules, input: BoutDisplayInput): BoutDisp
     remainingSeconds: remaining,
     running: input.done ? false : running,
     tone: clockTone(rules, phase.period, remaining),
+    overtimeSeconds: phase.period === "SUDDEN_DEATH" ? Math.max(0, Math.floor(input.periodElapsedSeconds)) : null,
   };
 }
 

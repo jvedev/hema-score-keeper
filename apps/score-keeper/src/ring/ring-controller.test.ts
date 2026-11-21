@@ -103,6 +103,9 @@ class FakeApi implements RingApi {
     this.clocks[boutId] = { seconds: clock.seconds, running: clock.running };
     if (clock.state) this.states.push(clock.state);
   };
+  setBoutTimeout = async (_token: string, boutId: string, active: boolean) => {
+    this.#write(`timeout ${boutId} ${active}`);
+  };
   undo = async (_token: string, boutId: string, expectedExchangeId: string) => {
     await this.#gate();
     this.#write(`undo ${expectedExchangeId}`);
@@ -156,6 +159,9 @@ class FakeBoutScreen implements BoutScreen {
   }
   clock(): { seconds: number; running: boolean } {
     return this.clockNow;
+  }
+  pauseClock(): void {
+    this.clockNow = { ...this.clockNow, running: false };
   }
   duration: number | null = null;
   setDuration(totalSeconds: number, elapsedSeconds: number): void {
@@ -462,6 +468,35 @@ describe("ring mode", () => {
     expect(intervals[0]!.cancelled).toBe(true);
     await vi.waitFor(() => expect(state().status.pending).toBe(0));
     expect(api.calls.filter((call) => /^(start|clock)/.test(call))).toEqual(["start b1", "clock 0/true", "clock 5/true", "clock 7/false"]);
+  });
+
+  it("timeout button toggles and reports", async () => {
+    asKeeper();
+    const ring = controller();
+    await ring.open("tok");
+    await ring.openBout("b1");
+    screen.clockNow = { seconds: 12, running: true };
+    ring.clockToggled();
+    await vi.waitFor(() => expect(state().status.pending).toBe(0));
+    expect(state().timeout).toBe(false);
+
+    ring.toggleTimeout();
+    expect(state().timeout).toBe(true);
+    expect(screen.clockNow.running).toBe(false);
+    expect(intervals[0]!.cancelled).toBe(true);
+    await vi.waitFor(() => expect(state().status.pending).toBe(0));
+    expect(api.calls.filter((call) => /^(clock|timeout)/.test(call)).slice(-2)).toEqual(["clock 12/false", "timeout b1 true"]);
+
+    ring.toggleTimeout();
+    expect(state().timeout).toBe(false);
+    await vi.waitFor(() => expect(state().status.pending).toBe(0));
+    expect(api.calls.at(-1)).toBe("timeout b1 false");
+    expect(screen.clockNow.running).toBe(false);
+
+    // The next exchange ends a timeout on the server too, so the button goes back by itself.
+    ring.toggleTimeout();
+    ring.matchEvent(hit(1, 0));
+    expect(state().timeout).toBe(false);
   });
 
   it("undo, finish, then the next bout is offered", async () => {

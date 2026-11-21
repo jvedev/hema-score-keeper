@@ -133,6 +133,8 @@ export const en = {
   "ring.notAppliedDeduction": "Deduction {left}–{right}",
   "ring.notAppliedUndo": "Undo",
   "ring.undo": "Undo",
+  "ring.timeout": "Timeout",
+  "ring.timeoutEnd": "End timeout",
   "scoreboard.vs": "vs",
   "scoreboard.onDeck": "On deck",
   "scoreboard.then": "then",

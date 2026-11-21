@@ -3,6 +3,7 @@
     { "id": "competition", "base": "/hema-score-keeper/competition/", "directory": "competition" },
     { "id": "competition-admin", "base": "/competition-admin/", "directory": "competition-admin" },
     { "id": "score-keeper", "base": "/score-keeper/", "directory": "score-keeper" },
-    { "id": "event-admin", "base": "/event-admin/", "directory": "event-admin" }
+    { "id": "event-admin", "base": "/event-admin/", "directory": "event-admin" },
+    { "id": "display", "base": "/display/", "directory": "display" }
   ]
 }

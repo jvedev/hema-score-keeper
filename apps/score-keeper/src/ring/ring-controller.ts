@@ -78,6 +78,8 @@ export interface BoutScreen {
   show(): void;
   /** The clock now: elapsed seconds and whether it runs. */
   clock(): { seconds: number; running: boolean };
+  /** Pauses the clock where it is (a timeout). */
+  pauseClock(): void;
   /** A new countdown length with `elapsedSeconds` gone (an extension keeps the time gone; a new round starts at 0). Clock paused. */
   setDuration(totalSeconds: number, elapsedSeconds: number): void;
   close(): Promise<void>;
@@ -138,6 +140,8 @@ export interface RingModeState {
   status: SendStatus;
   notApplied: NotAppliedItem[];
   canUndo: boolean;
+  /** The open bout has a timeout (the Timeout button shows active). */
+  timeout: boolean;
   /** The ring could not be loaded because the server cannot be reached: it is tried again by itself. `unsent` counts score ops still queued. */
   loadRetry: { unsent: number } | null;
   /** The tournament's ring rules. */
@@ -286,6 +290,7 @@ export class RingController {
       status: { pending: 0, offline: false, alarm: false, persistenceFailed: false, rejected: [] },
       notApplied: [],
       canUndo: false,
+      timeout: false,
       loadRetry: null,
       rules: parseRingRules(null),
       phase: null,
@@ -381,7 +386,7 @@ export class RingController {
     this.#restorePhase(detail);
     const started = detail.bout.status !== "PENDING" || detail.clock.seconds > 0 || detail.exchanges.length > 0;
     this.#setBoutStatus(boutId, detail.bout.status);
-    this.#update({ screen: "bout", boutId, nextBoutId: null });
+    this.#update({ screen: "bout", boutId, nextBoutId: null, timeout: detail.timeout?.active === true });
     await this.#screen.open({
       id: boutId,
       label: row.label ?? `${row.order}`,
@@ -435,6 +440,8 @@ export class RingController {
     }
     const exchange = this.#state.rules.format.rounds > 1 ? { ...mapped, round: this.#phase.round } : mapped;
     const clientExchangeId = outbox.enqueueExchange(exchange);
+    // The server ends a timeout with the next exchange.
+    if (this.#state.timeout) this.#update({ timeout: false });
     this.#history.push({ clientExchangeId, serverId: null, exchange });
     this.#setBoutStatus(this.#state.boutId!, "RUNNING", true);
     this.#showScore();
@@ -458,6 +465,25 @@ export class RingController {
     this.#showScore();
   }
 
+  /**
+   * Starts or ends a timeout. Starting one pauses the clock (reported paused first, then the timeout); ending one
+   * leaves the clock paused, the keeper restarts it as usual. Screens show only "Timeout" meanwhile.
+   */
+  toggleTimeout(): void {
+    const outbox = this.#currentOutbox();
+    if (!outbox || this.#state.readOnly) {
+      return;
+    }
+    const active = !this.#state.timeout;
+    if (active) {
+      this.#screen.pauseClock();
+      this.#stopClockReports();
+      outbox.enqueueClock(this.#withState({ seconds: this.#screen.clock().seconds, running: false }));
+    }
+    outbox.enqueueTimeout(active);
+    this.#update({ timeout: active });
+  }
+
   /** The scoring screen's clock was paused or resumed: report it, and keep reporting it every 5 s while it runs. */
   clockToggled(): void {
     const outbox = this.#currentOutbox();
@@ -465,6 +491,11 @@ export class RingController {
       return;
     }
     const clock = this.#screen.clock();
+    // Restarting the clock ends a timeout the keeper did not end.
+    if (clock.running && this.#state.timeout) {
+      outbox.enqueueTimeout(false);
+      this.#update({ timeout: false });
+    }
     if (clock.running && this.#boutRow()?.status === "PENDING") {
       outbox.enqueueStart();
       this.#setBoutStatus(this.#state.boutId!, "RUNNING", true);
@@ -876,6 +907,7 @@ export class RingController {
       screen: "ring",
       boutId: null,
       canUndo: false,
+      timeout: false,
       nextBoutId: offerNext ? this.#firstOpenBout(this.#state.bouts, order) : this.#state.nextBoutId,
     });
     try {
@@ -1197,6 +1229,7 @@ export class RingController {
       // Only exchange and undo answers count for the re-read check: start, clock and finish do not change the exchanges.
       startBout: (token, boutId) => api.startBout(token, boutId),
       setClock: (token, boutId, clock) => api.setClock(token, boutId, clock),
+      setBoutTimeout: (token, boutId, active) => api.setBoutTimeout(token, boutId, active),
       finishBout: async (token, boutId) => noted(boutId, await api.finishBout(token, boutId)),
       undo: async (token, boutId, expectedExchangeId) => noted(boutId, acked(boutId, await api.undo(token, boutId, expectedExchangeId))),
       postExchange: async (token: string, boutId: string, exchange: ExchangeToSend): Promise<AcknowledgedExchange> => {

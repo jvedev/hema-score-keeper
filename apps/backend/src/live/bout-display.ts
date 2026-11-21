@@ -40,6 +40,6 @@ export function displayOf(rules: RingRules, bout: LiveBoutRow, exchanges: readon
     warnings: { left: bout.warningsLeft, right: bout.warningsRight },
     clock: { seconds: bout.clockSeconds + ranFor, running: bout.clockRunning === 1 },
     done: bout.status === "DONE",
-    breakElapsedSeconds: Math.max(0, since),
+    periodElapsedSeconds: Math.max(0, since),
   });
 }

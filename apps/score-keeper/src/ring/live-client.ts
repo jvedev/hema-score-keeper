@@ -142,6 +142,8 @@ export interface BoutDetail {
   exchanges: ServerExchange[];
   score: BoutScore;
   clock: BoutClock;
+  /** The bout's timeout (absent from an older backend: none). */
+  timeout?: { active: boolean; startedAt: string | null };
   /** What a scoreboard shows now (absent from an older backend). */
   display?: BoutDisplay;
 }
@@ -157,6 +159,7 @@ export interface LiveWriter {
   startBout(ringToken: string, boutId: string): Promise<unknown>;
   finishBout(ringToken: string, boutId: string): Promise<unknown>;
   setClock(ringToken: string, boutId: string, clock: ClockReport): Promise<unknown>;
+  setBoutTimeout(ringToken: string, boutId: string, active: boolean): Promise<unknown>;
   undo(ringToken: string, boutId: string, expectedExchangeId: string): Promise<unknown>;
   postExchange(ringToken: string, boutId: string, exchange: ExchangeToSend): Promise<AcknowledgedExchange>;
 }
@@ -300,6 +303,9 @@ export class LiveClient implements LiveWriter {
   finishBout = (ringToken: string, boutId: string) => this.#write<unknown>("POST", `/live-bouts/${e(boutId)}/finish`, ringToken, {});
   setClock = (ringToken: string, boutId: string, clock: ClockReport) =>
     this.#write<unknown>("POST", `/live-bouts/${e(boutId)}/clock`, ringToken, { seconds: clock.seconds, running: clock.running, ...(clock.state ?? {}) });
+  /** Starts (active) or ends a timeout; starting one pauses the bout clock on the server. */
+  setBoutTimeout = (ringToken: string, boutId: string, active: boolean) =>
+    this.#write<unknown>("POST", `/live-bouts/${e(boutId)}/timeout`, ringToken, { active });
   undo = (ringToken: string, boutId: string, expectedExchangeId: string) =>
     this.#write<unknown>("POST", `/live-bouts/${e(boutId)}/undo`, ringToken, { expectedExchangeId });
   postExchange = (ringToken: string, boutId: string, exchange: ExchangeToSend) =>
