@@ -126,6 +126,15 @@ describe("ParticipantClient", () => {
     ]);
   });
 
+  it("reads and posts in a bout's chat", async () => {
+    await signedIn();
+    responses.push({ status: 200, body: { open: true, messages: [] } }, { status: 200, body: { id: 1 } });
+    await client.boutChat("b 1");
+    await client.postChatMessage("b1", "@ref please look");
+    expect(calls[0]).toMatchObject({ url: "/api/v1/bouts/b%201/chat", method: "GET" });
+    expect(calls[1]).toMatchObject({ url: "/api/v1/bouts/b1/chat", method: "POST", body: { body: "@ref please look" } });
+  });
+
   it("reads the home data", async () => {
     await signedIn();
     responses.push({ status: 200, body: emptyHome });

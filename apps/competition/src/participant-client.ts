@@ -1,3 +1,4 @@
+import type { BoutChatMessageView, BoutChatView } from "@hema/ui";
 import { ApiSession, type AuthResponse, type Session as ApiSessionState } from "@hema/api-session";
 import type {
   Account,
@@ -94,6 +95,9 @@ export class ParticipantClient {
   /** Approval later, in the app: the fighters aren't there to approve on the spot. */
   approveAsReferee = (boutId: string) =>
     this.#send<unknown>("POST", `/bouts/${e(boutId)}/referee-approval`, { fightersApprovedOnSpot: { A: false, B: false } });
+  /** The bout's private chat; 404 for anyone who isn't in the bout. */
+  boutChat = (boutId: string) => this.#send<BoutChatView>("GET", `/bouts/${e(boutId)}/chat`);
+  postChatMessage = (boutId: string, body: string) => this.#send<BoutChatMessageView>("POST", `/bouts/${e(boutId)}/chat`, { body });
   invite = (code: string) => this.#send<InvitePreview>("GET", `/invites/${e(code)}`, undefined, false);
   clubs = () => this.#send<Club[]>("GET", "/clubs", undefined, false);
 

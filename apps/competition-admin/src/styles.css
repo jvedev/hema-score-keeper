@@ -309,6 +309,26 @@ h2 {
   background: var(--plate);
 }
 
+/* Spec 5.6: the objection review beside the bout chat when there is room. */
+.objection-layout {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+  container-type: inline-size;
+}
+
+@media (min-width: 1000px) {
+  .objection-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+  }
+
+  .objection-layout bout-chat {
+    position: sticky;
+    top: 12px;
+    --bout-chat-max-height: 65vh;
+  }
+}
+
 .field {
   display: grid;
   gap: 4px;

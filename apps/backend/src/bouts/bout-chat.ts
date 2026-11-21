@@ -32,6 +32,8 @@ export interface ChatView {
   open: boolean;
   /** Nobody can post: not open yet, or the bout is final or voided. */
   readOnly: boolean;
+  /** The bout's status, so a view can say why the chat is read-only. */
+  boutStatus: string;
   members: ChatMember[];
   messages: ChatMessageView[];
 }
@@ -195,7 +197,7 @@ export function registerBoutChatRoutes(
     const members = await requireChatReader(database, user, row);
     const messages = await loadMessages(database, row.id, members);
     const open = messages.length > 0;
-    return { open, readOnly: !open || isReadOnlyStatus(row.status), members, messages };
+    return { open, readOnly: !open || isReadOnlyStatus(row.status), boutStatus: row.status, members, messages };
   });
 
   app.post("/api/v1/bouts/:id/chat", async (request): Promise<ChatMessageView> => {

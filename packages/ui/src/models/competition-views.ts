@@ -95,6 +95,39 @@ export interface BoutDetailView {
   voidReason: string | null;
 }
 
+export type BoutChatRoleView = "FIGHTER" | "REFEREE" | "JURY" | "TABLE" | "ADMIN";
+
+export interface BoutChatMemberView {
+  userId: string;
+  name: string;
+  username: string;
+  roles: BoutChatRoleView[];
+}
+
+export type BoutChatSystemEventView = "OBJECTION" | "OBJECTION_WITHDRAWN" | "RESTORED" | "CORRECTED" | "VOIDED";
+
+export interface BoutChatMessageView {
+  id: number;
+  kind: "USER" | "SYSTEM";
+  systemEvent: BoutChatSystemEventView | null;
+  author: PersonView | null;
+  /** The user's text; for a system line the reason (objection, void), else "". */
+  body: string;
+  /** System lines: who did it (`userId`), the objecting `side`, a correction's `from` / `to` score. */
+  details: Record<string, unknown> | null;
+  mentions: PersonView[];
+  createdAt: string;
+}
+
+/** A bout's private chat (spec 4.5), as the backend's `GET /bouts/:id/chat` returns it. */
+export interface BoutChatView {
+  open: boolean;
+  readOnly: boolean;
+  boutStatus: BoutStatusView;
+  members: BoutChatMemberView[];
+  messages: BoutChatMessageView[];
+}
+
 export interface SetupCompetitionView {
   id: string;
   name: string;

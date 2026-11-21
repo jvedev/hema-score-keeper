@@ -1,4 +1,4 @@
-import { escapeHtml, t, type MessageKey } from "@hema/ui";
+import { connectBoutChat, escapeHtml, t, type MessageKey } from "@hema/ui";
 import { runBoutAction, type ActionFeedback } from "../actions";
 import type { AppContext } from "../app-context";
 import { availableActions, type BoutAction } from "../mappers/bout-actions";
@@ -129,8 +129,23 @@ export async function renderCompetitionScreen(container: HTMLElement, context: A
       if (actions.length > 0) {
         boutStep.append(boutActionsPanel(actions, route.boutId, context, reload));
       }
+      await appendBoutChat(boutStep, context, route.boutId, userId);
     }
   }
+}
+
+/** The bout's private chat for its members, once an objection opened it (spec 4.5). Others get a 404: no chat. */
+async function appendBoutChat(step: HTMLElement, context: AppContext, boutId: string, userId: string | null): Promise<void> {
+  const chat = await context.client.boutChat(boutId).catch(() => null);
+  if (!chat?.open) {
+    return;
+  }
+  const element = document.createElement("bout-chat");
+  element.className = "panel";
+  element.currentUserId = userId;
+  element.chat = chat;
+  step.append(element);
+  connectBoutChat(element, { load: () => context.client.boutChat(boutId), post: (body) => context.client.postChatMessage(boutId, body) });
 }
 
 /** The fighter's (or referee's) buttons under a bout; the same actions as the home to-do list. */

@@ -1,4 +1,4 @@
-import { escapeHtml, formatDateTime, t, type MessageKey } from "@hema/ui";
+import { connectBoutChat, escapeHtml, formatDateTime, t, type MessageKey } from "@hema/ui";
 import type { CompetitionDetail } from "../api-types";
 import type { AppContext } from "../app-context";
 import { toBoutDetailView } from "../mappers/bout";
@@ -128,6 +128,21 @@ export async function renderCompetitionScreen(container: HTMLElement, context: A
         boutStep.insertAdjacentHTML("beforeend", `<p class="muted">${t("admin.awaitingRefereeNote")}</p>`);
       }
       wireLinks(boutStep, context);
+      await appendBoutChat(boutStep, context, bout.id);
     }
   }
+}
+
+/** The bout chat under the bout, once an objection opened it (it stays readable, read-only when final). */
+async function appendBoutChat(step: HTMLElement, context: AppContext, boutId: string): Promise<void> {
+  const chat = await context.client.boutChat(boutId).catch(() => null);
+  if (!chat?.open) {
+    return;
+  }
+  const element = document.createElement("bout-chat");
+  element.className = "panel";
+  element.currentUserId = context.client.currentSession()?.user.id ?? null;
+  element.chat = chat;
+  step.append(element);
+  connectBoutChat(element, { load: () => context.client.boutChat(boutId), post: (body) => context.client.postChatMessage(boutId, body) });
 }

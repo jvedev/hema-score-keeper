@@ -77,4 +77,18 @@ Each task: tests first, then code, verification, one commit; status recorded her
   CORRECTED (from/to score), VOIDED (reason; a referee void only once the chat is open) in the same transaction.
   Note: table officials don't see the objection reason on the bout itself, but as chat members they read it in
   the chat. Verified: `test/bout-chat.test.ts` (15), backend suite (397) and typecheck green. Next: task 2.
+- **Task 2 done (2026-11-21):** `<bout-chat>` in `packages/ui` (system lines in words, en/nl; messages with author
+  and time, own messages right, `@username` of mentioned members highlighted, a mention of the reader framed in
+  brass; member list whose buttons insert `@username`; composer with Ctrl/Cmd+Enter; read-only note saying why:
+  not open yet / final / voided). `connectBoutChat()` is the shared glue (load, post → clear and reload, refresh
+  every 15 s, stops once the element left the page). The chat API now also returns `boutStatus`. Admin app:
+  objection review and chat side by side from 1000 px, stacked below (same screen when hosted in Event-admin);
+  the admin bout page shows the chat once open. Participant app: the bout screen shows the chat to members once
+  open (a 404 just means no chat). Verified: ui 446, competition 105, competition-admin 91 tests; typechecks; in
+  the browser (fresh dev DB, test accounts `eva` / `tom`, password as the seed's): objection → mention of Jeroen
+  highlighted → admin reply → correction 5–3 → 4–4 shown as a system line, in the admin app and on a phone-size
+  participant screen. Open point: the seed's fighters have usernames with spaces (e.g. "Daan Bakker"), which
+  `@username` can't address; real sign-ups may also contain spaces (registration doesn't restrict usernames).
+  Also: the `dev-services` skill now manages the `.claude/launch.json` services in one command (`adfb2fc`).
+  Next: task 3.
 

@@ -126,7 +126,7 @@ describe("posting", () => {
     expect((await post("f1", "Thanks")).statusCode).toBe(200);
     await boutAction(world, "f1", boutId, "objection", { reason: "Again" });
     await boutAction(world, "ownerX", boutId, "resolution", { kind: "void", reason: "Refight" });
-    expect((await chat("f1")).readOnly).toBe(true);
+    expect(await chat("f1")).toMatchObject({ readOnly: true, boutStatus: "VOIDED" });
     expect((await post("f1", "Hm")).statusCode).toBe(409);
     expect((await getChat("f1")).statusCode).toBe(200);
   });
