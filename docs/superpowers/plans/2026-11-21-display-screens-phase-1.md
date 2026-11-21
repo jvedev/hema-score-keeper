@@ -327,3 +327,13 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   removes its logo files. Dev database reset to schema 8 with the user's OK (backup kept); the backend only starts
   when every `deployment/apps.json` app has a build, so the display placeholder was built. Verified: 12 new tests,
   backend 442, typecheck.
+- **Task 4 done.** `GET /api/v1/display/:token` (`src/displays/display-data.ts`, `display-data-routes.ts`;
+  `Cache-Control: no-store`, `lastSeenAt` at most every 30 s). `DisplayData` lives in
+  `packages/display-domain/src/data.ts` with two additions to the plan's shape: `current.phaseKind`
+  (`POOL | BRACKET | QUARTER_FINAL | SEMI_FINAL | FINAL | BRONZE_FINAL`, so finals are translated on screen) next to
+  `phaseLabel` (pool name from `poolNamesOf`, or "stage · bracket round"), and `BLOCK_NEEDS`/`needsOf` (which data
+  each block reads; the backend runs a provider only when a block of a `ready` view needs it — `schedule` is the
+  only separate query, spied in the test). A rule whose view/collection is gone falls back to the default for the
+  state; a free screen is BETWEEN/IDLE from the whole Event and never shows a current bout. `ready` = the views of
+  every state's rule (collections expanded), each once. `lastResult.score` = rounds won for multi-round bouts,
+  else the score. Verified: 13 new tests, backend 455, display-domain 18.

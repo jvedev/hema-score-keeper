@@ -32,6 +32,7 @@ import { registerBracketRoutes } from "./tournaments/bracket-routes.js";
 import { advanceBracket } from "./tournaments/bracket-advance.js";
 import { registerParticipantRoutes } from "./competitions/participant-routes.js";
 import { appDataDir } from "./app-root.js";
+import { registerDisplayDataRoutes } from "./displays/display-data-routes.js";
 import { registerDisplayRoutes } from "./displays/display-routes.js";
 import { LogoFiles } from "./displays/logo-files.js";
 import { withInviteCodeForAdmins } from "./competitions/signup-routes.js";
@@ -335,6 +336,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
+  registerDisplayDataRoutes(app, database);
 
   app.post("/api/v1/auth/enrollment-tokens", async (request) => {
     const admin = await requireAdminUser(request, database);
