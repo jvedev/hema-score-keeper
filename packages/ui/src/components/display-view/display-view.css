@@ -32,6 +32,17 @@
   gap: 2.5cqh 2.5cqw;
   padding: 3cqh 3cqw;
 }
+.type-full[data-sides="none"] {
+  grid-template:
+    "top" auto
+    "centre" 1fr
+    "bottom" auto
+    / minmax(0, 1fr);
+}
+.type-full[data-sides="none"] .region-left,
+.type-full[data-sides="none"] .region-right {
+  display: none;
+}
 .type-full.kind-hall {
   background: radial-gradient(ellipse at 50% 0%, #17222b 0%, var(--hema-night, #0a0f13) 70%);
 }
@@ -58,14 +69,20 @@
   flex-direction: column;
   justify-content: center;
 }
+/* The bottom bar: its blocks side by side in equal columns (phase | clock | on call), each centred in its own. */
 .type-full .region-bottom {
   grid-area: bottom;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
+  justify-items: center;
 }
-/* A lone block in the bottom bar is centred; three spread out left, centre, right. */
-.type-full .region-bottom > :only-child {
-  margin: 0 auto;
+.type-full .region-bottom > :first-child:not(:only-child) {
+  justify-self: start;
+}
+.type-full .region-bottom > :last-child:not(:only-child) {
+  justify-self: end;
 }
 
 /* BARS (overlay): a bar at the top and one at the bottom; the middle stays free for the camera. */

@@ -88,7 +88,7 @@
   flex: 1;
   display: flex;
   align-items: center;
-  font-size: calc(8.5cqh * var(--k));
+  font-size: min(calc(8.5cqh * var(--k)), 4.4cqw);
   padding: 3cqh 2.5cqh;
   border-radius: 1.4cqh;
   overflow-wrap: anywhere;
@@ -121,8 +121,9 @@
   font-variant-numeric: tabular-nums;
   line-height: 0.9;
 }
+/* Capped by width too, so "10 – 10" stays inside the centre column on a 4:3 screen. */
 .blk-score.style-hall .score-pair {
-  font-size: calc(30cqh * var(--k));
+  font-size: min(calc(30cqh * var(--k)), 7.5cqw);
 }
 .score-side {
   display: inline-flex;
@@ -200,7 +201,7 @@
   font-variant-numeric: tabular-nums;
 }
 .blk-clock.style-hall .clock-time {
-  font-size: calc(13cqh * var(--k));
+  font-size: min(calc(13cqh * var(--k)), 8cqw);
 }
 .clock-paused {
   opacity: 0.7;
@@ -220,7 +221,7 @@
   color: var(--scr-amber);
 }
 .blk-clock.style-hall .clock-label {
-  font-size: calc(11cqh * var(--k));
+  font-size: min(calc(11cqh * var(--k)), 7cqw);
 }
 .clock-caption {
   font-size: calc(3cqh * var(--k));
@@ -299,6 +300,14 @@
 .pair-name {
   font-weight: 700;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* In a pair the row has room; long names only end in an ellipsis when it runs out. */
+.pair-name.fit {
+  font-size: inherit !important;
+  display: inline;
 }
 .pair-vs {
   color: var(--hema-muted, #8a97a1);

@@ -126,6 +126,12 @@ describe("display blocks", () => {
     expect(rendered(renderPlacement(hall("schedule"), values(), translate)).textContent).toContain("09:00");
   });
 
+  it("overlay warnings disappear when nobody has one; hall keeps the row", () => {
+    const none = values({}, { display: display({ warnings: { left: 0, right: 0 } }) });
+    expect(renderPlacement({ block: "warnings", style: "overlay" }, none, translate)).toBe("");
+    expect(renderPlacement(hall("warnings"), none, translate)).not.toBe("");
+  });
+
   it("escapes every value", () => {
     const html = renderPlacement(hall("nameplate-left"), values({}, { fighterLeft: "<img src=x onerror=alert(1)>" }), translate);
     expect(rendered(html).querySelector("img")).toBeNull();

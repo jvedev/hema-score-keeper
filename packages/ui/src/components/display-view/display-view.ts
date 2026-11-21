@@ -65,6 +65,10 @@ export class DisplayView extends BaseComponent {
       this.#skeleton = skeleton;
       this.#regionHtml.clear();
     }
+    // A view without side blocks gives the centre the whole width.
+    const sides = (layout.regions.left?.length ?? 0) + (layout.regions.right?.length ?? 0) > 0 ? "some" : "none";
+    const display = this.queryRoot<HTMLElement>(".display");
+    if (display.dataset.sides !== sides) display.dataset.sides = sides;
     for (const name of regions) {
       const html = (layout.regions[name] ?? []).map((placement) => renderPlacement(placement, values, t as Translate)).join("");
       if (this.#regionHtml.get(name) === html) continue;

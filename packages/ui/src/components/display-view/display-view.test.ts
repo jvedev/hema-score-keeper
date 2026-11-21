@@ -44,6 +44,13 @@ describe("<display-view>", () => {
     expect(view.shadowRoot!.querySelector(".region-bottom")!.textContent).toContain("Anna");
   });
 
+  it("a view without side blocks gives the centre the whole width", () => {
+    const view = mount(full);
+    expect(view.shadowRoot!.querySelector<HTMLElement>(".display")!.dataset.sides).toBe("none");
+    view.layout = { ...full, regions: { ...full.regions, left: [{ block: "nameplate-left", style: "hall" }] } };
+    expect(view.shadowRoot!.querySelector<HTMLElement>(".display")!.dataset.sides).toBe("some");
+  });
+
   it("a BARS layout has only its top and bottom bars", () => {
     const view = mount({ version: 1, type: "BARS", regions: { top: [{ block: "banner", style: "overlay" }], centre: [{ block: "on-call", style: "overlay" }] } }, "OVERLAY");
     const regions = [...view.shadowRoot!.querySelectorAll<HTMLElement>(".region")].map((region) => region.dataset.region);

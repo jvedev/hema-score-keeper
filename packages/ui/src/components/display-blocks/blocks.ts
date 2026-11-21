@@ -87,6 +87,9 @@ register(
   "warnings",
   ["current"],
   needsCurrent((current, _values, placement, t) => {
+    const { left, right } = current.display.warnings;
+    // An overlay shows no empty plate; the hall board keeps the row so the layout does not jump.
+    if (placement.style === "overlay" && left === 0 && right === 0) return "";
     const cards = (count: number, side: Side) =>
       `<span class="warn warn-${side}${count === 0 ? " warn-none" : ""}" aria-label="${escapeHtml(t("display.warnings", { count }))}">${
         count > 3 ? `<i></i><b>×${count}</b>` : "<i></i>".repeat(count)
