@@ -1,0 +1,88 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.display {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  container-type: size;
+  color: var(--hema-ink, #e4e9ec);
+  font-family: var(--hema-font-body, "Atkinson Hyperlegible", system-ui, sans-serif);
+  overflow: hidden;
+}
+
+.region {
+  display: flex;
+  gap: 2cqh;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* FULL: a top bar, three columns, a bottom bar. */
+.type-full {
+  display: grid;
+  grid-template:
+    "top top top" auto
+    "left centre right" 1fr
+    "bottom bottom bottom" auto
+    / minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 2.5cqh 2.5cqw;
+  padding: 3cqh 3cqw;
+}
+.type-full.kind-hall {
+  background: radial-gradient(ellipse at 50% 0%, #17222b 0%, var(--hema-night, #0a0f13) 70%);
+}
+.type-full .region-top {
+  grid-area: top;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--hema-rule, #2a3640);
+  padding-bottom: 2cqh;
+}
+.type-full .region-left {
+  grid-area: left;
+}
+.type-full .region-centre {
+  grid-area: centre;
+  align-items: center;
+}
+.type-full .region-right {
+  grid-area: right;
+}
+.type-full .region-left,
+.type-full .region-centre,
+.type-full .region-right {
+  flex-direction: column;
+  justify-content: center;
+}
+.type-full .region-bottom {
+  grid-area: bottom;
+  align-items: center;
+  justify-content: space-between;
+}
+/* A lone block in the bottom bar is centred; three spread out left, centre, right. */
+.type-full .region-bottom > :only-child {
+  margin: 0 auto;
+}
+
+/* BARS (overlay): a bar at the top and one at the bottom; the middle stays free for the camera. */
+.type-bars {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2.5cqh 2.5cqw;
+}
+.type-bars .region {
+  align-items: center;
+  gap: 1cqh;
+}
+.type-bars .region-bottom {
+  justify-content: center;
+}
+
+.kind-overlay {
+  background: transparent;
+}

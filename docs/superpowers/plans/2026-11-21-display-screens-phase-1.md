@@ -337,3 +337,13 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   state; a free screen is BETWEEN/IDLE from the whole Event and never shows a current bout. `ready` = the views of
   every state's rule (collections expanded), each once. `lastResult.score` = rounds won for multi-round bouts,
   else the score. Verified: 13 new tests, backend 455, display-domain 18.
+- **Task 5 done.** `packages/ui/src/components/display-blocks/` (`registry.ts`: `registerBlock`, `blockFor`,
+  `registeredBlocks`, `renderPlacement`; `blocks.ts`: the 10 phase 1 blocks, each `hall` + `overlay`;
+  `display-blocks.css`) and `display-view/` (`<display-view>` with `kind`, `layout`, `values`; redraws only regions
+  whose HTML changed; re-renders on a locale change). Sizes use container units (`.display` is a size container),
+  so the same CSS fits any window and the 1920×1080 overlay canvas. Banner `options.logoIds` (if set) picks and
+  orders logos; missing ones are skipped. Names longer than 20 characters get `fit` (smaller, then ellipsis, full name
+  in `title`). `textColorFor` moved to `@hema/display-domain` (`colors.ts`); score-keeper re-exports it from
+  `scoreboard-view.ts` and now depends on display-domain (added to its `package.json` and, by hand, the same line in
+  `package-lock.json`; no install). i18n `display.*` (en/nl). No screenshot tests (the package does not keep
+  `__screenshots__` for new views). Verified: ui 472 tests (15 new), ui typecheck, score-keeper 122.
