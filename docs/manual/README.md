@@ -40,11 +40,13 @@ to other topics, and images on their own line `![caption](screenshots/x.png)` (a
 node .claude/skills/dev-services/scripts/manage.mjs stop backend
 npm run backend:db:reset
 node .claude/skills/dev-services/scripts/manage.mjs start
+node docs/manual/demo-data.mjs           # Feder Cup bracket, objection, chat, sign-ups (HTTP API only)
 node docs/manual/screenshots.mjs          # or STEPS=eventAdmin,displays  /  a name filter as argument
 node docs/manual/build.mjs
 ```
 
-Steps: `eventAdmin`, `displays` (adds three screens and a logo), `scoreKeeper` and `liveBout` (each starts and
-scores a pending pool-2 bout on Arena B, so they need fresh seed data), `compAdmin`, `participant` (creates the
-fighter account `eva`, an invite link and two board posts). Desktop shots are 1280×800 (hall screens 1280×720) at
+Steps, in order: `eventAdmin`, `displays` (adds three screens and a logo), `federCup`, `compAdmin`, `objections`,
+`competitionBout` (does not save the bout), `participant` (creates `anna`, an invite link, accepts a sign-up, two
+board posts), `scoreKeeper`, `liveBout` (activates live scoring, sets a 15 s round, scores pool-2 bout 1 on Arena B).
+Run the whole list once on a fresh reset + demo data. Desktop shots are 1280×800 (hall screens 1280×720) at
 1.5× pixel ratio; phone shots 390 px wide at 2×. `TEXT=1` also writes each page's visible text as `.txt` (ignored by git).

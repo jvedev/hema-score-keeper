@@ -72,17 +72,23 @@ and callouts; `break-before: page` per chapter in the complete manual; images ma
   topics, streams the answer and links the sources; complete manual prints to 55 A4 pages (cover, contents,
   each part on a new page, screenshots not split, no navigation).
 - Not verified: a real Gemini Nano / Edge model answering (no machine with the model available here).
+- 2026-11-21 (later): dev DB reset (user OK) and **demo data** added by `docs/manual/demo-data.mjs` (HTTP API only):
+  tournament "Feder Cup" (16 fighters, 4 finished pools, bracket with quarter- and semi-finals fought, Final and
+  Bronze final planned), and in "Autumn Longsword Open" objections + sign-up approval on, accounts eva/tom/lisa/noah
+  (password zwaard), a pending sign-up (sam), an objected bout with a 4-message bout chat, a bout waiting for the
+  fighters and one waiting for the referee. All 50+ screenshots retaken on that clean data, including the new ones:
+  bracket, finished pools, Feder overview, Needs you, objection review + chat, participant To do and bout chat,
+  score-keeper start screen, competition-bout form, Bout finished approval.
+- Finding: the current Event-admin has **no ring-rules editor** (the form exists only in the unused `event-view`
+  component); the topic now says so. The screenshot script sets a 15 s round through the API for the live bout.
+- Finding: the Event's colour list editor is also only in `event-view`; the arenas topic no longer claims a screen for it.
 - Open / known gaps:
-  - Screenshots come from a **non-pristine dev database** (the reset was blocked by the permission classifier in
-    this session): Arena B had leftover screens and bouts from earlier testing, so the ring list shows bouts
-    fought out of order and some score-keeper shots show "2 refused by the server". Retake after a reset.
-  - No screenshots yet for: objection review + bout chat, Needs you with items, the score-keeper start screen /
-    competition-bout form / Bout finished approval, the participant To do list, sudden death and the result flash
-    on the hall screen, ruleset and Event-colour editors, bracket tree. (The display spec's earlier JPGs were
-    no longer in the checkout.)
-  - The printed table of contents has no page numbers (Chrome does not support `target-counter`).
-  - The Windows package and `build:deployment` do not copy `docs/manual/site`, so `/manual/` exists only where
-    the repo's docs folder is present next to the backend.
-  - Dutch: structure ready (`--lang nl`, `topics/nl/`), no translations yet.
-- Next: reset the dev DB and rerun `screenshots.mjs`; add the missing screenshots above (extend
-  `screenshots.mjs`); Dutch topics; optionally include the manual in the deployment build.
+  - No screenshot of the hall screen's result flash or sudden death (the result was not distinguishable from time
+    up 2 s after End match), nor of the ruleset edit form (the ✎ click did not open it in the script).
+  - Tournament overview counts "16 volunteers" for Feder Cup fighters entered as FIGHTER (looks like an app bug;
+    not investigated).
+  - The printed table of contents has no page numbers (Chrome lacks `target-counter`).
+  - `/manual/` is not part of the Windows package / `build:deployment`.
+  - Dutch: structure ready, no translations yet.
+- Next: Dutch topics; result-flash / sudden-death / ruleset-editor screenshots; optionally include the manual in the
+  deployment build.
