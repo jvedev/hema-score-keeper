@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Display screens — HEMA Score Keeper manual</title>
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">HEMA Score Keeper manual</a>
+  <span class="crumb">Display screens</span>
+  <div class="search" role="search">
+    <input id="search-input" type="search" placeholder="Search the manual…" aria-label="Search the manual…" autocomplete="off">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <button id="ask-open" class="ask-open" type="button" hidden>Ask the manual</button>
+</header>
+<section id="ask-panel" class="ask-panel" hidden aria-label="Ask the manual">
+  <form id="ask-form"><input id="ask-input" type="text" placeholder="Ask a question, e.g. how do I add a screen?" autocomplete="off"><button type="submit">Ask</button><button id="ask-close" type="button" class="ghost">Close</button></form>
+  <p class="ask-note">Answers come from the on-device AI in your browser and only from this manual. Check the linked topics: the AI can be wrong.</p>
+  <div id="ask-answer" class="ask-answer" aria-live="polite"></div>
+</section>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-score-keeper-clock-and-timeout">The clock and timeouts</a><ul><li><a href="#t-score-keeper-clock-and-timeout-what-the-screens-show">What the screens show</a></li><li><a href="#t-score-keeper-clock-and-timeout-time-up">Time up</a></li></ul></li></ol></li><li><a href="#p-screens">Hall screens and OBS</a><ol><li><a href="#t-displays-page">Setting up screens (Displays)</a><ul><li><a href="#t-displays-page-add-a-screen">Add a screen</a></li><li><a href="#t-displays-page-change-or-remove-a-screen">Change or remove a screen</a></li><li><a href="#t-displays-page-logos">Logos</a></li></ul></li><li><a href="#t-hall-scoreboard">Hall scoreboard</a><ul><li><a href="#t-hall-scoreboard-connection-lost">Connection lost</a></li></ul></li><li><a href="#t-obs-overlay">OBS overlay</a><ul><li><a href="#t-obs-overlay-add-it-to-obs">Add it to OBS</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol>
+  <p class="other-manuals">Other manuals: <a href="event-admin.html">Event-admin</a> · <a href="score-keeper.html">Score-keeper</a> · <a href="competition-admin.html">Competition admin</a> · <a href="participant-app.html">Participant app</a> · <a href="complete.html">Complete manual</a></p>
+</nav>
+<main class="manual" data-manual="display">
+<div class="cover">
+  <p class="kicker">HEMA Score Keeper manual</p>
+  <h1>Display screens</h1>
+  <p class="lead">Hall scoreboards and OBS overlays, driven live by the score-keeper.</p>
+  <p class="printed">Generated 2026-11-21</p>
+</div>
+<nav class="print-toc" aria-hidden="true"><h2>Contents</h2><ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-score-keeper-clock-and-timeout">The clock and timeouts</a><ul><li><a href="#t-score-keeper-clock-and-timeout-what-the-screens-show">What the screens show</a></li><li><a href="#t-score-keeper-clock-and-timeout-time-up">Time up</a></li></ul></li></ol></li><li><a href="#p-screens">Hall screens and OBS</a><ol><li><a href="#t-displays-page">Setting up screens (Displays)</a><ul><li><a href="#t-displays-page-add-a-screen">Add a screen</a></li><li><a href="#t-displays-page-change-or-remove-a-screen">Change or remove a screen</a></li><li><a href="#t-displays-page-logos">Logos</a></li></ul></li><li><a href="#t-hall-scoreboard">Hall scoreboard</a><ul><li><a href="#t-hall-scoreboard-connection-lost">Connection lost</a></li></ul></li><li><a href="#t-obs-overlay">OBS overlay</a><ul><li><a href="#t-obs-overlay-add-it-to-obs">Add it to OBS</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol></nav>
+<h2 class="part" id="p-start">Getting started</h2>
+<section class="topic" id="t-overview">
+<h3>The apps at a glance</h3>
+<p>HEMA Score Keeper is a set of web apps that share one server (the backend) and one database. Everything that happens at a table is stored on the server at once, so other apps (screens, results, the participant app) follow it live, and another table device can take over a ring in the middle of a bout.</p>
+<table><thead><tr><th>App</th><th>Who uses it</th><th>What it does</th></tr></thead><tbody><tr><td><strong>Event-admin</strong></td><td>Organisers, Event admins</td><td>Events, arenas, the day planning, tournaments with stages, pools and brackets, rulesets, participants and officials, live scoring links, rating competitions inside the Event, and the hall screens (Displays).</td></tr><tr><td><strong>Score-keeper</strong></td><td>Table officials</td><td>Scores bouts on a phone or tablet: tournament bouts through a ring link, and rating-competition bouts.</td></tr><tr><td><strong>Display screens</strong></td><td>Screens in the hall, OBS</td><td>Hall scoreboards and transparent OBS overlays per arena. Opened from a screen link, no sign-in.</td></tr><tr><td><strong>Competition admin</strong></td><td>Competition organisers</td><td>Rating competitions: settings, sign-ups, invite links, the Needs you list, objections with bout chat, the board.</td></tr><tr><td><strong>Participant app</strong></td><td>Fighters</td><td>Join competitions, see standings and bouts, approve or object to results, bout chat, board, notifications. Installable on a phone.</td></tr></tbody></table>
+<h4 id="t-overview-how-the-pieces-fit">How the pieces fit</h4>
+<ol class="steps"><li>The organiser builds the Event in Event-admin: arenas, a planning with time slots, a tournament with stages.</li><li>When the tournament is ready, the organiser switches on live scoring and gives each table its <strong>ring link</strong> (or QR code).</li><li>The table opens the ring link in the score-keeper, signs in and scores the bouts of that ring.</li><li>Hall screens and OBS overlays tied to that arena switch to the running bout by themselves.</li><li>Results flow back into the pool tables and the bracket in Event-admin.</li></ol>
+<p>Rating competitions run next to this: bouts are recorded in the score-keeper as <strong>Competition bout</strong>, approved by the referee, and counted in the competition's ranking, which fighters follow in the participant app.</p>
+<aside class="callout note"><p><strong>Note:</strong> This manual describes what the apps do today. Features marked <strong>HTTPS</strong> only work when the apps are served over HTTPS (installing the participant app and push notifications).</p></aside>
+</section>
+<h2 class="part" id="p-scoring">Scoring at the table</h2>
+<section class="topic" id="t-score-keeper-clock-and-timeout">
+<h3>The clock and timeouts</h3>
+<p>The big clock button under <strong>Hit</strong> and <strong>Warning</strong> is the only way to stop the clock, and every stop is a <strong>timeout</strong>, whoever asked for it.</p>
+<ol class="steps"><li>Press <strong>Timeout</strong>: the clock pauses and the timeout starts. The button now reads <strong>Continue</strong>.</li><li>Press <strong>Continue</strong>: the timeout ends and the clock runs again.</li></ol>
+<p>The next exchange and finishing the bout also end a timeout. A timeout has no set length.</p>
+<figure class="shot phone"><img src="screenshots/sk-timeout.png" alt="During a timeout the button reads Continue." loading="lazy"><figcaption>During a timeout the button reads Continue.</figcaption></figure>
+<h4 id="t-score-keeper-clock-and-timeout-what-the-screens-show">What the screens show</h4>
+<ul><li>The hall screen's clock shows <strong>Timeout</strong> at once, without a time.</li><li>The screen keeps the score view for the first 5 seconds, so short pauses between exchanges never change the view. After 5 seconds it switches to its timeout content (with the default settings that is the same score view with &quot;Timeout&quot;).</li></ul>
+<figure class="shot"><img src="screenshots/display-hall-timeout.png" alt="The hall scoreboard during a timeout." loading="lazy"><figcaption>The hall scoreboard during a timeout.</figcaption></figure>
+<h4 id="t-score-keeper-clock-and-timeout-time-up">Time up</h4>
+<p>When the time runs out the clock shows <strong>0:00</strong>. Pressing the clock button then starts no timeout (also not during a break between rounds). If the rules give an extension or sudden death, the clock continues with that; in sudden death the hall screen counts on in red below zero (−0:07, −0:08 …). Otherwise press <strong>End match</strong>.</p>
+<figure class="shot phone"><img src="screenshots/sk-time-up.png" alt="The bout at time up." loading="lazy"><figcaption>The bout at time up.</figcaption></figure>
+</section>
+<h2 class="part" id="p-screens">Hall screens and OBS</h2>
+<section class="topic" id="t-displays-page">
+<h3>Setting up screens (Displays)</h3>
+<p>The Event's <strong>Displays</strong> page (Event page → <strong>Displays</strong>) manages every screen in the hall. Each screen opens from its own secret link, without signing in, and follows its ring by itself.</p>
+<figure class="shot"><img src="screenshots/ea-displays.png" alt="The Displays page: screens with their link and status, the add form and the logos." loading="lazy"><figcaption>The Displays page: screens with their link and status, the add form and the logos.</figcaption></figure>
+<h4 id="t-displays-page-add-a-screen">Add a screen</h4>
+<ol class="steps"><li>Under <strong>Add a screen</strong> enter a <strong>Name</strong>, for example &quot;Ring B scoreboard&quot;.</li><li>Choose the <strong>Kind</strong>: <strong>Hall</strong> (a TV or projector in the hall) or <strong>Overlay</strong> (for OBS, transparent background).</li><li>Choose the <strong>Ring</strong> (an arena), or <strong>Free (label only)</strong> for a screen that isn't tied to a ring.</li><li>Press <strong>Add screen</strong>. The screen appears with <strong>Open</strong>, its <strong>Screen link</strong> with <strong>Copy link</strong>, and a QR code.</li></ol>
+<p>Open the link on the device that drives the screen (a mini-PC, smart TV browser, laptop, or OBS). The page shows <strong>Connected</strong> and <strong>Last seen</strong> for every screen, so you can check from the desk that all screens are up.</p>
+<h4 id="t-displays-page-change-or-remove-a-screen">Change or remove a screen</h4>
+<ul><li><strong>Edit</strong>: rename the screen or move it to another ring.</li><li><strong>New link</strong>: makes a new link after confirmation; the current link stops working at once and shows &quot;This screen link is no longer valid.&quot; Use it when a link leaked.</li><li><strong>Delete</strong>: removes the screen after confirmation; its link stops working.</li></ul>
+<h4 id="t-displays-page-logos">Logos</h4>
+<p>Under <strong>Logos</strong>, <strong>Upload a logo</strong>: PNG, JPEG or WebP, at most 2 MB (SVG and larger files are refused before sending). The Event banner on the screens shows the logos. <strong>Delete</strong> removes one.</p>
+<aside class="callout note"><p><strong>Note:</strong> The screen's language follows the browser language of the device that shows it. Layouts per screen (an editor), rotating collections and manual overrides are planned, not built yet: every screen uses the defaults described in <a href="#t-hall-scoreboard">Hall scoreboard</a> and <a href="#t-obs-overlay">OBS overlay</a>.</p></aside>
+</section>
+<section class="topic" id="t-hall-scoreboard">
+<h3>Hall scoreboard</h3>
+<p>A <strong>hall</strong> screen tied to a ring follows that ring all day, also when several tournaments use the arena. It needs no attention once the link is open.</p>
+<table><thead><tr><th>Ring state</th><th>The screen shows</th></tr></thead><tbody><tr><td>Before a bout</td><td>The Event banner with your logos and <strong>Next</strong> / <strong>After that</strong>: the next match and the one after.</td></tr><tr><td>Running</td><td>Banner, both names in the ring colours, the score, warnings, the phase (&quot;Pool Phase · Round 1 - Pools&quot;, &quot;Semi-final&quot; …) and the clock. It switches by itself when a bout starts.</td></tr><tr><td>Timeout</td><td>The clock shows <strong>Timeout</strong>; after 5 seconds the timeout content.</td></tr><tr><td>Bout ended</td><td>The <strong>Result</strong> for about 15 seconds, then back to the next matches.</td></tr><tr><td>Idle (no bouts)</td><td>The banner and the <strong>Schedule</strong>.</td></tr></tbody></table>
+<figure class="shot"><img src="screenshots/display-hall-oncall.png" alt="Before a bout: banner, the current pairing and who's next." loading="lazy"><figcaption>Before a bout: banner, the current pairing and who's next.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-hall-running.png" alt="A running bout on the hall scoreboard." loading="lazy"><figcaption>A running bout on the hall scoreboard.</figcaption></figure>
+<p>The clock counts down smoothly. In <strong>sudden death</strong> it shows negative time in red and counts on. Long names get smaller or are cut off with &quot;…&quot; instead of overlapping. The layout fits 16:9 and 4:3 screens.</p>
+<p>A <strong>free</strong> screen (not tied to a ring) shows the banner with the coming matches and schedule, never a running bout.</p>
+<figure class="shot"><img src="screenshots/display-hall-free.png" alt="A free hall screen: who fights next." loading="lazy"><figcaption>A free hall screen: who fights next.</figcaption></figure>
+<h4 id="t-hall-scoreboard-connection-lost">Connection lost</h4>
+<p>If the screen can't reach the server for 5 seconds it says <strong>Connection lost</strong> but keeps showing the last data. It recovers by itself when the server is back. Don't close the page.</p>
+</section>
+<section class="topic" id="t-obs-overlay">
+<h3>OBS overlay</h3>
+<p>An <strong>Overlay</strong> screen is made for streaming software such as OBS. Its background is transparent: a slim top bar (banner, phase, clock) and a score bar at the bottom, with the middle left free for the camera picture.</p>
+<figure class="shot"><img src="screenshots/display-overlay.png" alt="The OBS overlay of Arena B over a transparent background." loading="lazy"><figcaption>The OBS overlay of Arena B over a transparent background.</figcaption></figure>
+<h4 id="t-obs-overlay-add-it-to-obs">Add it to OBS</h4>
+<ol class="steps"><li>On the Displays page add a screen with <strong>Kind</strong> <strong>Overlay</strong> and the ring you stream; copy its <strong>Screen link</strong>.</li><li>In OBS add a <strong>Browser</strong> source, paste the link as URL and set the size to <strong>1920 × 1080</strong>.</li><li>Put the browser source above your camera source.</li></ol>
+<p>The overlay follows the ring like a hall screen: it shows the running bout, a timeout, the result, and the next match between bouts.</p>
+<aside class="callout tip"><p><strong>Tip:</strong> Give each streamed ring its own overlay screen, so you can renew one link without touching the others.</p></aside>
+</section>
+<h2 class="part" id="p-help">Help</h2>
+<section class="topic" id="t-ask-the-manual">
+<h3>Searching and asking this manual</h3>
+<h4 id="t-ask-the-manual-search">Search</h4>
+<p>Type in the search box at the top of every page (or press <strong>/</strong>). Results come from all topics, best match first; use the arrow keys and <strong>Enter</strong>, or click a result. Search works offline, also when the manual is opened straight from disk.</p>
+<h4 id="t-ask-the-manual-ask-the-manual">Ask the manual</h4>
+<p>In desktop <strong>Chrome</strong> or <strong>Edge</strong> with the browser's built-in on-device AI, the button <strong>Ask the manual</strong> appears. Ask a question in your own words: the manual first searches its topics, gives the best matching ones to the AI in your browser, and the AI answers <strong>only from those topics</strong>, with links to them. If the manual doesn't cover your question it says so.</p>
+<ul><li>Nothing leaves your computer: there is no online AI service.</li><li>It needs the manual opened over <code>http://localhost</code> or HTTPS (for example <code>http://localhost:3001/manual/</code>), not as a file.</li><li>The first use may download the browser's model (several GB); this happens once.</li><li>Without on-device AI (other browsers, phones, or the feature switched off) the button doesn't appear and search works as usual.</li><li>The AI can be wrong: check the linked topics.</li></ul>
+<h4 id="t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</h4>
+<p>Open the manual you want (for example the <a href="complete.html">complete manual</a>) and use the browser's <strong>Print</strong> (Ctrl+P) → <strong>Save as PDF</strong>. The printout has a cover, a table of contents, each part on a new page, and no search or navigation. Screenshots and step lists are never split over two pages.</p>
+</section>
+<section class="topic" id="t-troubleshooting">
+<h3>Troubleshooting</h3>
+<table><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody><tr><td>&quot;This ring link is no longer valid&quot;</td><td>The link was renewed. Ask the desk for the new ring link or QR code.</td></tr><tr><td>The ring says <strong>Kept by {name}</strong></td><td>Another device keeps the ring. Press <strong>Take this ring</strong> if you take over; the other device turns read-only.</td></tr><tr><td><strong>Offline · n not sent</strong> at the table</td><td>Keep the page open; the actions are sent when the connection is back.</td></tr><tr><td><strong>n refused by the server</strong></td><td>Press <strong>OK</strong> and check the bout; re-enter what is listed under <em>Not applied</em> if still needed.</td></tr><tr><td>A hall screen says <strong>Connection lost</strong></td><td>It keeps the last data and recovers by itself. Check the network or the server.</td></tr><tr><td>&quot;This screen link is no longer valid.&quot;</td><td>The screen got a <strong>New link</strong> or was deleted. Copy the current link from the Displays page.</td></tr><tr><td>A screen shows the wrong ring</td><td>Displays → <strong>Edit</strong> the screen and choose the right ring.</td></tr><tr><td><strong>Fill bracket from the pools</strong> is refused</td><td>A pool is not finished yet.</td></tr><tr><td>A bracket bout doesn't appear at the table</td><td>It needs a ring and time slot: <strong>Plan</strong> it.</td></tr><tr><td>Notifications don't arrive</td><td>They need the installed app over HTTPS and push keys on the server.</td></tr><tr><td>You must sign in again after switching apps</td><td>Event-admin and Competition admin keep separate sign-ins.</td></tr></tbody></table>
+</section>
+</main>
+</div>
+<script src="search-index.js"></script>
+<script src="assets/search.js"></script>
+<script src="assets/ask.js"></script>
+</body>
+</html>

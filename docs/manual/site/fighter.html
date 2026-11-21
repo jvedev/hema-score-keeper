@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fighter / participant — HEMA Score Keeper manual</title>
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">HEMA Score Keeper manual</a>
+  <span class="crumb">Fighter / participant</span>
+  <div class="search" role="search">
+    <input id="search-input" type="search" placeholder="Search the manual…" aria-label="Search the manual…" autocomplete="off">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <button id="ask-open" class="ask-open" type="button" hidden>Ask the manual</button>
+</header>
+<section id="ask-panel" class="ask-panel" hidden aria-label="Ask the manual">
+  <form id="ask-form"><input id="ask-input" type="text" placeholder="Ask a question, e.g. how do I add a screen?" autocomplete="off"><button type="submit">Ask</button><button id="ask-close" type="button" class="ghost">Close</button></form>
+  <p class="ask-note">Answers come from the on-device AI in your browser and only from this manual. Check the linked topics: the AI can be wrong.</p>
+  <div id="ask-answer" class="ask-answer" aria-live="polite"></div>
+</section>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li><li><a href="#t-accounts-and-sign-in">Accounts and signing in</a></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-referee-approval">Approving a competition bout</a><ul><li><a href="#t-referee-approval-the-state-of-a-bout">The state of a bout</a></li></ul></li></ol></li><li><a href="#p-competition">Rating competitions</a><ol><li><a href="#t-competition-signups">Sign-ups and invite links</a></li><li><a href="#t-bout-chat">Bout chat</a></li><li><a href="#t-board">The board</a></li></ol></li><li><a href="#p-participant">Participant app</a><ol><li><a href="#t-participant-app-install">Opening and installing the participant app</a><ul><li><a href="#t-participant-app-install-install-it-on-your-phone">Install it on your phone</a></li></ul></li><li><a href="#t-participant-account">Your account in the participant app</a><ul><li><a href="#t-participant-account-create-an-account">Create an account</a></li><li><a href="#t-participant-account-home">Home</a></li><li><a href="#t-participant-account-profile">Profile</a></li></ul></li><li><a href="#t-participant-bouts-and-objections">Bouts, objections and the board</a><ul><li><a href="#t-participant-bouts-and-objections-your-to-do-list">Your To do list</a></li><li><a href="#t-participant-bouts-and-objections-object-to-a-result">Object to a result</a></li></ul></li><li><a href="#t-participant-notifications">Notifications</a></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol>
+  <p class="other-manuals">Other manuals: <a href="organiser.html">Organiser / Event admin</a> · <a href="table.html">Table / score keeper</a> · <a href="referee.html">Referee and officials</a> · <a href="competition-manager.html">Competition admin</a> · <a href="screens-director.html">Screens and OBS director</a> · <a href="system-admin.html">System admin</a> · <a href="complete.html">Complete manual</a></p>
+</nav>
+<main class="manual" data-manual="fighter">
+<div class="cover">
+  <p class="kicker">HEMA Score Keeper manual</p>
+  <h1>Fighter / participant</h1>
+  <p class="lead">Use the participant app: your account, competitions, bouts, objections, bout chat, board and notifications.</p>
+  <p class="printed">Generated 2026-11-21</p>
+</div>
+<nav class="print-toc" aria-hidden="true"><h2>Contents</h2><ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li><li><a href="#t-accounts-and-sign-in">Accounts and signing in</a></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-referee-approval">Approving a competition bout</a><ul><li><a href="#t-referee-approval-the-state-of-a-bout">The state of a bout</a></li></ul></li></ol></li><li><a href="#p-competition">Rating competitions</a><ol><li><a href="#t-competition-signups">Sign-ups and invite links</a></li><li><a href="#t-bout-chat">Bout chat</a></li><li><a href="#t-board">The board</a></li></ol></li><li><a href="#p-participant">Participant app</a><ol><li><a href="#t-participant-app-install">Opening and installing the participant app</a><ul><li><a href="#t-participant-app-install-install-it-on-your-phone">Install it on your phone</a></li></ul></li><li><a href="#t-participant-account">Your account in the participant app</a><ul><li><a href="#t-participant-account-create-an-account">Create an account</a></li><li><a href="#t-participant-account-home">Home</a></li><li><a href="#t-participant-account-profile">Profile</a></li></ul></li><li><a href="#t-participant-bouts-and-objections">Bouts, objections and the board</a><ul><li><a href="#t-participant-bouts-and-objections-your-to-do-list">Your To do list</a></li><li><a href="#t-participant-bouts-and-objections-object-to-a-result">Object to a result</a></li></ul></li><li><a href="#t-participant-notifications">Notifications</a></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol></nav>
+<h2 class="part" id="p-start">Getting started</h2>
+<section class="topic" id="t-overview">
+<h3>The apps at a glance</h3>
+<p>HEMA Score Keeper is a set of web apps that share one server (the backend) and one database. Everything that happens at a table is stored on the server at once, so other apps (screens, results, the participant app) follow it live, and another table device can take over a ring in the middle of a bout.</p>
+<table><thead><tr><th>App</th><th>Who uses it</th><th>What it does</th></tr></thead><tbody><tr><td><strong>Event-admin</strong></td><td>Organisers, Event admins</td><td>Events, arenas, the day planning, tournaments with stages, pools and brackets, rulesets, participants and officials, live scoring links, rating competitions inside the Event, and the hall screens (Displays).</td></tr><tr><td><strong>Score-keeper</strong></td><td>Table officials</td><td>Scores bouts on a phone or tablet: tournament bouts through a ring link, and rating-competition bouts.</td></tr><tr><td><strong>Display screens</strong></td><td>Screens in the hall, OBS</td><td>Hall scoreboards and transparent OBS overlays per arena. Opened from a screen link, no sign-in.</td></tr><tr><td><strong>Competition admin</strong></td><td>Competition organisers</td><td>Rating competitions: settings, sign-ups, invite links, the Needs you list, objections with bout chat, the board.</td></tr><tr><td><strong>Participant app</strong></td><td>Fighters</td><td>Join competitions, see standings and bouts, approve or object to results, bout chat, board, notifications. Installable on a phone.</td></tr></tbody></table>
+<h4 id="t-overview-how-the-pieces-fit">How the pieces fit</h4>
+<ol class="steps"><li>The organiser builds the Event in Event-admin: arenas, a planning with time slots, a tournament with stages.</li><li>When the tournament is ready, the organiser switches on live scoring and gives each table its <strong>ring link</strong> (or QR code).</li><li>The table opens the ring link in the score-keeper, signs in and scores the bouts of that ring.</li><li>Hall screens and OBS overlays tied to that arena switch to the running bout by themselves.</li><li>Results flow back into the pool tables and the bracket in Event-admin.</li></ol>
+<p>Rating competitions run next to this: bouts are recorded in the score-keeper as <strong>Competition bout</strong>, approved by the referee, and counted in the competition's ranking, which fighters follow in the participant app.</p>
+<aside class="callout note"><p><strong>Note:</strong> This manual describes what the apps do today. Features marked <strong>HTTPS</strong> only work when the apps are served over HTTPS (installing the participant app and push notifications).</p></aside>
+</section>
+<section class="topic" id="t-accounts-and-sign-in">
+<h3>Accounts and signing in</h3>
+<p>Everybody signs in with a <strong>username</strong> and <strong>password</strong>. One account works in every app; what you may do depends on your role and on what you were given access to.</p>
+<table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><strong>System admin</strong></td><td>Everything, in every Event and competition. Created on the server (see <a href="complete.html#t-database-and-accounts">Accounts and the database</a>).</td></tr><tr><td><strong>Competition admin</strong></td><td>Create rating competitions and manage the ones they own or co-manage.</td></tr><tr><td><strong>User</strong></td><td>A fighter or volunteer account. Can be made admin of a tournament (Access tab), co-admin of a competition, or keep a ring at a table.</td></tr></tbody></table>
+<ul><li><strong>Event-admin</strong> and <strong>Competition admin</strong> show a sign-in form when you open them. The top bar shows who is signed in and has <strong>Sign out</strong>.</li><li><strong>Score-keeper</strong>: a ring link asks you to sign in to keep that ring; a competition bout asks you to sign in to record it.</li><li><strong>Participant app</strong>: fighters create their own account with <strong>Create account</strong> (name, username, password, club). See <a href="#t-participant-account">Your account in the participant app</a>.</li><li><strong>Display screens</strong> never ask for a sign-in: the secret screen link is the key.</li></ul>
+<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." loading="lazy"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
+<aside class="callout note"><p><strong>Note:</strong> The Event-admin and the standalone Competition admin keep separate sign-ins. When you jump from one to the other you may have to sign in again.</p></aside>
+</section>
+<h2 class="part" id="p-scoring">Scoring at the table</h2>
+<section class="topic" id="t-referee-approval">
+<h3>Approving a competition bout</h3>
+<p>A <strong>rating-competition</strong> bout must be approved by its referee before it counts. (Tournament bouts are final as soon as the table ends them.)</p>
+<p>When a competition bout ends, the score-keeper shows <strong>Bout finished</strong> with the winner (or <strong>Draw</strong>):</p>
+<ol class="steps"><li>The referee confirms with <strong>{name} approves as referee</strong>.</li><li>Fighters who are at the table can tick <strong>{name} agrees now</strong>.</li><li>Press <strong>Save bout</strong>.</li></ol>
+<p>What happens next depends on the competition's setting <strong>Fighters can object to a bout</strong>:</p>
+<table><thead><tr><th>Setting</th><th>After the referee's approval</th></tr></thead><tbody><tr><td><strong>Off</strong> (default)</td><td>&quot;This competition has no objections: the referee's approval makes the bout final.&quot;</td></tr><tr><td><strong>On</strong></td><td>The bout counts, and fighters who didn't agree at the table can object in their own app for three days.</td></tr></tbody></table>
+<p>If saving works but the approval doesn't get through, the app says so: press <strong>Save</strong> again to retry the approval.</p>
+<p>A referee who wasn't at the table can approve later in the participant app: the bout appears under <strong>To do</strong> with <strong>Approve as referee</strong>.</p>
+<h4 id="t-referee-approval-the-state-of-a-bout">The state of a bout</h4>
+<p>Bouts carry a seal that tells where they stand:</p>
+<table><thead><tr><th>Seal</th><th>Meaning</th></tr></thead><tbody><tr><td>Scored, waiting for the referee</td><td>Saved, not approved yet.</td></tr><tr><td>Counts; waiting for fighters</td><td>Approved; fighters can still object.</td></tr><tr><td>Objected — not counted</td><td>A fighter objected; the organiser reviews it.</td></tr><tr><td>Final</td><td>Counts for good.</td></tr><tr><td>Voided</td><td>Removed from the ranking, with a reason.</td></tr></tbody></table>
+</section>
+<h2 class="part" id="p-competition">Rating competitions</h2>
+<section class="topic" id="t-competition-signups">
+<h3>Sign-ups and invite links</h3>
+<p>Fighters join in the participant app in one of two ways:</p>
+<ul><li><strong>Find a competition</strong>: the list <strong>Open to join</strong> shows competitions open to their club.</li><li><strong>Invite link</strong>: the organiser shares the link or QR code from Settings → <strong>Invite link</strong>.</li></ul>
+<figure class="shot"><img src="screenshots/ca-invite.png" alt="Settings → Invite link with Copy link and the QR code." loading="lazy"><figcaption>Settings → Invite link with Copy link and the QR code.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-invite.png" alt="Opening the invite link in the participant app." loading="lazy"><figcaption>Opening the invite link in the participant app.</figcaption></figure>
+<p>The fighter presses <strong>Join</strong>. If the organiser accepts sign-ups by hand, the fighter sees &quot;Waiting for the organiser to accept you.&quot; and the organiser finds the sign-up under <strong>Needs you → Sign-ups to accept</strong> with <strong>Accept</strong> and <strong>Decline</strong>. Fighters can <strong>Withdraw request</strong> while waiting, and <strong>Leave</strong> later (their bouts stay in the history).</p>
+<p>Messages a fighter may see: the competition is full, can't be joined right now, isn't open to their club, or the invite link no longer works (ask the organiser for a new one).</p>
+</section>
+<section class="topic" id="t-bout-chat">
+<h3>Bout chat</h3>
+<p>Every competition bout can have a <strong>Bout chat</strong>, but it only opens when a fighter objects (&quot;The chat opens when a fighter objects.&quot;). Its first line is the objection: &quot;eva objected: {reason}&quot;.</p>
+<ul><li>In the chat are the people of the bout (fighters, referee, jury, table) and the competition's admins; their role is shown next to their name. The header says how many people are in it.</li><li>Type <code>@name</code> to address someone; the member buttons insert <code>@username</code> for you. A mention of you is highlighted.</li><li><strong>Send</strong>, or press <strong>Ctrl+Enter</strong>.</li><li>System lines tell what happened: objection withdrawn, result kept, score corrected, bout voided.</li><li>When the bout is final or voided, the chat becomes read-only.</li></ul>
+</section>
+<section class="topic" id="t-board">
+<h3>The board</h3>
+<p>The <strong>Board</strong> is the competition's notice board.</p>
+<figure class="shot"><img src="screenshots/ca-board.png" alt="The Board tab in Competition admin, with a pinned post." loading="lazy"><figcaption>The Board tab in Competition admin, with a pinned post.</figcaption></figure>
+<p>For admins:</p>
+<ol class="steps"><li>Write the post in <strong>Write a post for the board</strong>.</li><li>Choose <strong>For</strong>: <strong>Participants</strong> or <strong>Public</strong> (visible to everyone who can see the competition).</li><li>Press <strong>Post</strong>.</li></ol>
+<p><strong>Pin</strong> moves a post to the top with <strong>Pinned</strong>; <strong>Unpin</strong> undoes it. <strong>Delete</strong> asks for confirmation and can't be undone. Posts can't be edited: delete and post again.</p>
+<p>Fighters see the board read-only on the competition page of the participant app (see <a href="#t-participant-bouts-and-objections">Bouts, objections and the board</a>).</p>
+</section>
+<h2 class="part" id="p-participant">Participant app</h2>
+<section class="topic" id="t-participant-app-install">
+<h3>Opening and installing the participant app <span class="badge" title="Only works when the apps are served over HTTPS (not on plain http:// in the hall network).">HTTPS</span></h3>
+<p>The participant app is a web app: open its address in the phone's browser (the organiser gives you the link, or an invite link to a competition).</p>
+<h4 id="t-participant-app-install-install-it-on-your-phone">Install it on your phone</h4>
+<p>Over <strong>HTTPS</strong> the app can be installed so it opens like a normal app and can send notifications:</p>
+<ul><li><strong>Android (Chrome)</strong>: menu ⋮ → <strong>Install app</strong> (or <strong>Add to home screen</strong>).</li><li><strong>iPhone (Safari)</strong>: Share → <strong>Add to Home Screen</strong>, then open it from the home screen.</li></ul>
+<aside class="callout https"><p><strong>HTTPS:</strong> Installing and notifications only work when the app is served over HTTPS. On a plain http:// address in the hall network the app works in the browser, without installation and without notifications.</p></aside>
+</section>
+<section class="topic" id="t-participant-account">
+<h3>Your account in the participant app</h3>
+<figure class="shot phone"><img src="screenshots/pa-signin.png" alt="Sign in, or create an account." loading="lazy"><figcaption>Sign in, or create an account.</figcaption></figure>
+<h4 id="t-participant-account-create-an-account">Create an account</h4>
+<ol class="steps"><li>Press <strong>No account yet? Create one</strong>.</li><li>Enter your <strong>Name</strong>, <strong>Username</strong> and <strong>Password</strong>, and <strong>Choose your club</strong>.</li><li>Press <strong>Create account</strong>. You are signed in.</li></ol>
+<figure class="shot phone"><img src="screenshots/pa-signup.png" alt="Creating an account." loading="lazy"><figcaption>Creating an account.</figcaption></figure>
+<h4 id="t-participant-account-home">Home</h4>
+<p>The bottom bar has <strong>Home</strong>, <strong>Competitions</strong> and <strong>Profile</strong>. <strong>Home</strong> shows <strong>My competitions</strong> with your rank and rating, and your <strong>To do</strong> list. Not in a competition yet? Use <strong>Find a competition</strong>.</p>
+<figure class="shot phone"><img src="screenshots/pa-home-joined.png" alt="Home with one competition: rank #2, rating 1000." loading="lazy"><figcaption>Home with one competition: rank #2, rating 1000.</figcaption></figure>
+<h4 id="t-participant-account-profile">Profile</h4>
+<p><strong>Profile</strong> shows your name, username and club (&quot;Ask an organiser if your name or club is wrong.&quot;), the <strong>Language</strong>, <strong>Notifications</strong> (see <a href="#t-participant-notifications">Notifications</a>) and <strong>Sign out</strong>.</p>
+<figure class="shot phone"><img src="screenshots/pa-profile.png" alt="The profile page." loading="lazy"><figcaption>The profile page.</figcaption></figure>
+</section>
+<section class="topic" id="t-participant-bouts-and-objections">
+<h3>Bouts, objections and the board</h3>
+<p>Open a competition from <strong>Home</strong> or <strong>Competitions</strong>. Its page shows the status, who may take part, places, <strong>Leave</strong>, the <strong>Board</strong> and the <strong>Standings</strong>; tap a fighter for their bouts.</p>
+<figure class="shot phone"><img src="screenshots/pa-competition.png" alt="A competition page with the board and your results." loading="lazy"><figcaption>A competition page with the board and your results.</figcaption></figure>
+<h4 id="t-participant-bouts-and-objections-your-to-do-list">Your To do list</h4>
+<p>After a competition bout, Home shows it under <strong>To do</strong>:</p>
+<table><thead><tr><th>Item</th><th>What you can do</th></tr></thead><tbody><tr><td><strong>Check the result</strong></td><td><strong>Approve</strong>, or <strong>Object</strong> if the result is wrong.</td></tr><tr><td><strong>Your objection is under review</strong></td><td><strong>Withdraw objection</strong> (the result counts again).</td></tr><tr><td><strong>You refereed this bout</strong></td><td><strong>Approve as referee</strong>.</td></tr></tbody></table>
+<h4 id="t-participant-bouts-and-objections-object-to-a-result">Object to a result</h4>
+<p>Only when the competition allows objections, and within three days after the referee's approval:</p>
+<ol class="steps"><li>Open the bout and press <strong>Object</strong>.</li><li>Write <strong>Why do you object?</strong> Only the people in this bout see your reason.</li><li>Press <strong>Send objection</strong>. The organiser reviews it and the <a href="#t-bout-chat">bout chat</a> opens.</li></ol>
+<p>The organiser keeps the result, corrects it (you get three new days) or voids the bout.</p>
+</section>
+<section class="topic" id="t-participant-notifications">
+<h3>Notifications <span class="badge" title="Only works when the apps are served over HTTPS (not on plain http:// in the hall network).">HTTPS</span></h3>
+<p>On <strong>Profile → Notifications</strong> you allow notifications on this device to hear when a bout counts, about objections and chat messages (including @mentions), sign-up decisions and new board posts. Tapping a notification opens the right page.</p>
+<p>Press <strong>Enable notifications</strong> and allow them in the browser's question. To stop them, turn them off there or in the browser's settings.</p>
+<aside class="callout https"><p><strong>HTTPS:</strong> Notifications work in the installed app, opened over HTTPS. On localhost or plain http:// the panel says so and nothing is sent. The server also needs push keys; see <a href="complete.html#t-https-and-push">HTTPS and push notifications</a>.</p></aside>
+</section>
+<h2 class="part" id="p-help">Help</h2>
+<section class="topic" id="t-ask-the-manual">
+<h3>Searching and asking this manual</h3>
+<h4 id="t-ask-the-manual-search">Search</h4>
+<p>Type in the search box at the top of every page (or press <strong>/</strong>). Results come from all topics, best match first; use the arrow keys and <strong>Enter</strong>, or click a result. Search works offline, also when the manual is opened straight from disk.</p>
+<h4 id="t-ask-the-manual-ask-the-manual">Ask the manual</h4>
+<p>In desktop <strong>Chrome</strong> or <strong>Edge</strong> with the browser's built-in on-device AI, the button <strong>Ask the manual</strong> appears. Ask a question in your own words: the manual first searches its topics, gives the best matching ones to the AI in your browser, and the AI answers <strong>only from those topics</strong>, with links to them. If the manual doesn't cover your question it says so.</p>
+<ul><li>Nothing leaves your computer: there is no online AI service.</li><li>It needs the manual opened over <code>http://localhost</code> or HTTPS (for example <code>http://localhost:3001/manual/</code>), not as a file.</li><li>The first use may download the browser's model (several GB); this happens once.</li><li>Without on-device AI (other browsers, phones, or the feature switched off) the button doesn't appear and search works as usual.</li><li>The AI can be wrong: check the linked topics.</li></ul>
+<h4 id="t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</h4>
+<p>Open the manual you want (for example the <a href="complete.html">complete manual</a>) and use the browser's <strong>Print</strong> (Ctrl+P) → <strong>Save as PDF</strong>. The printout has a cover, a table of contents, each part on a new page, and no search or navigation. Screenshots and step lists are never split over two pages.</p>
+</section>
+<section class="topic" id="t-troubleshooting">
+<h3>Troubleshooting</h3>
+<table><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody><tr><td>&quot;This ring link is no longer valid&quot;</td><td>The link was renewed. Ask the desk for the new ring link or QR code.</td></tr><tr><td>The ring says <strong>Kept by {name}</strong></td><td>Another device keeps the ring. Press <strong>Take this ring</strong> if you take over; the other device turns read-only.</td></tr><tr><td><strong>Offline · n not sent</strong> at the table</td><td>Keep the page open; the actions are sent when the connection is back.</td></tr><tr><td><strong>n refused by the server</strong></td><td>Press <strong>OK</strong> and check the bout; re-enter what is listed under <em>Not applied</em> if still needed.</td></tr><tr><td>A hall screen says <strong>Connection lost</strong></td><td>It keeps the last data and recovers by itself. Check the network or the server.</td></tr><tr><td>&quot;This screen link is no longer valid.&quot;</td><td>The screen got a <strong>New link</strong> or was deleted. Copy the current link from the Displays page.</td></tr><tr><td>A screen shows the wrong ring</td><td>Displays → <strong>Edit</strong> the screen and choose the right ring.</td></tr><tr><td><strong>Fill bracket from the pools</strong> is refused</td><td>A pool is not finished yet.</td></tr><tr><td>A bracket bout doesn't appear at the table</td><td>It needs a ring and time slot: <strong>Plan</strong> it.</td></tr><tr><td>Notifications don't arrive</td><td>They need the installed app over HTTPS and push keys on the server.</td></tr><tr><td>You must sign in again after switching apps</td><td>Event-admin and Competition admin keep separate sign-ins.</td></tr></tbody></table>
+</section>
+</main>
+</div>
+<script src="search-index.js"></script>
+<script src="assets/search.js"></script>
+<script src="assets/ask.js"></script>
+</body>
+</html>

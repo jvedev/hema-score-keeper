@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System admin — HEMA Score Keeper manual</title>
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">HEMA Score Keeper manual</a>
+  <span class="crumb">System admin</span>
+  <div class="search" role="search">
+    <input id="search-input" type="search" placeholder="Search the manual…" aria-label="Search the manual…" autocomplete="off">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <button id="ask-open" class="ask-open" type="button" hidden>Ask the manual</button>
+</header>
+<section id="ask-panel" class="ask-panel" hidden aria-label="Ask the manual">
+  <form id="ask-form"><input id="ask-input" type="text" placeholder="Ask a question, e.g. how do I add a screen?" autocomplete="off"><button type="submit">Ask</button><button id="ask-close" type="button" class="ghost">Close</button></form>
+  <p class="ask-note">Answers come from the on-device AI in your browser and only from this manual. Check the linked topics: the AI can be wrong.</p>
+  <div id="ask-answer" class="ask-answer" aria-live="polite"></div>
+</section>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li><li><a href="#t-accounts-and-sign-in">Accounts and signing in</a></li></ol></li><li><a href="#p-participant">Participant app</a><ol><li><a href="#t-participant-app-install">Opening and installing the participant app</a><ul><li><a href="#t-participant-app-install-install-it-on-your-phone">Install it on your phone</a></li></ul></li><li><a href="#t-participant-notifications">Notifications</a></li></ol></li><li><a href="#p-admin">System administration</a><ol><li><a href="#t-install-and-run">Installing and running the server</a><ul><li><a href="#t-install-and-run-windows-package-venue-laptop">Windows package (venue laptop)</a></li><li><a href="#t-install-and-run-hosted-node-server">Hosted Node server</a></li></ul></li><li><a href="#t-database-and-accounts">Accounts and the database</a><ul><li><a href="#t-database-and-accounts-development-database">Development database</a></li></ul></li><li><a href="#t-https-and-push">HTTPS and push notifications</a><ul><li><a href="#t-https-and-push-push-keys">Push keys</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol>
+  <p class="other-manuals">Other manuals: <a href="organiser.html">Organiser / Event admin</a> · <a href="table.html">Table / score keeper</a> · <a href="referee.html">Referee and officials</a> · <a href="fighter.html">Fighter / participant</a> · <a href="competition-manager.html">Competition admin</a> · <a href="screens-director.html">Screens and OBS director</a> · <a href="complete.html">Complete manual</a></p>
+</nav>
+<main class="manual" data-manual="system-admin">
+<div class="cover">
+  <p class="kicker">HEMA Score Keeper manual</p>
+  <h1>System admin</h1>
+  <p class="lead">Install and run the server, accounts, the database, HTTPS and push notifications.</p>
+  <p class="printed">Generated 2026-11-21</p>
+</div>
+<nav class="print-toc" aria-hidden="true"><h2>Contents</h2><ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li><li><a href="#t-accounts-and-sign-in">Accounts and signing in</a></li></ol></li><li><a href="#p-participant">Participant app</a><ol><li><a href="#t-participant-app-install">Opening and installing the participant app</a><ul><li><a href="#t-participant-app-install-install-it-on-your-phone">Install it on your phone</a></li></ul></li><li><a href="#t-participant-notifications">Notifications</a></li></ol></li><li><a href="#p-admin">System administration</a><ol><li><a href="#t-install-and-run">Installing and running the server</a><ul><li><a href="#t-install-and-run-windows-package-venue-laptop">Windows package (venue laptop)</a></li><li><a href="#t-install-and-run-hosted-node-server">Hosted Node server</a></li></ul></li><li><a href="#t-database-and-accounts">Accounts and the database</a><ul><li><a href="#t-database-and-accounts-development-database">Development database</a></li></ul></li><li><a href="#t-https-and-push">HTTPS and push notifications</a><ul><li><a href="#t-https-and-push-push-keys">Push keys</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol></nav>
+<h2 class="part" id="p-start">Getting started</h2>
+<section class="topic" id="t-overview">
+<h3>The apps at a glance</h3>
+<p>HEMA Score Keeper is a set of web apps that share one server (the backend) and one database. Everything that happens at a table is stored on the server at once, so other apps (screens, results, the participant app) follow it live, and another table device can take over a ring in the middle of a bout.</p>
+<table><thead><tr><th>App</th><th>Who uses it</th><th>What it does</th></tr></thead><tbody><tr><td><strong>Event-admin</strong></td><td>Organisers, Event admins</td><td>Events, arenas, the day planning, tournaments with stages, pools and brackets, rulesets, participants and officials, live scoring links, rating competitions inside the Event, and the hall screens (Displays).</td></tr><tr><td><strong>Score-keeper</strong></td><td>Table officials</td><td>Scores bouts on a phone or tablet: tournament bouts through a ring link, and rating-competition bouts.</td></tr><tr><td><strong>Display screens</strong></td><td>Screens in the hall, OBS</td><td>Hall scoreboards and transparent OBS overlays per arena. Opened from a screen link, no sign-in.</td></tr><tr><td><strong>Competition admin</strong></td><td>Competition organisers</td><td>Rating competitions: settings, sign-ups, invite links, the Needs you list, objections with bout chat, the board.</td></tr><tr><td><strong>Participant app</strong></td><td>Fighters</td><td>Join competitions, see standings and bouts, approve or object to results, bout chat, board, notifications. Installable on a phone.</td></tr></tbody></table>
+<h4 id="t-overview-how-the-pieces-fit">How the pieces fit</h4>
+<ol class="steps"><li>The organiser builds the Event in Event-admin: arenas, a planning with time slots, a tournament with stages.</li><li>When the tournament is ready, the organiser switches on live scoring and gives each table its <strong>ring link</strong> (or QR code).</li><li>The table opens the ring link in the score-keeper, signs in and scores the bouts of that ring.</li><li>Hall screens and OBS overlays tied to that arena switch to the running bout by themselves.</li><li>Results flow back into the pool tables and the bracket in Event-admin.</li></ol>
+<p>Rating competitions run next to this: bouts are recorded in the score-keeper as <strong>Competition bout</strong>, approved by the referee, and counted in the competition's ranking, which fighters follow in the participant app.</p>
+<aside class="callout note"><p><strong>Note:</strong> This manual describes what the apps do today. Features marked <strong>HTTPS</strong> only work when the apps are served over HTTPS (installing the participant app and push notifications).</p></aside>
+</section>
+<section class="topic" id="t-accounts-and-sign-in">
+<h3>Accounts and signing in</h3>
+<p>Everybody signs in with a <strong>username</strong> and <strong>password</strong>. One account works in every app; what you may do depends on your role and on what you were given access to.</p>
+<table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><strong>System admin</strong></td><td>Everything, in every Event and competition. Created on the server (see <a href="#t-database-and-accounts">Accounts and the database</a>).</td></tr><tr><td><strong>Competition admin</strong></td><td>Create rating competitions and manage the ones they own or co-manage.</td></tr><tr><td><strong>User</strong></td><td>A fighter or volunteer account. Can be made admin of a tournament (Access tab), co-admin of a competition, or keep a ring at a table.</td></tr></tbody></table>
+<ul><li><strong>Event-admin</strong> and <strong>Competition admin</strong> show a sign-in form when you open them. The top bar shows who is signed in and has <strong>Sign out</strong>.</li><li><strong>Score-keeper</strong>: a ring link asks you to sign in to keep that ring; a competition bout asks you to sign in to record it.</li><li><strong>Participant app</strong>: fighters create their own account with <strong>Create account</strong> (name, username, password, club). See <a href="complete.html#t-participant-account">Your account in the participant app</a>.</li><li><strong>Display screens</strong> never ask for a sign-in: the secret screen link is the key.</li></ul>
+<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." loading="lazy"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
+<aside class="callout note"><p><strong>Note:</strong> The Event-admin and the standalone Competition admin keep separate sign-ins. When you jump from one to the other you may have to sign in again.</p></aside>
+</section>
+<h2 class="part" id="p-participant">Participant app</h2>
+<section class="topic" id="t-participant-app-install">
+<h3>Opening and installing the participant app <span class="badge" title="Only works when the apps are served over HTTPS (not on plain http:// in the hall network).">HTTPS</span></h3>
+<p>The participant app is a web app: open its address in the phone's browser (the organiser gives you the link, or an invite link to a competition).</p>
+<h4 id="t-participant-app-install-install-it-on-your-phone">Install it on your phone</h4>
+<p>Over <strong>HTTPS</strong> the app can be installed so it opens like a normal app and can send notifications:</p>
+<ul><li><strong>Android (Chrome)</strong>: menu ⋮ → <strong>Install app</strong> (or <strong>Add to home screen</strong>).</li><li><strong>iPhone (Safari)</strong>: Share → <strong>Add to Home Screen</strong>, then open it from the home screen.</li></ul>
+<aside class="callout https"><p><strong>HTTPS:</strong> Installing and notifications only work when the app is served over HTTPS. On a plain http:// address in the hall network the app works in the browser, without installation and without notifications.</p></aside>
+</section>
+<section class="topic" id="t-participant-notifications">
+<h3>Notifications <span class="badge" title="Only works when the apps are served over HTTPS (not on plain http:// in the hall network).">HTTPS</span></h3>
+<p>On <strong>Profile → Notifications</strong> you allow notifications on this device to hear when a bout counts, about objections and chat messages (including @mentions), sign-up decisions and new board posts. Tapping a notification opens the right page.</p>
+<p>Press <strong>Enable notifications</strong> and allow them in the browser's question. To stop them, turn them off there or in the browser's settings.</p>
+<aside class="callout https"><p><strong>HTTPS:</strong> Notifications work in the installed app, opened over HTTPS. On localhost or plain http:// the panel says so and nothing is sent. The server also needs push keys; see <a href="#t-https-and-push">HTTPS and push notifications</a>.</p></aside>
+</section>
+<h2 class="part" id="p-admin">System administration</h2>
+<section class="topic" id="t-install-and-run">
+<h3>Installing and running the server</h3>
+<p>All apps are served by one backend on one port (3001 by default). With the server running, open:</p>
+<table><thead><tr><th>App</th><th>Address</th></tr></thead><tbody><tr><td>Event-admin</td><td><code>/event-admin/</code></td></tr><tr><td>Score-keeper</td><td><code>/score-keeper/</code></td></tr><tr><td>Display screens</td><td><code>/display/&lt;screen token&gt;</code> (from a screen link)</td></tr><tr><td>Competition admin</td><td><code>/competition-admin/</code></td></tr><tr><td>Participant app</td><td><code>/hema-score-keeper/competition/</code></td></tr><tr><td>This manual</td><td><code>/manual/</code></td></tr></tbody></table>
+<h4 id="t-install-and-run-windows-package-venue-laptop">Windows package (venue laptop)</h4>
+<ol class="steps"><li>Build it with <code>npm run package:windows</code> (Node 22 or newer and the .NET 10 SDK). The result is in <code>artifacts/windows/</code>.</li><li>Start the launcher. Data lives in a data folder (set <code>HEMASCORE_DATA_DIR</code> to choose another one).</li><li>Create the first admin with <code>CreateAdmin.cmd --username &lt;name&gt; --name &quot;&lt;Full name&gt;&quot;</code> and sign in.</li></ol>
+<p>For tables and screens on the hall network, allow TCP port 3001 on the private network in the firewall and use the laptop's address, e.g. <code>http://192.168.1.10:3001/event-admin/</code>. Plain HTTP on the hall network works for everything except installing the participant app and push notifications.</p>
+<h4 id="t-install-and-run-hosted-node-server">Hosted Node server</h4>
+<ol class="steps"><li>Node 22 or newer. Run <code>npm ci &amp;&amp; npm run build:deployment &amp;&amp; npm prune --omit=dev</code>.</li><li>Set <code>APP_DATA_DIR</code>, <code>DATABASE_URL=file:./dev.db</code> and a long random <code>AUTH_SECRET</code>.</li><li>Start with <code>npm run start --workspace @hema/backend</code> (<code>PORT</code> and <code>HOST</code> are optional).</li><li>Create the first admin: <code>npm run create-admin --workspace @hema/backend -- --username &lt;name&gt; --name &quot;&lt;Full name&gt;&quot;</code>.</li></ol>
+<aside class="callout warning"><p><strong>Warning:</strong> Without <code>AUTH_SECRET</code> the server uses a built-in development secret and warns about it. Always set it before using the server at a venue.</p></aside>
+</section>
+<section class="topic" id="t-database-and-accounts">
+<h3>Accounts and the database</h3>
+<p>Everything is stored in one <strong>SQLite</strong> database on the server; it is the only source of truth. Logo files are stored in the data folder next to it. Back up the data folder to back up everything.</p>
+<ul><li><strong>Create an admin</strong> on the server with the <code>create-admin</code> command (see <a href="#t-install-and-run">Installing and running the server</a>). Fighters create their own accounts in the participant app.</li><li>Accounts get rights per tournament (Access tab), per Event and per competition (co-admins); see <a href="#t-accounts-and-sign-in">Accounts and signing in</a>.</li></ul>
+<h4 id="t-database-and-accounts-development-database">Development database</h4>
+<p>For development and testing, the repository's dev database has demo data: the Event &quot;HEMA Championship 2026&quot; with the tournament &quot;Open Steel Longsword&quot;, three demo competitions and the accounts <code>admin</code> and <code>jeroen</code> (password <code>zwaard</code>).</p>
+<ol class="steps"><li>Stop the backend: <code>node .claude/skills/dev-services/scripts/manage.mjs stop backend</code>.</li><li>Reset: <code>npm run backend:db:reset</code> (a backup <code>dev.db.bak-&lt;timestamp&gt;</code> is kept).</li><li>Start everything: <code>node .claude/skills/dev-services/scripts/manage.mjs start</code>.</li></ol>
+</section>
+<section class="topic" id="t-https-and-push">
+<h3>HTTPS and push notifications <span class="badge" title="Only works when the apps are served over HTTPS (not on plain http:// in the hall network).">HTTPS</span></h3>
+<p>Most features work over plain HTTP in the hall network. These need <strong>HTTPS</strong> (or <code>localhost</code> on the same machine):</p>
+<ul><li>Installing the participant app on a phone.</li><li>Push notifications.</li><li><strong>Ask the manual</strong> in this manual (the browser's on-device AI).</li></ul>
+<h4 id="t-https-and-push-push-keys">Push keys</h4>
+<ol class="steps"><li>Generate keys once: <code>npx web-push generate-vapid-keys</code>.</li><li>Put them in the backend's environment (<code>apps/backend/.env</code> or the host's settings): <code>WEB_PUSH_PUBLIC_KEY</code>, <code>WEB_PUSH_PRIVATE_KEY</code> and <code>WEB_PUSH_SUBJECT</code> (a <code>mailto:</code> address or your site).</li><li>Restart the server. Fighters can then switch on notifications in the installed app.</li></ol>
+<p>The server sends notifications for counted bouts, objections, chat messages and mentions, sign-up decisions, board posts, and &quot;on deck&quot; for live tournaments.</p>
+</section>
+<h2 class="part" id="p-help">Help</h2>
+<section class="topic" id="t-ask-the-manual">
+<h3>Searching and asking this manual</h3>
+<h4 id="t-ask-the-manual-search">Search</h4>
+<p>Type in the search box at the top of every page (or press <strong>/</strong>). Results come from all topics, best match first; use the arrow keys and <strong>Enter</strong>, or click a result. Search works offline, also when the manual is opened straight from disk.</p>
+<h4 id="t-ask-the-manual-ask-the-manual">Ask the manual</h4>
+<p>In desktop <strong>Chrome</strong> or <strong>Edge</strong> with the browser's built-in on-device AI, the button <strong>Ask the manual</strong> appears. Ask a question in your own words: the manual first searches its topics, gives the best matching ones to the AI in your browser, and the AI answers <strong>only from those topics</strong>, with links to them. If the manual doesn't cover your question it says so.</p>
+<ul><li>Nothing leaves your computer: there is no online AI service.</li><li>It needs the manual opened over <code>http://localhost</code> or HTTPS (for example <code>http://localhost:3001/manual/</code>), not as a file.</li><li>The first use may download the browser's model (several GB); this happens once.</li><li>Without on-device AI (other browsers, phones, or the feature switched off) the button doesn't appear and search works as usual.</li><li>The AI can be wrong: check the linked topics.</li></ul>
+<h4 id="t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</h4>
+<p>Open the manual you want (for example the <a href="complete.html">complete manual</a>) and use the browser's <strong>Print</strong> (Ctrl+P) → <strong>Save as PDF</strong>. The printout has a cover, a table of contents, each part on a new page, and no search or navigation. Screenshots and step lists are never split over two pages.</p>
+</section>
+<section class="topic" id="t-troubleshooting">
+<h3>Troubleshooting</h3>
+<table><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody><tr><td>&quot;This ring link is no longer valid&quot;</td><td>The link was renewed. Ask the desk for the new ring link or QR code.</td></tr><tr><td>The ring says <strong>Kept by {name}</strong></td><td>Another device keeps the ring. Press <strong>Take this ring</strong> if you take over; the other device turns read-only.</td></tr><tr><td><strong>Offline · n not sent</strong> at the table</td><td>Keep the page open; the actions are sent when the connection is back.</td></tr><tr><td><strong>n refused by the server</strong></td><td>Press <strong>OK</strong> and check the bout; re-enter what is listed under <em>Not applied</em> if still needed.</td></tr><tr><td>A hall screen says <strong>Connection lost</strong></td><td>It keeps the last data and recovers by itself. Check the network or the server.</td></tr><tr><td>&quot;This screen link is no longer valid.&quot;</td><td>The screen got a <strong>New link</strong> or was deleted. Copy the current link from the Displays page.</td></tr><tr><td>A screen shows the wrong ring</td><td>Displays → <strong>Edit</strong> the screen and choose the right ring.</td></tr><tr><td><strong>Fill bracket from the pools</strong> is refused</td><td>A pool is not finished yet.</td></tr><tr><td>A bracket bout doesn't appear at the table</td><td>It needs a ring and time slot: <strong>Plan</strong> it.</td></tr><tr><td>Notifications don't arrive</td><td>They need the installed app over HTTPS and push keys on the server.</td></tr><tr><td>You must sign in again after switching apps</td><td>Event-admin and Competition admin keep separate sign-ins.</td></tr></tbody></table>
+</section>
+</main>
+</div>
+<script src="search-index.js"></script>
+<script src="assets/search.js"></script>
+<script src="assets/ask.js"></script>
+</body>
+</html>

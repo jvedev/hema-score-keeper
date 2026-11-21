@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Competition admin — HEMA Score Keeper manual</title>
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">HEMA Score Keeper manual</a>
+  <span class="crumb">Competition admin</span>
+  <div class="search" role="search">
+    <input id="search-input" type="search" placeholder="Search the manual…" aria-label="Search the manual…" autocomplete="off">
+    <div id="search-results" class="search-results" hidden></div>
+  </div>
+  <button id="ask-open" class="ask-open" type="button" hidden>Ask the manual</button>
+</header>
+<section id="ask-panel" class="ask-panel" hidden aria-label="Ask the manual">
+  <form id="ask-form"><input id="ask-input" type="text" placeholder="Ask a question, e.g. how do I add a screen?" autocomplete="off"><button type="submit">Ask</button><button id="ask-close" type="button" class="ghost">Close</button></form>
+  <p class="ask-note">Answers come from the on-device AI in your browser and only from this manual. Check the linked topics: the AI can be wrong.</p>
+  <div id="ask-answer" class="ask-answer" aria-live="polite"></div>
+</section>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li><li><a href="#t-accounts-and-sign-in">Accounts and signing in</a></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-referee-approval">Approving a competition bout</a><ul><li><a href="#t-referee-approval-the-state-of-a-bout">The state of a bout</a></li></ul></li><li><a href="#t-competition-bout">Recording a competition bout</a></li></ol></li><li><a href="#p-competition">Rating competitions</a><ol><li><a href="#t-competition-admin-overview">Rating competitions: the admin app</a><ul><li><a href="#t-competition-admin-overview-create-a-competition">Create a competition</a></li><li><a href="#t-competition-admin-overview-participants">Participants</a></li></ul></li><li><a href="#t-competition-settings">Competition settings</a><ul><li><a href="#t-competition-settings-lifecycle">Lifecycle</a></li><li><a href="#t-competition-settings-details">Details</a></li><li><a href="#t-competition-settings-sign-ups-and-the-invite-link">Sign-ups and the invite link</a></li><li><a href="#t-competition-settings-ruleset">Ruleset</a></li><li><a href="#t-competition-settings-fighters-and-admins">Fighters and admins</a></li></ul></li><li><a href="#t-competition-signups">Sign-ups and invite links</a></li><li><a href="#t-needs-you-and-objections">Needs you and objections</a><ul><li><a href="#t-needs-you-and-objections-review-an-objection">Review an objection</a></li></ul></li><li><a href="#t-bout-chat">Bout chat</a></li><li><a href="#t-board">The board</a></li><li><a href="#t-competitions-in-event-admin">Rating competitions inside an Event</a><ul><li><a href="#t-competitions-in-event-admin-add-a-competition-to-the-event">Add a competition to the Event</a></li><li><a href="#t-competitions-in-event-admin-detach">Detach</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li></ol></li></ol>
+  <p class="other-manuals">Other manuals: <a href="organiser.html">Organiser / Event admin</a> · <a href="table.html">Table / score keeper</a> · <a href="referee.html">Referee and officials</a> · <a href="fighter.html">Fighter / participant</a> · <a href="screens-director.html">Screens and OBS director</a> · <a href="system-admin.html">System admin</a> · <a href="complete.html">Complete manual</a></p>
+</nav>
+<main class="manual" data-manual="competition-manager">
+<div class="cover">
+  <p class="kicker">HEMA Score Keeper manual</p>
+  <h1>Competition admin</h1>
+  <p class="lead">Run a rating competition: settings, sign-ups, the Needs you list, objections, bout chat and the board.</p>
+  <p class="printed">Generated 2026-11-21</p>
+</div>
+<nav class="print-toc" aria-hidden="true"><h2>Contents</h2><ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li><li><a href="#t-accounts-and-sign-in">Accounts and signing in</a></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-referee-approval">Approving a competition bout</a><ul><li><a href="#t-referee-approval-the-state-of-a-bout">The state of a bout</a></li></ul></li><li><a href="#t-competition-bout">Recording a competition bout</a></li></ol></li><li><a href="#p-competition">Rating competitions</a><ol><li><a href="#t-competition-admin-overview">Rating competitions: the admin app</a><ul><li><a href="#t-competition-admin-overview-create-a-competition">Create a competition</a></li><li><a href="#t-competition-admin-overview-participants">Participants</a></li></ul></li><li><a href="#t-competition-settings">Competition settings</a><ul><li><a href="#t-competition-settings-lifecycle">Lifecycle</a></li><li><a href="#t-competition-settings-details">Details</a></li><li><a href="#t-competition-settings-sign-ups-and-the-invite-link">Sign-ups and the invite link</a></li><li><a href="#t-competition-settings-ruleset">Ruleset</a></li><li><a href="#t-competition-settings-fighters-and-admins">Fighters and admins</a></li></ul></li><li><a href="#t-competition-signups">Sign-ups and invite links</a></li><li><a href="#t-needs-you-and-objections">Needs you and objections</a><ul><li><a href="#t-needs-you-and-objections-review-an-objection">Review an objection</a></li></ul></li><li><a href="#t-bout-chat">Bout chat</a></li><li><a href="#t-board">The board</a></li><li><a href="#t-competitions-in-event-admin">Rating competitions inside an Event</a><ul><li><a href="#t-competitions-in-event-admin-add-a-competition-to-the-event">Add a competition to the Event</a></li><li><a href="#t-competitions-in-event-admin-detach">Detach</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li></ol></li></ol></nav>
+<h2 class="part" id="p-start">Getting started</h2>
+<section class="topic" id="t-overview">
+<h3>The apps at a glance</h3>
+<p>HEMA Score Keeper is a set of web apps that share one server (the backend) and one database. Everything that happens at a table is stored on the server at once, so other apps (screens, results, the participant app) follow it live, and another table device can take over a ring in the middle of a bout.</p>
+<table><thead><tr><th>App</th><th>Who uses it</th><th>What it does</th></tr></thead><tbody><tr><td><strong>Event-admin</strong></td><td>Organisers, Event admins</td><td>Events, arenas, the day planning, tournaments with stages, pools and brackets, rulesets, participants and officials, live scoring links, rating competitions inside the Event, and the hall screens (Displays).</td></tr><tr><td><strong>Score-keeper</strong></td><td>Table officials</td><td>Scores bouts on a phone or tablet: tournament bouts through a ring link, and rating-competition bouts.</td></tr><tr><td><strong>Display screens</strong></td><td>Screens in the hall, OBS</td><td>Hall scoreboards and transparent OBS overlays per arena. Opened from a screen link, no sign-in.</td></tr><tr><td><strong>Competition admin</strong></td><td>Competition organisers</td><td>Rating competitions: settings, sign-ups, invite links, the Needs you list, objections with bout chat, the board.</td></tr><tr><td><strong>Participant app</strong></td><td>Fighters</td><td>Join competitions, see standings and bouts, approve or object to results, bout chat, board, notifications. Installable on a phone.</td></tr></tbody></table>
+<h4 id="t-overview-how-the-pieces-fit">How the pieces fit</h4>
+<ol class="steps"><li>The organiser builds the Event in Event-admin: arenas, a planning with time slots, a tournament with stages.</li><li>When the tournament is ready, the organiser switches on live scoring and gives each table its <strong>ring link</strong> (or QR code).</li><li>The table opens the ring link in the score-keeper, signs in and scores the bouts of that ring.</li><li>Hall screens and OBS overlays tied to that arena switch to the running bout by themselves.</li><li>Results flow back into the pool tables and the bracket in Event-admin.</li></ol>
+<p>Rating competitions run next to this: bouts are recorded in the score-keeper as <strong>Competition bout</strong>, approved by the referee, and counted in the competition's ranking, which fighters follow in the participant app.</p>
+<aside class="callout note"><p><strong>Note:</strong> This manual describes what the apps do today. Features marked <strong>HTTPS</strong> only work when the apps are served over HTTPS (installing the participant app and push notifications).</p></aside>
+</section>
+<section class="topic" id="t-accounts-and-sign-in">
+<h3>Accounts and signing in</h3>
+<p>Everybody signs in with a <strong>username</strong> and <strong>password</strong>. One account works in every app; what you may do depends on your role and on what you were given access to.</p>
+<table><thead><tr><th>Role</th><th>Can do</th></tr></thead><tbody><tr><td><strong>System admin</strong></td><td>Everything, in every Event and competition. Created on the server (see <a href="complete.html#t-database-and-accounts">Accounts and the database</a>).</td></tr><tr><td><strong>Competition admin</strong></td><td>Create rating competitions and manage the ones they own or co-manage.</td></tr><tr><td><strong>User</strong></td><td>A fighter or volunteer account. Can be made admin of a tournament (Access tab), co-admin of a competition, or keep a ring at a table.</td></tr></tbody></table>
+<ul><li><strong>Event-admin</strong> and <strong>Competition admin</strong> show a sign-in form when you open them. The top bar shows who is signed in and has <strong>Sign out</strong>.</li><li><strong>Score-keeper</strong>: a ring link asks you to sign in to keep that ring; a competition bout asks you to sign in to record it.</li><li><strong>Participant app</strong>: fighters create their own account with <strong>Create account</strong> (name, username, password, club). See <a href="complete.html#t-participant-account">Your account in the participant app</a>.</li><li><strong>Display screens</strong> never ask for a sign-in: the secret screen link is the key.</li></ul>
+<figure class="shot"><img src="screenshots/ca-signin.png" alt="Competition admin sign-in. The other apps use the same kind of form." loading="lazy"><figcaption>Competition admin sign-in. The other apps use the same kind of form.</figcaption></figure>
+<aside class="callout note"><p><strong>Note:</strong> The Event-admin and the standalone Competition admin keep separate sign-ins. When you jump from one to the other you may have to sign in again.</p></aside>
+</section>
+<h2 class="part" id="p-scoring">Scoring at the table</h2>
+<section class="topic" id="t-referee-approval">
+<h3>Approving a competition bout</h3>
+<p>A <strong>rating-competition</strong> bout must be approved by its referee before it counts. (Tournament bouts are final as soon as the table ends them.)</p>
+<p>When a competition bout ends, the score-keeper shows <strong>Bout finished</strong> with the winner (or <strong>Draw</strong>):</p>
+<ol class="steps"><li>The referee confirms with <strong>{name} approves as referee</strong>.</li><li>Fighters who are at the table can tick <strong>{name} agrees now</strong>.</li><li>Press <strong>Save bout</strong>.</li></ol>
+<p>What happens next depends on the competition's setting <strong>Fighters can object to a bout</strong>:</p>
+<table><thead><tr><th>Setting</th><th>After the referee's approval</th></tr></thead><tbody><tr><td><strong>Off</strong> (default)</td><td>&quot;This competition has no objections: the referee's approval makes the bout final.&quot;</td></tr><tr><td><strong>On</strong></td><td>The bout counts, and fighters who didn't agree at the table can object in their own app for three days.</td></tr></tbody></table>
+<p>If saving works but the approval doesn't get through, the app says so: press <strong>Save</strong> again to retry the approval.</p>
+<p>A referee who wasn't at the table can approve later in the participant app: the bout appears under <strong>To do</strong> with <strong>Approve as referee</strong>.</p>
+<h4 id="t-referee-approval-the-state-of-a-bout">The state of a bout</h4>
+<p>Bouts carry a seal that tells where they stand:</p>
+<table><thead><tr><th>Seal</th><th>Meaning</th></tr></thead><tbody><tr><td>Scored, waiting for the referee</td><td>Saved, not approved yet.</td></tr><tr><td>Counts; waiting for fighters</td><td>Approved; fighters can still object.</td></tr><tr><td>Objected — not counted</td><td>A fighter objected; the organiser reviews it.</td></tr><tr><td>Final</td><td>Counts for good.</td></tr><tr><td>Voided</td><td>Removed from the ranking, with a reason.</td></tr></tbody></table>
+</section>
+<section class="topic" id="t-competition-bout">
+<h3>Recording a competition bout</h3>
+<p>Rating-competition bouts are not planned: you set them up at the table.</p>
+<ol class="steps"><li>Open the score-keeper and choose <strong>Competition bout</strong> on the start screen.</li><li>Sign in (&quot;Sign in to record competition bouts&quot;).</li><li>In <strong>New competition bout</strong> choose the <strong>Competition</strong>, <strong>Fighter A</strong> and <strong>Fighter B</strong>.</li><li>Choose the <strong>Referee</strong>, up to four <strong>Jury</strong> members and up to two <strong>Table officials</strong> (search by name).</li><li>Optionally fill in the <strong>Ring</strong>, and under <strong>Also counts in</strong> tick other competitions this bout should count for (if they accept bouts from other competitions).</li><li>Press <strong>Start bout</strong> and score it like any bout; see <a href="complete.html#t-score-keeper-bout">Scoring a bout</a>.</li><li>At the end the referee approves it; see <a href="#t-referee-approval">Approving a competition bout</a>.</li></ol>
+<p>The form tells you what is missing: the competition, both fighters, two different fighters, or a referee.</p>
+<aside class="callout note"><p><strong>Note:</strong> The start screen also offers <strong>Stand alone</strong> and <strong>Event</strong>. For tournaments use the ring link from the desk; stand-alone scoring is not finished yet.</p></aside>
+</section>
+<h2 class="part" id="p-competition">Rating competitions</h2>
+<section class="topic" id="t-competition-admin-overview">
+<h3>Rating competitions: the admin app</h3>
+<p>A <strong>rating competition</strong> is a season-long ranking: fighters join, fight bouts whenever they meet, and every approved bout changes their <strong>rating</strong>. New fighters start at 1000 and are <strong>provisional</strong> for their first bouts.</p>
+<figure class="shot"><img src="screenshots/ca-home.png" alt="Competition admin: competitions grouped by status." loading="lazy"><figcaption>Competition admin: competitions grouped by status.</figcaption></figure>
+<p>The home page groups your competitions by status: <strong>Draft</strong>, <strong>Registration open</strong>, <strong>Running</strong>, <strong>Closed</strong> and <strong>Archived</strong> (<strong>Show archived</strong> reveals those). <strong>Needs you</strong> in the top bar lists what waits for you; see <a href="#t-needs-you-and-objections">Needs you and objections</a>.</p>
+<h4 id="t-competition-admin-overview-create-a-competition">Create a competition</h4>
+<ol class="steps"><li>Press <strong>+ New competition</strong>.</li><li>Enter the <strong>Name</strong>, a <strong>Short name for links</strong> and the <strong>Date</strong>, then <strong>Create</strong>.</li><li>Set it up in <strong>Settings</strong> and open registration; see <a href="#t-competition-settings">Competition settings</a>.</li></ol>
+<h4 id="t-competition-admin-overview-participants">Participants</h4>
+<figure class="shot"><img src="screenshots/ca-participants.png" alt="The Participants tab: the standings with ratings." loading="lazy"><figcaption>The Participants tab: the standings with ratings.</figcaption></figure>
+<p>The <strong>Participants</strong> tab is the standings: position, fighter, rating, number of bouts with wins–draws–losses, and warnings. <strong>Search</strong> filters the list. Click a fighter for their history: rating, totals and every bout, newest first.</p>
+<p>The competition also has the tabs <strong>Board</strong> (see <a href="#t-board">The board</a>) and <strong>Settings</strong>.</p>
+</section>
+<section class="topic" id="t-competition-settings">
+<h3>Competition settings</h3>
+<figure class="shot"><img src="screenshots/ca-settings.png" alt="The Settings tab of a competition." loading="lazy"><figcaption>The Settings tab of a competition.</figcaption></figure>
+<h4 id="t-competition-settings-lifecycle">Lifecycle</h4>
+<p><strong>Now: {status}</strong> with the next step: <strong>Open registration</strong>, <strong>Start the competition</strong>, <strong>Close the competition</strong>, <strong>Reopen</strong> or <strong>Archive</strong>. A draft is &quot;Not ready yet&quot; until it has a scope and a date.</p>
+<h4 id="t-competition-settings-details">Details</h4>
+<ul><li><strong>Name</strong> and <strong>Date</strong>.</li><li><strong>Who can see it</strong>: <strong>Everyone</strong> or <strong>Club members only</strong>.</li><li><strong>Who can take part</strong>: clubs, areas or countries (comma separated), or open to all.</li><li><strong>Also accept bouts fought for other competitions</strong>: bouts recorded for another competition may also count here.</li><li><strong>Fighters can object to a bout</strong> (off by default). On: after the referee's approval fighters have three days to object, and an objection opens the bout chat. Off: the referee's approval makes a bout final. It applies to bouts fought from now on.</li></ul>
+<p>Press <strong>Save</strong> under each section.</p>
+<h4 id="t-competition-settings-sign-ups-and-the-invite-link">Sign-ups and the invite link</h4>
+<ul><li><strong>Sign-ups need my approval</strong>: new sign-ups wait on your Needs you list.</li><li><strong>Places</strong>: a limit, or empty for no limit.</li><li><strong>Make an invite link</strong> creates a link and QR code to share. Anyone with the link can join, even from outside who can take part, as long as the competition is open and has places left. <strong>Make a new link</strong> replaces it (the old link and QR code stop working).</li></ul>
+<h4 id="t-competition-settings-ruleset">Ruleset</h4>
+<p><strong>Bout length (minutes)</strong>, <strong>Points to win</strong>, <strong>Winning margin</strong>, <strong>Doubles before both lose</strong>, <strong>Point values</strong>, and whether <strong>After-blows count</strong>, <strong>Doubles score points</strong> and to <strong>Score only the difference</strong>. The ruleset is fixed once the competition is running.</p>
+<h4 id="t-competition-settings-fighters-and-admins">Fighters and admins</h4>
+<ul><li><strong>Enrol a fighter</strong>: search by name to add someone directly.</li><li><strong>Admins</strong>: the <strong>Owner</strong> and <strong>Co-admins</strong>. <strong>Add a co-admin</strong>, <strong>Remove</strong>, <strong>Make owner</strong>, or <strong>Stop managing this competition</strong>.</li></ul>
+</section>
+<section class="topic" id="t-competition-signups">
+<h3>Sign-ups and invite links</h3>
+<p>Fighters join in the participant app in one of two ways:</p>
+<ul><li><strong>Find a competition</strong>: the list <strong>Open to join</strong> shows competitions open to their club.</li><li><strong>Invite link</strong>: the organiser shares the link or QR code from Settings → <strong>Invite link</strong>.</li></ul>
+<figure class="shot"><img src="screenshots/ca-invite.png" alt="Settings → Invite link with Copy link and the QR code." loading="lazy"><figcaption>Settings → Invite link with Copy link and the QR code.</figcaption></figure>
+<figure class="shot phone"><img src="screenshots/pa-invite.png" alt="Opening the invite link in the participant app." loading="lazy"><figcaption>Opening the invite link in the participant app.</figcaption></figure>
+<p>The fighter presses <strong>Join</strong>. If the organiser accepts sign-ups by hand, the fighter sees &quot;Waiting for the organiser to accept you.&quot; and the organiser finds the sign-up under <strong>Needs you → Sign-ups to accept</strong> with <strong>Accept</strong> and <strong>Decline</strong>. Fighters can <strong>Withdraw request</strong> while waiting, and <strong>Leave</strong> later (their bouts stay in the history).</p>
+<p>Messages a fighter may see: the competition is full, can't be joined right now, isn't open to their club, or the invite link no longer works (ask the organiser for a new one).</p>
+</section>
+<section class="topic" id="t-needs-you-and-objections">
+<h3>Needs you and objections</h3>
+<p><strong>Needs you</strong> collects everything that waits for an admin, over all your competitions:</p>
+<ul><li><strong>Sign-ups to accept</strong>: <strong>Accept</strong> or <strong>Decline</strong>.</li><li><strong>Objections</strong>: bouts a fighter objected to.</li><li><strong>Waiting for the referee</strong>: bouts the referee hasn't approved yet (this happens in the score-keeper or the referee's participant app).</li></ul>
+<h4 id="t-needs-you-and-objections-review-an-objection">Review an objection</h4>
+<p>Open the objection. The review and the <a href="#t-bout-chat">bout chat</a> are side by side on a wide window and stacked on a narrow one. Read the reason, ask in the chat, then choose one:</p>
+<table><thead><tr><th>Choice</th><th>Effect</th></tr></thead><tbody><tr><td><strong>Keep the result</strong></td><td>The bout counts again as it was.</td></tr><tr><td><strong>Correct the result</strong></td><td>Choose the <strong>Winner</strong> (or <strong>Draw</strong>) and the scores, then <strong>Save correction</strong>. Both fighters get three new days to object. The winner can't have the lower score; a draw needs equal scores.</td></tr><tr><td><strong>Void the bout</strong></td><td>Give a <strong>Reason</strong> (required). The bout no longer counts.</td></tr></tbody></table>
+<p>The chat shows a system line for what you did (&quot;corrected the score: 5–3 → 4–4 …&quot;). Once the bout is final or voided the chat is read-only.</p>
+</section>
+<section class="topic" id="t-bout-chat">
+<h3>Bout chat</h3>
+<p>Every competition bout can have a <strong>Bout chat</strong>, but it only opens when a fighter objects (&quot;The chat opens when a fighter objects.&quot;). Its first line is the objection: &quot;eva objected: {reason}&quot;.</p>
+<ul><li>In the chat are the people of the bout (fighters, referee, jury, table) and the competition's admins; their role is shown next to their name. The header says how many people are in it.</li><li>Type <code>@name</code> to address someone; the member buttons insert <code>@username</code> for you. A mention of you is highlighted.</li><li><strong>Send</strong>, or press <strong>Ctrl+Enter</strong>.</li><li>System lines tell what happened: objection withdrawn, result kept, score corrected, bout voided.</li><li>When the bout is final or voided, the chat becomes read-only.</li></ul>
+</section>
+<section class="topic" id="t-board">
+<h3>The board</h3>
+<p>The <strong>Board</strong> is the competition's notice board.</p>
+<figure class="shot"><img src="screenshots/ca-board.png" alt="The Board tab in Competition admin, with a pinned post." loading="lazy"><figcaption>The Board tab in Competition admin, with a pinned post.</figcaption></figure>
+<p>For admins:</p>
+<ol class="steps"><li>Write the post in <strong>Write a post for the board</strong>.</li><li>Choose <strong>For</strong>: <strong>Participants</strong> or <strong>Public</strong> (visible to everyone who can see the competition).</li><li>Press <strong>Post</strong>.</li></ol>
+<p><strong>Pin</strong> moves a post to the top with <strong>Pinned</strong>; <strong>Unpin</strong> undoes it. <strong>Delete</strong> asks for confirmation and can't be undone. Posts can't be edited: delete and post again.</p>
+<p>Fighters see the board read-only on the competition page of the participant app (see <a href="complete.html#t-participant-bouts-and-objections">Bouts, objections and the board</a>).</p>
+</section>
+<section class="topic" id="t-competitions-in-event-admin">
+<h3>Rating competitions inside an Event</h3>
+<p>An Event can host rating competitions next to its tournaments, so one organiser team runs both from Event-admin.</p>
+<h4 id="t-competitions-in-event-admin-add-a-competition-to-the-event">Add a competition to the Event</h4>
+<ol class="steps"><li>On the Event page press <strong>Add competition</strong>.</li><li>Choose <strong>Create a new competition</strong> (name, short name for links, date) and press <strong>Create competition</strong>, or <strong>Attach an existing competition</strong> and pick one. Only standalone competitions you manage are listed; otherwise &quot;There are no standalone competitions that you manage.&quot;</li><li>The competition's card appears under <strong>Rating competitions</strong>.</li></ol>
+<p>Open the card: the breadcrumb reads <em>Events / {Event} / {competition}</em> and the participants, fighter, bout, objection, board and settings screens work as in the Competition admin app, inside Event-admin. The Event's admins can manage it.</p>
+<p>In the standalone Competition admin app an attached competition shows <strong>Part of {Event}</strong>; that chip opens it in Event-admin (you may have to sign in again).</p>
+<h4 id="t-competitions-in-event-admin-detach">Detach</h4>
+<p>Settings → <strong>Event</strong> → <strong>Detach from event</strong> and confirm. The competition and its own admins are kept; the Event's admins lose access to it.</p>
+</section>
+<h2 class="part" id="p-help">Help</h2>
+<section class="topic" id="t-ask-the-manual">
+<h3>Searching and asking this manual</h3>
+<h4 id="t-ask-the-manual-search">Search</h4>
+<p>Type in the search box at the top of every page (or press <strong>/</strong>). Results come from all topics, best match first; use the arrow keys and <strong>Enter</strong>, or click a result. Search works offline, also when the manual is opened straight from disk.</p>
+<h4 id="t-ask-the-manual-ask-the-manual">Ask the manual</h4>
+<p>In desktop <strong>Chrome</strong> or <strong>Edge</strong> with the browser's built-in on-device AI, the button <strong>Ask the manual</strong> appears. Ask a question in your own words: the manual first searches its topics, gives the best matching ones to the AI in your browser, and the AI answers <strong>only from those topics</strong>, with links to them. If the manual doesn't cover your question it says so.</p>
+<ul><li>Nothing leaves your computer: there is no online AI service.</li><li>It needs the manual opened over <code>http://localhost</code> or HTTPS (for example <code>http://localhost:3001/manual/</code>), not as a file.</li><li>The first use may download the browser's model (several GB); this happens once.</li><li>Without on-device AI (other browsers, phones, or the feature switched off) the button doesn't appear and search works as usual.</li><li>The AI can be wrong: check the linked topics.</li></ul>
+<h4 id="t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</h4>
+<p>Open the manual you want (for example the <a href="complete.html">complete manual</a>) and use the browser's <strong>Print</strong> (Ctrl+P) → <strong>Save as PDF</strong>. The printout has a cover, a table of contents, each part on a new page, and no search or navigation. Screenshots and step lists are never split over two pages.</p>
+</section>
+</main>
+</div>
+<script src="search-index.js"></script>
+<script src="assets/search.js"></script>
+<script src="assets/ask.js"></script>
+</body>
+</html>
