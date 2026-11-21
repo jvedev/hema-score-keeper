@@ -295,3 +295,13 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
 ## Status / next
 
 2026-11-21: plan written and **approved by the user**. Build it in a fresh session once competition phase 8 has landed, autonomously, one commit per task (ask before the one `npm install` that links the new workspaces; no push without asking). Next: Task 1.
+
+**Build log (2026-11-21, session started from the phase 8 session, branch `jetbrains-ai`, nothing pushed):**
+
+- **Task 1 done.** `packages/display-domain` (views, state, defaults, clock; exports from `src/index.ts`, consumed
+  via `dist`). Choices: `parseView` drops region names it does not know, keeps unknown block ids/options, turns an
+  unknown style into `hall`; `viewProblems` also refuses a `live-video` block on HALL (spec 5.6); `blocksOf`
+  lists a view's block ids (used by the providers). Default between-collection holds only the `on-call` view (20 s).
+  The one `npm install` (approved by the user) also linked `apps/display` (its `package.json` was created first) and
+  added `@hema/display-domain` to backend and ui (ui also lists `@hema/competition-domain` now); the backend build
+  builds display-domain. Verified: 18 tests, typecheck clean.
