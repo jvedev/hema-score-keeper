@@ -1,0 +1,68 @@
+# Competition apps — Phase 8: bout chat, board, web push
+
+Roadmap: phase 8 of 9 of the competition platform (spec `specs/2026-10-19-competition-admin-design.md`,
+sections 4.5 bout chat, 4.7 board, 4.8 notifications, 5.4 board tab, 5.6 objection review). Phases 1–7 are done
+(participant app `apps/competition`, admin app `apps/competition-admin`, now also hosted in Event-admin). Phase 9
+(media consent, links, streams) follows; its "media ping" notification is left for phase 9.
+
+## Starting point (2026-11-21)
+
+- Bouts, objections (`POST /bouts/:id/objection`, `/objection/withdrawal`) and admin resolution
+  (`POST /bouts/:id/resolution`: restore / correct / void) exist in `apps/backend/src/bouts/bout-routes.ts`.
+- Web push exists for live tournaments: `LivePushSubscription` (per user and device), `LivePushJob` (tied to a live
+  bout), VAPID config, `createPushSender`, a retrying worker (`apps/backend/src/live/push-notifications.ts`); the
+  participant app has a service worker (`public/sw.js`) and subscribes in `src/pwa.ts`.
+
+## Rules from the spec (decided)
+
+- **Chat:** one private chat per bout, opened by the first objection. Members: both fighters, referee, jury, table,
+  the admins of every competition the bout counts in. Only members can read it, ever. No editing or deleting. The
+  app posts its own messages: objection made, objection withdrawn, restored, corrected, voided (with reason).
+  @mentions address one member; everyone still sees the message. Read-only once the bout is final or voided.
+- **Board:** one per competition; only admins post; each post is for *Participants* or *Public*; posts can be
+  pinned; no replies. User-written text is not translated.
+- **Notifications:** web push from the installed app; triggers: bout approved (objection window starts),
+  objection, chat message or @mention, sign-up approved/declined, new board post (media ping: phase 9).
+
+## Claude's calls (for the user to check)
+
+1. Admins receive their notifications in the participant app (same account; the admin app is not an installed
+   app). The admin app keeps "Needs you" as its inbox and gets the chat on the objection screen.
+2. Board posts can be deleted and (un)pinned by the competition's admins; not edited (like chat, what was said
+   stays as said, but a wrong post can be removed).
+3. Notifications go to every device the person subscribed; one notification per event per person (a mention
+   replaces the plain chat notification for the mentioned person). No per-type opt-out in this phase: allowing
+   notifications in the browser is the switch.
+4. "Change proposed" is not a separate step in the current backend (an admin corrects directly), so the system
+   message is "corrected" with old and new score.
+
+## Tasks
+
+1. **Chat backend.** Table `BoutChatMessage` (bout, author or null for the app, kind USER/SYSTEM, system event,
+   body, mentioned user ids, created at). Membership helper. `GET /api/v1/bouts/:id/chat` (members only, 404 for
+   others), `POST /api/v1/bouts/:id/chat` (members, only while open and the bout is not final/voided; @username
+   mentions resolved among members). System messages from the objection, withdrawal and resolution routes, in the
+   same transaction. Tests: membership, privacy, read-only states, mentions, system messages.
+2. **Chat view.** `<bout-chat>` in `packages/ui` (messages, system lines, mentions highlighted, composer, read-only
+   state; en/nl). Participant app: on the bout screen for members. Admin app: beside the objection review (5.6),
+   also when hosted in Event-admin.
+3. **Board backend.** Table `CompetitionBoardPost` (competition, author, audience, body, pinned, created at).
+   `GET /api/v1/competitions/:id/board` (public posts to anyone who may see the competition; participant posts to
+   its participants and admins), `POST` / `PATCH` (pin) / `DELETE` for its admins. Tests.
+4. **Board view.** `<competition-board>` (pinned first, audience label); admin app "Board" sub-tab (spec 5.4) with
+   a post form; participant app competition screen shows the board.
+5. **Notifications backend.** General `NotificationJob` (subscription, kind, payload, dedupe key, status, attempts,
+   next attempt) sent by the existing worker and sender; the live push keeps working. Triggers: bout counted,
+   objection, chat message / mention, sign-up decision, board post. Payload: title, text, URL in the participant
+   app. Tests for who gets what and deduplication.
+6. **Notifications in the participant app.** Subscribe from the profile (reusing `pwa.ts`), the service worker
+   opens the notification's URL; en/nl texts.
+7. **Verification and docs.** Backend, UI, app tests, typecheck, builds; an API journey (objection → chat →
+   resolution → notifications queued); browser check of chat and board; update this plan, the spec's status and
+   `agent-session-context.md`. Real push delivery on a phone stays deferred (HTTPS, end of project).
+
+Each task: tests first, then code, verification, one commit; status recorded here.
+
+## Status / next
+
+2026-11-21: plan written. Awaiting the user's approval (including Claude's calls above) before building.
