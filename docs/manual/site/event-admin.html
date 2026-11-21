@@ -68,9 +68,8 @@
 <h3>Arenas and fighter colours</h3>
 <p>An <strong>arena</strong> is a fighting area in the hall. In live scoring every arena becomes a <strong>ring</strong> with its own table link, and hall screens are tied to an arena. The demo Event has <em>Arena A (Pool 1)</em>, <em>Arena B (Pool 2)</em> and <em>Arena C</em>.</p>
 <h4 id="t-event-arenas-fighter-colours">Fighter colours</h4>
-<p>The Event keeps a list of <strong>fighter colours</strong> (by default Red and Blue). Arenas and rings choose their left and right colour from this list.</p>
-<ul><li><strong>Add colour</strong>, give it a <strong>Name</strong> and a <strong>Colour</strong>, then <strong>Save</strong>.</li><li>Reorder with <strong>Move up</strong> and <strong>Move down</strong>; <strong>Remove</strong> asks for confirmation.</li><li>An Event keeps at least two colours, and a colour that an arena or ring uses cannot be removed until you choose another colour there.</li></ul>
-<p>Per ring you can change the colours later on the tournament's <strong>Live results</strong> tab (<strong>Colors</strong>) or at the table in <strong>Ring settings</strong>. A table picks up a colour change when it opens its next bout.</p>
+<p>Every ring has a left and a right fighter colour (by default red and blue), taken from the Event's colour list. Change them per ring on the tournament's <strong>Live results</strong> tab (<strong>Colors</strong>), or at the table in <strong>Ring settings</strong>. A table picks up a colour change when it opens its next bout; hall screens show the fighters in these colours.</p>
+<aside class="callout note"><p><strong>Note:</strong> Arenas and the Event's colour list are created with the Event and in Event planning; a separate screen for editing the colour list is not part of the current Event-admin.</p></aside>
 </section>
 <section class="topic" id="t-event-planning">
 <h3>Event planning</h3>
@@ -143,6 +142,7 @@
 <h3>Pools, matches and results</h3>
 <h4 id="t-pools-and-matches-pool-results-and-standings">Pool results and standings</h4>
 <p>Each pool shows its arena, its progress (<strong>Not started</strong>, <strong>In progress (2/6)</strong>, <strong>Finished (6/6)</strong>), the standings and the matches with their scores. <strong>All pools</strong> shows every pool at once. <strong>Full screen</strong> opens the results full screen for a projector; <strong>Esc</strong> closes it.</p>
+<figure class="shot wide"><img src="screenshots/ea-feder-pools.png" alt="Four finished pools with standings and matches (Feder Cup)." decoding="async"><figcaption>Four finished pools with standings and matches (Feder Cup).</figcaption></figure>
 <p>How the ranking is decided:</p>
 <table><thead><tr><th>Order</th><th>Rule</th></tr></thead><tbody><tr><td>First</td><td>Match points (win 3, draw 1, loss 0)</td></tr><tr><td>Tie 1</td><td>Result between the tied fighters</td></tr><tr><td>Tie 2</td><td>Net score (points given minus points received)</td></tr><tr><td>Tie 3</td><td>Most points given</td></tr><tr><td>Tie 4</td><td>Fewest points received</td></tr><tr><td>Tie 5</td><td>A deciding exchange or a coin toss</td></tr></tbody></table>
 <p>The columns are <strong>Played</strong>, <strong>Wins</strong>, <strong>Losses</strong>, <strong>Draws</strong>, <strong>Given</strong> (hits scored), <strong>Received</strong> (hits conceded) and <strong>Net</strong>. A crown marks the pool winner.</p>
@@ -156,7 +156,10 @@
 <h3>Elimination brackets</h3>
 <p>On an <strong>Elimination</strong> stage you fill the bracket from the pool results.</p>
 <ol class="steps"><li>Make sure every pool of the previous stage is finished. While a pool is unfinished, <strong>Fill bracket from the pools</strong> is refused.</li><li>Press <strong>Fill bracket from the pools</strong>. The bracket tree appears, for example 1 v 4 and 2 v 3, with fighters from the same pool kept apart and <strong>Bye</strong> where the numbers don't work out.</li><li>Plan each bracket match: <strong>Plan</strong> → <strong>Time slot and ring</strong>. A bracket match must have a ring and a time slot before it can be fought live.</li><li>Play the matches. Winners move on by themselves; with a <strong>Bronze match</strong>, the semi-final losers meet for third place.</li></ol>
+<figure class="shot wide"><img src="screenshots/ea-feder-elimination.png" alt="The Feder Cup bracket: quarter-finals and semi-finals fought, the final and bronze match planned." decoding="async"><figcaption>The Feder Cup bracket: quarter-finals and semi-finals fought, the final and bronze match planned.</figcaption></figure>
 <p>The rounds are named <strong>Last 16</strong>, <strong>Quarter-finals</strong>, <strong>Semi-finals</strong> and <strong>Final</strong>. After filling, the button becomes <strong>Fill bracket again</strong>: it asks for confirmation because it replaces the current bracket and its schedule.</p>
+<p>When the elimination stage is done, the Overview's <strong>Next step</strong> says so (&quot;Elimination is done. Move on to Bronze final.&quot;).</p>
+<figure class="shot"><img src="screenshots/ea-feder-overview.png" alt="The tournament overview after the elimination rounds." decoding="async"><figcaption>The tournament overview after the elimination rounds.</figcaption></figure>
 <p>With <strong>Separate final stages</strong> switched on in the ruleset, filling also creates the stages <strong>Final</strong> and <strong>Bronze final</strong>, which you can place in their own time slots in Event planning (for example at the end of the day).</p>
 <aside class="callout note"><p><strong>Note:</strong> A tournament has one bracket. With live scoring on, a planned bracket bout shows the right fighters in the score-keeper as soon as the previous round is decided.</p></aside>
 </section>
@@ -195,8 +198,10 @@
 <h3>Needs you and objections</h3>
 <p><strong>Needs you</strong> collects everything that waits for an admin, over all your competitions:</p>
 <ul><li><strong>Sign-ups to accept</strong>: <strong>Accept</strong> or <strong>Decline</strong>.</li><li><strong>Objections</strong>: bouts a fighter objected to.</li><li><strong>Waiting for the referee</strong>: bouts the referee hasn't approved yet (this happens in the score-keeper or the referee's participant app).</li></ul>
+<figure class="shot"><img src="screenshots/ca-needs-you.png" alt="Needs you: an objection, a bout waiting for the referee and a sign-up to accept." decoding="async"><figcaption>Needs you: an objection, a bout waiting for the referee and a sign-up to accept.</figcaption></figure>
 <h4 id="t-needs-you-and-objections-review-an-objection">Review an objection</h4>
 <p>Open the objection. The review and the <a href="complete.html#t-bout-chat">bout chat</a> are side by side on a wide window and stacked on a narrow one. Read the reason, ask in the chat, then choose one:</p>
+<figure class="shot wide"><img src="screenshots/ca-objection-review.png" alt="Reviewing an objection, with the bout chat on the right." decoding="async"><figcaption>Reviewing an objection, with the bout chat on the right.</figcaption></figure>
 <table><thead><tr><th>Choice</th><th>Effect</th></tr></thead><tbody><tr><td><strong>Keep the result</strong></td><td>The bout counts again as it was.</td></tr><tr><td><strong>Correct the result</strong></td><td>Choose the <strong>Winner</strong> (or <strong>Draw</strong>) and the scores, then <strong>Save correction</strong>. Both fighters get three new days to object. The winner can't have the lower score; a draw needs equal scores.</td></tr><tr><td><strong>Void the bout</strong></td><td>Give a <strong>Reason</strong> (required). The bout no longer counts.</td></tr></tbody></table>
 <p>The chat shows a system line for what you did (&quot;corrected the score: 5–3 → 4–4 …&quot;). Once the bout is final or voided the chat is read-only.</p>
 </section>

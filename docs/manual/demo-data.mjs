@@ -189,7 +189,7 @@ async function createFederCup(adminToken, event, clubs) {
   // Fighters: an account each, entered with a seed.
   const fighters = [];
   for (const [index, fighter] of FEDER_FIGHTERS.entries()) {
-    const username = fighter.name.toLowerCase().replace(/[^a-z]+/g, ".");
+    const username = fighter.name; // like the seed: the app labels tournament entries by username
     const user = await api("POST", "/users", {
       name: fighter.name,
       username,

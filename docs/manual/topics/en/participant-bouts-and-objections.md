@@ -12,6 +12,8 @@ Open a competition from **Home** or **Competitions**. Its page shows the status,
 
 After a competition bout, Home shows it under **To do**:
 
+![Home with two items To do: an objection under review and a result to check.](screenshots/pa-home-todo.png){phone}
+
 | Item | What you can do |
 |---|---|
 | **Check the result** | **Approve**, or **Object** if the result is wrong. |

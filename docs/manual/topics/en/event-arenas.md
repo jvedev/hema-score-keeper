@@ -8,10 +8,6 @@ An **arena** is a fighting area in the hall. In live scoring every arena becomes
 
 ## Fighter colours
 
-The Event keeps a list of **fighter colours** (by default Red and Blue). Arenas and rings choose their left and right colour from this list.
+Every ring has a left and a right fighter colour (by default red and blue), taken from the Event's colour list. Change them per ring on the tournament's **Live results** tab (**Colors**), or at the table in **Ring settings**. A table picks up a colour change when it opens its next bout; hall screens show the fighters in these colours.
 
-- **Add colour**, give it a **Name** and a **Colour**, then **Save**.
-- Reorder with **Move up** and **Move down**; **Remove** asks for confirmation.
-- An Event keeps at least two colours, and a colour that an arena or ring uses cannot be removed until you choose another colour there.
-
-Per ring you can change the colours later on the tournament's **Live results** tab (**Colors**) or at the table in **Ring settings**. A table picks up a colour change when it opens its next bout.
+> **Note:** Arenas and the Event's colour list are created with the Event and in Event planning; a separate screen for editing the colour list is not part of the current Event-admin.

@@ -59,6 +59,7 @@
 <p>A <strong>rating-competition</strong> bout must be approved by its referee before it counts. (Tournament bouts are final as soon as the table ends them.)</p>
 <p>When a competition bout ends, the score-keeper shows <strong>Bout finished</strong> with the winner (or <strong>Draw</strong>):</p>
 <ol class="steps"><li>The referee confirms with <strong>{name} approves as referee</strong>.</li><li>Fighters who are at the table can tick <strong>{name} agrees now</strong>.</li><li>Press <strong>Save bout</strong>.</li></ol>
+<figure class="shot phone"><img src="screenshots/sk-approval.png" alt="Bout finished: the referee approves and both fighters agree at the table." decoding="async"><figcaption>Bout finished: the referee approves and both fighters agree at the table.</figcaption></figure>
 <p>What happens next depends on the competition's setting <strong>Fighters can object to a bout</strong>:</p>
 <table><thead><tr><th>Setting</th><th>After the referee's approval</th></tr></thead><tbody><tr><td><strong>Off</strong> (default)</td><td>&quot;This competition has no objections: the referee's approval makes the bout final.&quot;</td></tr><tr><td><strong>On</strong></td><td>The bout counts, and fighters who didn't agree at the table can object in their own app for three days.</td></tr></tbody></table>
 <p>If saving works but the approval doesn't get through, the app says so: press <strong>Save</strong> again to retry the approval.</p>
@@ -80,6 +81,7 @@
 <section class="topic" id="t-bout-chat">
 <h3>Bout chat</h3>
 <p>Every competition bout can have a <strong>Bout chat</strong>, but it only opens when a fighter objects (&quot;The chat opens when a fighter objects.&quot;). Its first line is the objection: &quot;eva objected: {reason}&quot;.</p>
+<figure class="shot phone"><img src="screenshots/pa-bout-chat.png" alt="The bout chat under an objected bout in the participant app, with an @mention." decoding="async"><figcaption>The bout chat under an objected bout in the participant app, with an @mention.</figcaption></figure>
 <ul><li>In the chat are the people of the bout (fighters, referee, jury, table) and the competition's admins; their role is shown next to their name. The header says how many people are in it.</li><li>Type <code>@name</code> to address someone; the member buttons insert <code>@username</code> for you. A mention of you is highlighted.</li><li><strong>Send</strong>, or press <strong>Ctrl+Enter</strong>.</li><li>System lines tell what happened: objection withdrawn, result kept, score corrected, bout voided.</li><li>When the bout is final or voided, the chat becomes read-only.</li></ul>
 </section>
 <section class="topic" id="t-board">
@@ -119,6 +121,7 @@
 <figure class="shot phone"><img src="screenshots/pa-competition.png" alt="A competition page with the board and your results." decoding="async"><figcaption>A competition page with the board and your results.</figcaption></figure>
 <h4 id="t-participant-bouts-and-objections-your-to-do-list">Your To do list</h4>
 <p>After a competition bout, Home shows it under <strong>To do</strong>:</p>
+<figure class="shot phone"><img src="screenshots/pa-home-todo.png" alt="Home with two items To do: an objection under review and a result to check." decoding="async"><figcaption>Home with two items To do: an objection under review and a result to check.</figcaption></figure>
 <table><thead><tr><th>Item</th><th>What you can do</th></tr></thead><tbody><tr><td><strong>Check the result</strong></td><td><strong>Approve</strong>, or <strong>Object</strong> if the result is wrong.</td></tr><tr><td><strong>Your objection is under review</strong></td><td><strong>Withdraw objection</strong> (the result counts again).</td></tr><tr><td><strong>You refereed this bout</strong></td><td><strong>Approve as referee</strong>.</td></tr></tbody></table>
 <h4 id="t-participant-bouts-and-objections-object-to-a-result">Object to a result</h4>
 <p>Only when the competition allows objections, and within three days after the referee's approval:</p>

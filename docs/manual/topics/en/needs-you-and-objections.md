@@ -10,9 +10,13 @@ summary: The Needs you list, and reviewing an objection: keep the result, correc
 - **Objections**: bouts a fighter objected to.
 - **Waiting for the referee**: bouts the referee hasn't approved yet (this happens in the score-keeper or the referee's participant app).
 
+![Needs you: an objection, a bout waiting for the referee and a sign-up to accept.](screenshots/ca-needs-you.png)
+
 ## Review an objection
 
 Open the objection. The review and the [bout chat](topic:bout-chat) are side by side on a wide window and stacked on a narrow one. Read the reason, ask in the chat, then choose one:
+
+![Reviewing an objection, with the bout chat on the right.](screenshots/ca-objection-review.png){wide}
 
 | Choice | Effect |
 |---|---|

@@ -334,11 +334,11 @@ async function participant() {
   await page.goto(`${URL.participant}/`);
   await page.waitForTimeout(1500);
   await shot(page, "pa-signin");
-  // Create the fighter account "eva" (or sign in when an earlier run made it).
+  // Create the fighter account "anna" (or sign in when an earlier run made it).
   await page.getByText("No account yet? Create one").click();
   await page.waitForTimeout(400);
-  await page.getByLabel("Name", { exact: true }).filter({ visible: true }).fill("Eva de Vries");
-  await page.getByLabel("Username").filter({ visible: true }).fill("eva");
+  await page.getByLabel("Name", { exact: true }).filter({ visible: true }).fill("Anna Visser");
+  await page.getByLabel("Username").filter({ visible: true }).fill("anna");
   await page.getByLabel("Password").filter({ visible: true }).fill(PASSWORD);
   const club = page.getByLabel("Club").filter({ visible: true });
   if (await club.count()) await club.selectOption({ index: 1 }).catch(() => {});
@@ -347,7 +347,7 @@ async function participant() {
   await page.waitForTimeout(1500);
   if (await page.locator('input[type="password"]:visible').count()) {
     await page.getByText("Already have an account? Sign in").click().catch(() => {});
-    await signIn(page, "eva");
+    await signIn(page, "anna");
   }
   await shot(page, "pa-home", { wait: 1000 });
 
@@ -433,24 +433,14 @@ async function federCup() {
     await page.waitForLoadState("networkidle");
     await shot(page, `ea-feder-${name.toLowerCase().replace(/ /g, "-")}`, { fullPage: true });
   }
-  const plan = page.getByRole("button", { name: "Plan", exact: true }).first();
-  if (await plan.count()) {
-    await plan.click();
-    await shot(page, "ea-plan-match", { wait: 500 });
-    await page.keyboard.press("Escape");
-  }
   await page.goto(`${eventUrl}/planning`);
   await page.waitForLoadState("networkidle");
   await shot(page, "ea-planning", { fullPage: true });
   // Ruleset editor and the Event's arenas and colours.
   await page.goto(`${eventUrl}/rulesets`);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "✎" }).first().click().catch(() => {});
+  await page.getByText("✎").first().click().catch(() => {});
   await shot(page, "ea-ruleset-edit", { fullPage: true, wait: 800 });
-  await page.goto(eventUrl);
-  await page.waitForLoadState("networkidle");
-  await page.getByText(/\d+ arenas/).first().click().catch(() => {});
-  await shot(page, "ea-arenas-colours", { fullPage: true, wait: 800 });
   await ctx.close();
 }
 
@@ -464,8 +454,37 @@ async function competitionBout() {
   await shot(page, "sk-start");
   await page.getByRole("button", { name: "Competition bout" }).click();
   await signIn(page, "jeroen");
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(2000);
+  const pick = async (label, option) => {
+    const select = page.locator({ Competition: "select.competition", "Fighter A": "select.fighter-a", "Fighter B": "select.fighter-b" }[label]).first();
+    await select.selectOption({ label: option }).catch(async () => {
+      const options = await select.locator("option").allTextContents();
+      const match = options.find((o) => o.includes(option));
+      if (match) await select.selectOption({ label: match });
+    });
+    await page.waitForTimeout(400);
+  };
+  await pick("Competition", "Autumn Longsword Open");
+  await pick("Fighter A", "Eva de Vries");
+  await pick("Fighter B", "Tom Bakker");
+  const referee = page.getByRole("searchbox", { name: "Referee" }).or(page.getByPlaceholder("Referee")).first();
+  await referee.fill("Jeroen");
+  await page.waitForTimeout(800);
+  await page.getByRole("option", { name: /Jeroen/ }).or(page.locator("button, li", { hasText: /^Jeroen/ })).first().click().catch(() => {});
+  await page.waitForTimeout(500);
   await shot(page, "sk-competition-setup", { fullPage: true });
+  await page.getByRole("button", { name: "Start bout" }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  for (const points of ["3", "1"]) {
+    await page.getByRole("button", { name: "Hit", exact: true }).click();
+    await page.locator(".score-options[data-fighter=a] button", { hasText: points }).click();
+    await page.locator(".outcomes button.hit").click();
+    await page.waitForTimeout(500);
+  }
+  await page.getByRole("button", { name: "End match", exact: true }).click();
+  await page.waitForTimeout(1500);
+  await shot(page, "sk-approval", { fullPage: true });
   await ctx.close();
 }
 
@@ -492,13 +511,14 @@ async function objections() {
   await signIn(eva, "eva");
   await eva.waitForTimeout(1500);
   await shot(eva, "pa-home-todo", { fullPage: true });
-  await eva.getByText(/under review/).first().click().catch(() => {});
+  const objectedId = await eva.locator('li[data-kind]', { hasText: "under review" }).first().getAttribute("data-bout-id");
+  await eva.goto(`${URL.participant}/competitions/competition-1/bouts/${objectedId}`);
   await eva.waitForTimeout(1500);
   await shot(eva, "pa-bout-chat", { fullPage: true });
   await phone.close();
 }
 
-const steps = { eventAdmin, displays, scoreKeeper, liveBout, compAdmin, participant, federCup, competitionBout, objections };
+const steps = { eventAdmin, displays, federCup, compAdmin, objections, competitionBout, participant, scoreKeeper, liveBout };
 const only = process.env.STEPS ? process.env.STEPS.split(",") : Object.keys(steps);
 try {
   for (const step of only) {

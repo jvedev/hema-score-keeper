@@ -59,6 +59,7 @@
 <p>A <strong>rating-competition</strong> bout must be approved by its referee before it counts. (Tournament bouts are final as soon as the table ends them.)</p>
 <p>When a competition bout ends, the score-keeper shows <strong>Bout finished</strong> with the winner (or <strong>Draw</strong>):</p>
 <ol class="steps"><li>The referee confirms with <strong>{name} approves as referee</strong>.</li><li>Fighters who are at the table can tick <strong>{name} agrees now</strong>.</li><li>Press <strong>Save bout</strong>.</li></ol>
+<figure class="shot phone"><img src="screenshots/sk-approval.png" alt="Bout finished: the referee approves and both fighters agree at the table." decoding="async"><figcaption>Bout finished: the referee approves and both fighters agree at the table.</figcaption></figure>
 <p>What happens next depends on the competition's setting <strong>Fighters can object to a bout</strong>:</p>
 <table><thead><tr><th>Setting</th><th>After the referee's approval</th></tr></thead><tbody><tr><td><strong>Off</strong> (default)</td><td>&quot;This competition has no objections: the referee's approval makes the bout final.&quot;</td></tr><tr><td><strong>On</strong></td><td>The bout counts, and fighters who didn't agree at the table can object in their own app for three days.</td></tr></tbody></table>
 <p>If saving works but the approval doesn't get through, the app says so: press <strong>Save</strong> again to retry the approval.</p>
@@ -70,7 +71,9 @@
 <section class="topic" id="t-competition-bout">
 <h3>Recording a competition bout</h3>
 <p>Rating-competition bouts are not planned: you set them up at the table.</p>
+<figure class="shot phone"><img src="screenshots/sk-start.png" alt="The score-keeper's start screen." decoding="async"><figcaption>The score-keeper's start screen.</figcaption></figure>
 <ol class="steps"><li>Open the score-keeper and choose <strong>Competition bout</strong> on the start screen.</li><li>Sign in (&quot;Sign in to record competition bouts&quot;).</li><li>In <strong>New competition bout</strong> choose the <strong>Competition</strong>, <strong>Fighter A</strong> and <strong>Fighter B</strong>.</li><li>Choose the <strong>Referee</strong>, up to four <strong>Jury</strong> members and up to two <strong>Table officials</strong> (search by name).</li><li>Optionally fill in the <strong>Ring</strong>, and under <strong>Also counts in</strong> tick other competitions this bout should count for (if they accept bouts from other competitions).</li><li>Press <strong>Start bout</strong> and score it like any bout; see <a href="complete.html#t-score-keeper-bout">Scoring a bout</a>.</li><li>At the end the referee approves it; see <a href="#t-referee-approval">Approving a competition bout</a>.</li></ol>
+<figure class="shot phone"><img src="screenshots/sk-competition-setup.png" alt="Setting up a competition bout: competition, fighters and referee." decoding="async"><figcaption>Setting up a competition bout: competition, fighters and referee.</figcaption></figure>
 <p>The form tells you what is missing: the competition, both fighters, two different fighters, or a referee.</p>
 <aside class="callout note"><p><strong>Note:</strong> The start screen also offers <strong>Stand alone</strong> and <strong>Event</strong>. For tournaments use the ring link from the desk; stand-alone scoring is not finished yet.</p></aside>
 </section>
@@ -115,14 +118,17 @@
 <h3>Needs you and objections</h3>
 <p><strong>Needs you</strong> collects everything that waits for an admin, over all your competitions:</p>
 <ul><li><strong>Sign-ups to accept</strong>: <strong>Accept</strong> or <strong>Decline</strong>.</li><li><strong>Objections</strong>: bouts a fighter objected to.</li><li><strong>Waiting for the referee</strong>: bouts the referee hasn't approved yet (this happens in the score-keeper or the referee's participant app).</li></ul>
+<figure class="shot"><img src="screenshots/ca-needs-you.png" alt="Needs you: an objection, a bout waiting for the referee and a sign-up to accept." decoding="async"><figcaption>Needs you: an objection, a bout waiting for the referee and a sign-up to accept.</figcaption></figure>
 <h4 id="t-needs-you-and-objections-review-an-objection">Review an objection</h4>
 <p>Open the objection. The review and the <a href="#t-bout-chat">bout chat</a> are side by side on a wide window and stacked on a narrow one. Read the reason, ask in the chat, then choose one:</p>
+<figure class="shot wide"><img src="screenshots/ca-objection-review.png" alt="Reviewing an objection, with the bout chat on the right." decoding="async"><figcaption>Reviewing an objection, with the bout chat on the right.</figcaption></figure>
 <table><thead><tr><th>Choice</th><th>Effect</th></tr></thead><tbody><tr><td><strong>Keep the result</strong></td><td>The bout counts again as it was.</td></tr><tr><td><strong>Correct the result</strong></td><td>Choose the <strong>Winner</strong> (or <strong>Draw</strong>) and the scores, then <strong>Save correction</strong>. Both fighters get three new days to object. The winner can't have the lower score; a draw needs equal scores.</td></tr><tr><td><strong>Void the bout</strong></td><td>Give a <strong>Reason</strong> (required). The bout no longer counts.</td></tr></tbody></table>
 <p>The chat shows a system line for what you did (&quot;corrected the score: 5–3 → 4–4 …&quot;). Once the bout is final or voided the chat is read-only.</p>
 </section>
 <section class="topic" id="t-bout-chat">
 <h3>Bout chat</h3>
 <p>Every competition bout can have a <strong>Bout chat</strong>, but it only opens when a fighter objects (&quot;The chat opens when a fighter objects.&quot;). Its first line is the objection: &quot;eva objected: {reason}&quot;.</p>
+<figure class="shot phone"><img src="screenshots/pa-bout-chat.png" alt="The bout chat under an objected bout in the participant app, with an @mention." decoding="async"><figcaption>The bout chat under an objected bout in the participant app, with an @mention.</figcaption></figure>
 <ul><li>In the chat are the people of the bout (fighters, referee, jury, table) and the competition's admins; their role is shown next to their name. The header says how many people are in it.</li><li>Type <code>@name</code> to address someone; the member buttons insert <code>@username</code> for you. A mention of you is highlighted.</li><li><strong>Send</strong>, or press <strong>Ctrl+Enter</strong>.</li><li>System lines tell what happened: objection withdrawn, result kept, score corrected, bout voided.</li><li>When the bout is final or voided, the chat becomes read-only.</li></ul>
 </section>
 <section class="topic" id="t-board">

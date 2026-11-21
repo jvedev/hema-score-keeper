@@ -12,6 +12,8 @@ When a competition bout ends, the score-keeper shows **Bout finished** with the 
 2. Fighters who are at the table can tick **{name} agrees now**.
 3. Press **Save bout**.
 
+![Bout finished: the referee approves and both fighters agree at the table.](screenshots/sk-approval.png){phone}
+
 What happens next depends on the competition's setting **Fighters can object to a bout**:
 
 | Setting | After the referee's approval |

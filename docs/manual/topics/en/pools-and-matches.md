@@ -8,6 +8,8 @@ summary: Pool standings and how the ranking is decided, the matches per ring, an
 
 Each pool shows its arena, its progress (**Not started**, **In progress (2/6)**, **Finished (6/6)**), the standings and the matches with their scores. **All pools** shows every pool at once. **Full screen** opens the results full screen for a projector; **Esc** closes it.
 
+![Four finished pools with standings and matches (Feder Cup).](screenshots/ea-feder-pools.png){wide}
+
 How the ranking is decided:
 
 | Order | Rule |
