@@ -303,7 +303,112 @@ async function liveBout() {
   await hallCtx.close();
 }
 
-const steps = { eventAdmin, displays, scoreKeeper, liveBout };
+// ---------------- Competition admin ----------------
+async function compAdmin() {
+  const ctx = await context();
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${URL.compAdmin}/`);
+  await signIn(page, "jeroen", "ca-signin");
+  await page.waitForTimeout(800);
+  await shot(page, "ca-home", { fullPage: true });
+  await page.getByText("Autumn Longsword Open").first().click();
+  await page.waitForLoadState("networkidle");
+  await shot(page, "ca-participants", { fullPage: true });
+  for (const tab of ["Settings", "Board"]) {
+    const link = page.getByRole("link", { name: tab, exact: true }).or(page.getByRole("button", { name: tab, exact: true })).or(page.getByRole("tab", { name: tab, exact: true }));
+    if (await link.count()) {
+      await link.first().click();
+      await page.waitForLoadState("networkidle");
+      await shot(page, `ca-${tab.toLowerCase()}`, { fullPage: true });
+    }
+  }
+  await ctx.close();
+}
+
+// ---------------- Participant app (phone) ----------------
+async function participant() {
+  const ctx = await context(PHONE);
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${URL.participant}/`);
+  await page.waitForTimeout(1500);
+  await shot(page, "pa-signin");
+  // Create the fighter account "eva" (or sign in when an earlier run made it).
+  await page.getByText("No account yet? Create one").click();
+  await page.waitForTimeout(400);
+  await page.getByLabel("Name", { exact: true }).filter({ visible: true }).fill("Eva de Vries");
+  await page.getByLabel("Username").filter({ visible: true }).fill("eva");
+  await page.getByLabel("Password").filter({ visible: true }).fill(PASSWORD);
+  const club = page.getByLabel("Club").filter({ visible: true });
+  if (await club.count()) await club.selectOption({ index: 1 }).catch(() => {});
+  await shot(page, "pa-signup", { wait: 200 });
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForTimeout(1500);
+  if (await page.locator('input[type="password"]:visible').count()) {
+    await page.getByText("Already have an account? Sign in").click().catch(() => {});
+    await signIn(page, "eva");
+  }
+  await shot(page, "pa-home", { wait: 1000 });
+
+  // The organiser makes an invite link; Eva opens it and joins.
+  const admin = await (await context()).newPage();
+  admin.on("dialog", (d) => d.accept());
+  await admin.goto(`${URL.compAdmin}/`);
+  await signIn(admin, "jeroen");
+  await admin.getByText("Autumn Longsword Open").first().click();
+  await admin.getByRole("link", { name: "Settings", exact: true }).or(admin.getByRole("button", { name: "Settings", exact: true })).first().click();
+  await admin.waitForLoadState("networkidle");
+  const make = admin.getByRole("button", { name: "Make an invite link" });
+  await admin.getByText("Invite link", { exact: true }).first().waitFor();
+  if (await make.count()) { await make.click(); await admin.getByRole("button", { name: "Copy link" }).waitFor({ timeout: 5000 }).catch(() => {}); }
+  const invite = await admin.locator("input").evaluateAll((els) => els.map((e) => e.value).find((v) => /^https?:/.test(v)));
+  await shot(admin, "ca-invite", { element: 'section:has-text("Invite link"), fieldset:has-text("Invite link")' }).catch(() => shot(admin, "ca-invite"));
+  await page.goto(invite);
+  await page.waitForTimeout(1200);
+  await shot(page, "pa-invite");
+  const join = page.getByRole("button", { name: "Join", exact: true });
+  if (await join.count()) { await join.click(); await page.waitForTimeout(1200); await shot(page, "pa-joined"); }
+
+  // The organiser accepts the sign-up on Needs you and posts on the board.
+  await admin.goto(`${URL.compAdmin}/`);
+  await admin.getByRole("link", { name: "Needs you" }).or(admin.getByRole("button", { name: "Needs you" })).first().click().catch(() => {});
+  await admin.waitForTimeout(1000);
+  await shot(admin, "ca-needs-you", { fullPage: true });
+  const accept = admin.getByRole("button", { name: "Accept", exact: true });
+  if (await accept.count()) { await accept.first().click(); await admin.waitForTimeout(800); }
+  await admin.goto(`${URL.compAdmin}/`);
+  await admin.getByText("Autumn Longsword Open").first().click();
+  await admin.getByRole("link", { name: "Board", exact: true }).or(admin.getByRole("button", { name: "Board", exact: true })).first().click();
+  await admin.waitForLoadState("networkidle");
+  if (!(await admin.getByText("Pools start at 10:00").count())) {
+    await admin.getByPlaceholder("Write a post for the board").fill("Pools start at 10:00 in hall 2. Bring your own mask and gloves.");
+    await admin.getByRole("button", { name: "Post", exact: true }).click();
+    await admin.waitForTimeout(800);
+    await admin.getByPlaceholder("Write a post for the board").fill("Welcome to the Autumn Longsword Open! Results count for the season ranking.");
+    await admin.getByLabel("Public").check().catch(() => {});
+    await admin.getByRole("button", { name: "Post", exact: true }).click();
+    await admin.waitForTimeout(800);
+    await admin.getByRole("button", { name: "Pin", exact: true }).last().click();
+    await admin.waitForTimeout(800);
+  }
+  await shot(admin, "ca-board", { fullPage: true });
+  await admin.context().close();
+
+  // Eva's view: competition page with board, and her profile.
+  await page.goto(`${URL.participant}/`);
+  await page.waitForTimeout(1200);
+  await shot(page, "pa-home-joined", { fullPage: true });
+  await page.getByText("Autumn Longsword Open").first().click().catch(() => {});
+  await page.waitForTimeout(1200);
+  await shot(page, "pa-competition", { fullPage: true });
+  await page.getByRole("link", { name: "Profile" }).or(page.getByRole("button", { name: "Profile" })).first().click().catch(() => {});
+  await page.waitForTimeout(1000);
+  await shot(page, "pa-profile", { fullPage: true });
+  await ctx.close();
+}
+
+const steps = { eventAdmin, displays, scoreKeeper, liveBout, compAdmin, participant };
 const only = process.env.STEPS ? process.env.STEPS.split(",") : Object.keys(steps);
 try {
   for (const step of only) {
