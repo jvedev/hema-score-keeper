@@ -294,4 +294,4 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
 
 ## Status / next
 
-2026-11-21: plan written, waiting for the user's review. Starts after competition phase 8 has landed.
+2026-11-21: plan written and **approved by the user**. Build it in a fresh session once competition phase 8 has landed, autonomously, one commit per task (ask before the one `npm install` that links the new workspaces; no push without asking). Next: Task 1.
