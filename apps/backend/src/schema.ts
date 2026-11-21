@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -46,6 +46,7 @@ export const BACKEND_TABLES = [
   "BoutTableOfficial",
   "BoutCompetition",
   "BoutRevision",
+  "BoutChatMessage",
   "LiveTournament",
   "LiveTournamentFighter",
   "LiveRing",
@@ -469,6 +470,20 @@ CREATE TABLE "BoutRevision" (
   "replacedByUserId" TEXT NOT NULL REFERENCES "User" ("id"),
   PRIMARY KEY ("boutId", "revision")
 );
+
+-- The private chat of a bout, opened by its first objection. Messages are never edited or deleted.
+CREATE TABLE "BoutChatMessage" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "boutId" TEXT NOT NULL REFERENCES "Bout" ("id") ON DELETE CASCADE,
+  "authorUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('USER', 'SYSTEM')),
+  "systemEvent" TEXT CHECK ("systemEvent" IN ('OBJECTION', 'OBJECTION_WITHDRAWN', 'RESTORED', 'CORRECTED', 'VOIDED')),
+  "body" TEXT NOT NULL,
+  "detailsJson" TEXT,
+  "mentionedUserIdsJson" TEXT NOT NULL DEFAULT '[]',
+  "createdAt" TEXT NOT NULL
+);
+CREATE INDEX "BoutChatMessage_boutId_idx" ON "BoutChatMessage" ("boutId", "id");
 
 -- Tournament mode: the live projection of an Event-admin tournament ----------------------------
 

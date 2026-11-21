@@ -24,8 +24,11 @@ import { parseBoutInput, parseBoutResult, type BoutInput, type ExchangeInput } f
 import { boutCompetitionIds, lifecycleColumns, loadBout, loadUnsettledBout, toLifecycle, type BoutRow } from "./bout-store.js";
 import { toBoutView, toOutsiderView } from "./bout-view.js";
 import { competitionAdminRole } from "../competitions/access.js";
+import { isChatOpen, postSystemMessage, registerBoutChatRoutes } from "./bout-chat.js";
 
 export function registerBoutRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
+  registerBoutChatRoutes(app, database, (request) => requireUser(request, database));
+
   app.post("/api/v1/bouts", async (request) => {
     const user = await requireUser(request, database);
     const input = parseBoutInput(request.body, app.now());
@@ -147,7 +150,10 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     return withBout(requirePathParam(request, "id"), async (row, transaction) => {
       const side = requireFighterSide(user, row);
       const now = app.now();
-      return applyTransition(transaction, row, (bout) => objectToBout(bout, side, now), now, { objectionReason: reason });
+      const view = await applyTransition(transaction, row, (bout) => objectToBout(bout, side, now), now, { objectionReason: reason });
+      // The first objection opens the bout chat (spec 4.5); every objection is posted in it.
+      await postSystemMessage(transaction, row.id, "OBJECTION", now, { body: reason, details: { side, userId: user.id } });
+      return view;
     });
   });
 
@@ -156,7 +162,9 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     return withBout(requirePathParam(request, "id"), async (row, transaction) => {
       const side = requireFighterSide(user, row);
       const now = app.now();
-      return applyTransition(transaction, row, (bout) => withdrawObjection(bout, side, now), now);
+      const view = await applyTransition(transaction, row, (bout) => withdrawObjection(bout, side, now), now);
+      await postSystemMessage(transaction, row.id, "OBJECTION_WITHDRAWN", now, { details: { side, userId: user.id } });
+      return view;
     });
   });
 
@@ -173,7 +181,12 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       if (kind === "restore" || kind === "void") {
         const resolution: ObjectionResolution =
           kind === "restore" ? { kind } : { kind, reason: requireString(body.reason, "Reason") };
-        return applyTransition(transaction, row, (bout) => resolveObjection(bout, resolution, now), now);
+        const view = await applyTransition(transaction, row, (bout) => resolveObjection(bout, resolution, now), now);
+        await postSystemMessage(transaction, row.id, resolution.kind === "restore" ? "RESTORED" : "VOIDED", now, {
+          body: resolution.kind === "void" ? resolution.reason.trim() : "",
+          details: { userId: user.id },
+        });
+        return view;
       }
       if (kind !== "correct") {
         throw new HttpError(400, "Resolution kind must be restore, correct or void.");
@@ -212,7 +225,15 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
         .where("id", "=", row.id)
         .execute();
       const corrected = await loadUnsettledBout(transaction, row.id);
-      return applyTransition(transaction, corrected, (bout) => resolveObjection(bout, { kind: "correct" }, now), now);
+      const view = await applyTransition(transaction, corrected, (bout) => resolveObjection(bout, { kind: "correct" }, now), now);
+      await postSystemMessage(transaction, row.id, "CORRECTED", now, {
+        details: {
+          userId: user.id,
+          from: { scoreA: row.scoreA, scoreB: row.scoreB, winnerSide: row.winnerSide },
+          to: { scoreA: result.scoreA, scoreB: result.scoreB, winnerSide: result.winnerSide },
+        },
+      });
+      return view;
     });
   });
 
@@ -249,7 +270,11 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       requireRefereeOrRecorder(user, row);
       const now = app.now();
       // Settle first: voiding has no window rule of its own, and a final bout never changes.
-      return applyTransition(transaction, row, (bout) => voidBout(settleBout(bout, now), reason), now);
+      const view = await applyTransition(transaction, row, (bout) => voidBout(settleBout(bout, now), reason), now);
+      if (await isChatOpen(transaction, row.id)) {
+        await postSystemMessage(transaction, row.id, "VOIDED", now, { body: reason.trim(), details: { userId: user.id } });
+      }
+      return view;
     });
   });
 }

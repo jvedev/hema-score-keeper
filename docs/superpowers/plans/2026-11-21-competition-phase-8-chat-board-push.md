@@ -66,3 +66,15 @@ Each task: tests first, then code, verification, one commit; status recorded her
 ## Status / next
 
 2026-11-21: plan written and **approved by the user, including Claude's calls 1–4**. Build it task by task (tests first, one commit per task, status recorded here) without asking between tasks. Next: task 1 (chat backend).
+
+- **Task 1 done (2026-11-21):** schema 4 adds `BoutChatMessage` (integer id for order, author null for the app's
+  own lines, `systemEvent`, `body` = user text or the reason, `detailsJson` = side / who / old and new score,
+  mentioned user ids). `src/bouts/bout-chat.ts`: members = fighters, referee, jury, table, owners / co-admins /
+  parent-Event admins of every competition the bout counts in; system admins may also read (they can resolve any
+  objection) but are not members. `GET/POST /api/v1/bouts/:id/chat` (404 for non-members; POST 409
+  `CHAT_NOT_OPEN` before the first objection, `CHAT_READ_ONLY` once final/voided; max 2000 characters;
+  `@username` mentions resolved among members). System lines OBJECTION (reason), OBJECTION_WITHDRAWN, RESTORED,
+  CORRECTED (from/to score), VOIDED (reason; a referee void only once the chat is open) in the same transaction.
+  Note: table officials don't see the objection reason on the bout itself, but as chat members they read it in
+  the chat. Verified: `test/bout-chat.test.ts` (15), backend suite (397) and typecheck green. Next: task 2.
+

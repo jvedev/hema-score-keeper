@@ -330,6 +330,20 @@ interface BoutRevisionTable {
   replacedByUserId: string;
 }
 
+export type BoutChatSystemEvent = "OBJECTION" | "OBJECTION_WITHDRAWN" | "RESTORED" | "CORRECTED" | "VOIDED";
+
+interface BoutChatMessageTable {
+  id: Generated<number>;
+  boutId: string;
+  authorUserId: string | null;
+  kind: "USER" | "SYSTEM";
+  systemEvent: BoutChatSystemEvent | null;
+  body: string;
+  detailsJson: string | null;
+  mentionedUserIdsJson: string;
+  createdAt: string;
+}
+
 interface LiveTournamentTable {
   id: string;
   name: string;
@@ -498,6 +512,7 @@ export interface BackendDatabase {
   BoutTableOfficial: BoutTableOfficialTable;
   BoutCompetition: BoutCompetitionTable;
   BoutRevision: BoutRevisionTable;
+  BoutChatMessage: BoutChatMessageTable;
   LiveTournament: LiveTournamentTable;
   LiveTournamentFighter: LiveTournamentFighterTable;
   LiveRing: LiveRingTable;
