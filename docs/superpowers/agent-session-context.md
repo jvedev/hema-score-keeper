@@ -41,9 +41,15 @@ plain-text password (user to rotate/delete); demo Competitions are auto-added on
 Event-admin client calls a missing `GET /api/v1/events/:id`; stale tracked
 `pages-stage/competition/**`.
 
-**Resume point (2026-11-21, phase 8):** the competition apps' phase 8 (bout chat, board, web push) is approved:
-[`plans/2026-11-21-competition-phase-8-chat-board-push.md`](plans/2026-11-21-competition-phase-8-chat-board-push.md).
-Build it autonomously, one commit per task; its Status / next is the resume point.
+**Resume point (2026-11-21, phase 8 built):** the competition apps' phase 8 (bout chat, board, web push) is
+built, verified and committed on `jetbrains-ai` (not pushed), one commit per task:
+[`plans/2026-11-21-competition-phase-8-chat-board-push.md`](plans/2026-11-21-competition-phase-8-chat-board-push.md)
+has what changed, verification and open points. Dev database at schema 6 (reset 2026-11-21, plus test accounts
+`eva` / `tom` and a demo objection). To (re)start the dev stack use the `dev-services` skill
+(`node .claude/skills/dev-services/scripts/manage.mjs restart [service]`; services come from `.claude/launch.json`).
+Deferred: real push delivery on a phone (HTTPS + VAPID keys) with the other end-of-project phone tests.
+Next: the user's browser acceptance of phase 8, then roadmap phase 9 (media consent, links, streams; its media
+ping notification plugs into `src/notifications/notifications.ts`).
 
 **Resume point (2026-11-21, end of day):** the unified Event-admin plan is complete (Phases 1–5 and 7; Phase 6
 cancelled). After Phase 4 the open issues were fixed (skill routes protected, `google.md` untracked, demo

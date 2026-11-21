@@ -133,4 +133,18 @@ Each task: tests first, then code, verification, one commit; status recorded her
   (unchanged). Dev DB reset to schema 6. Verified: competition tests 115 (`push.test.ts` 9), typecheck; profile
   panel seen in the browser (dev, so the no-worker state). Not verifiable locally: a real subscription and
   delivery (needs HTTPS and VAPID keys) — stays deferred to the end-of-project phone tests. Next: task 7.
+- **Task 7 done (2026-11-21) — phase 8 complete.** `test/competition-phase8-journey.test.ts`: devices subscribe
+  over the API, referee approval (BOUT_COUNTED), objection opens the chat, a fighter's message with a mention,
+  a public board post, a correction; checks the chat lines, who got which notification, and that the worker
+  sends each once. Full run: `npm test` (all workspaces green, backend 417), `npm run typecheck`,
+  `npm run build` and `npm run test:database-mode:smoke` (12) pass. Browser (dev stack, schema 6): chat and
+  objection review in the standalone admin app and inside the Event-admin shell (competition-1 attached to the
+  seeded Event for this), board tab standalone and hosted, participant chat (desktop and phone width), board on
+  the participant competition page, profile notifications panel. Spec status and decisions (4.5, 4.7, 4.8) and
+  `agent-session-context.md` updated.
+  **Not verified / deferred:** real push subscription and delivery on a phone (HTTPS + VAPID keys) — with the
+  end-of-project phone tests. **Open points:** seed fighters have usernames with spaces, which `@username`
+  can't address (registration doesn't restrict usernames); public board posts are not yet on a public website
+  (there is none yet); `NotificationJob` rows are never cleaned up (like `LivePushJob`).
+  **Next:** the user's browser acceptance of phase 8; then plan roadmap phase 9 (media consent, links, streams).
 

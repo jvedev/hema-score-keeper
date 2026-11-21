@@ -2,6 +2,8 @@
 
 Date: 2026-10-19
 Status: draft for review
+Build status (2026-11-21): roadmap phases 1–8 built; phase 8 (bout chat, board, web push) per
+`plans/2026-11-21-competition-phase-8-chat-board-push.md`. Phase 9 (media consent, links, streams) is next.
 
 ## 1. Intent
 
@@ -135,6 +137,10 @@ Clubs therefore need an **area** and a **country**. Scope decides who may sign u
   withdrawn, restored, corrected, voided (with reason).
 - @mentions address one member while everyone still sees it.
 - Read-only once the bout is final or voided.
+- *Built (phase 8, approved 2026-11-21):* members are both fighters, referee, jury, table officials and the
+  owners, co-admins and parent-Event admins of every competition the bout counts in; system admins may read
+  (they can resolve any objection). There is no separate "change proposed" step: an admin corrects directly,
+  and the chat shows "corrected" with old and new score. Admins use the chat beside the objection review.
 
 ### 4.6 Media (photos and videos)
 - Each fighter has a standing consent setting for **photos and videos**:
@@ -158,11 +164,18 @@ Clubs therefore need an **area** and a **country**. Scope decides who may sign u
 - One board per competition. Only admins post.
 - Each post is for *Participants* or *Public*; public posts also show on the public website.
 - Posts can be pinned. No replies.
+- *Built (phase 8, approved 2026-11-21):* the competition's admins can pin, unpin and delete posts; posts are
+  never edited. Participant posts are read by its active participants and its admins.
 
 ### 4.8 Notifications
 - Delivered by the installed app (web push); no phone number or email needed.
 - Triggers: bout approved (objection window starts), objection, chat message or @mention, media ping,
   sign-up approved/declined, new board post.
+- *Built (phase 8, approved 2026-11-21; media ping comes with phase 9):* admins receive their notifications in
+  the participant app (same account); the admin app keeps "Needs you" as its inbox. Notifications go to every
+  device the person subscribed, one per event per person (a mention replaces the plain chat notification for
+  the mentioned person). No per-type opt-out: allowing notifications on the device is the switch (profile).
+  Texts are in the person's language. Real delivery on a phone (HTTPS) is still to be tested.
 
 ### 4.9 Languages
 - English and Dutch at launch; all UI text translatable.
