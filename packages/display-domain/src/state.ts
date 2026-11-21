@@ -6,6 +6,13 @@ export function isRingState(value: unknown): value is RingState {
   return typeof value === "string" && (RING_STATES as readonly string[]).includes(value);
 }
 
+/**
+ * A timeout switches a screen to its TIMEOUT content only once it has lasted longer than this; before that the screen
+ * keeps its RUNNING content and only the clock reads "Timeout" (most pauses are short). A default for now; the editor
+ * (phase 4) makes it a per-screen setting.
+ */
+export const TIMEOUT_SWITCH_AFTER_MS = 5000;
+
 /** What a screen shows in a state: a view or a collection. `key` is a default template key or a stored id. */
 export type ContentRef = { type: "VIEW" | "COLLECTION"; key: string };
 

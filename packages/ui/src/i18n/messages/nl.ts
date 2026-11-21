@@ -135,8 +135,6 @@ export const nl: Record<MessageKey, string> = {
   "ring.notAppliedDeduction": "Aftrek {left}–{right}",
   "ring.notAppliedUndo": "Ongedaan maken",
   "ring.undo": "Ongedaan maken",
-  "ring.timeout": "Time-out",
-  "ring.timeoutEnd": "Time-out beëindigen",
   "scoreboard.vs": "vs",
   "scoreboard.onDeck": "Klaarstaan",
   "scoreboard.then": "daarna",

@@ -431,13 +431,6 @@ body[data-mode="fight"] #rotate-overlay {
   opacity: 0.4;
 }
 
-.ring-bar-timeout-active {
-  background: #f5a623;
-  border-color: #f5a623;
-  color: #0b0d10;
-  font-weight: 700;
-}
-
 .ring-bar-button-primary {
   background: #f2f5f7;
   border-color: #f2f5f7;

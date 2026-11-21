@@ -400,5 +400,16 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
     language follows the device's browser language; a screen setting can come with the editor.
     (6) `npm run package:windows` not run (it installs packages).
 
+- **Follow-up 2026-11-21 (user decision on the two "Timeout" buttons): one button.** The separate Timeout button in
+  the bout bar is gone (also `RingController.toggleTimeout`, `BoutScreen.pauseClock`, i18n `ring.timeout*`). The fight
+  screen's clock button ("Timeout" / "Continue") is the timeout: `clockToggled` reports the paused clock, then
+  `timeout {active:true}`; "Continue" sends `timeout {active:false}`, then the running clock. A press on a clock at
+  time-up or in the break starts no timeout (open point 2 above is resolved). Screens: `TIMEOUT_SWITCH_AFTER_MS`
+  (5000, in `@hema/display-domain`, later a per-screen setting) — the backend keeps the state RUNNING with
+  `current.timeout = true` until the timeout has lasted longer than 5 s, then TIMEOUT; the clock block shows
+  "Timeout" at once either way. Spec 5.2/5.7 and `docs/acceptance-tests-2026-11-21.md` part A updated. Verified:
+  score-keeper 123 (timeout test rewritten + "no timeout at 0:00"), backend display-data/live-timeout 21 (5 s
+  boundary: RUNNING at exactly 5 s, TIMEOUT at 6 s), display-domain 19, typecheck.
+
 **Next:** the user's browser acceptance of phase 1; then plan phase 2 (OBS overlay control: command stream,
 director panel, all-screens control) per the spec, section 6.

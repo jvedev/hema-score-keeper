@@ -78,8 +78,6 @@ export interface BoutScreen {
   show(): void;
   /** The clock now: elapsed seconds and whether it runs. */
   clock(): { seconds: number; running: boolean };
-  /** Pauses the clock where it is (a timeout). */
-  pauseClock(): void;
   /** A new countdown length with `elapsedSeconds` gone (an extension keeps the time gone; a new round starts at 0). Clock paused. */
   setDuration(totalSeconds: number, elapsedSeconds: number): void;
   close(): Promise<void>;
@@ -140,7 +138,7 @@ export interface RingModeState {
   status: SendStatus;
   notApplied: NotAppliedItem[];
   canUndo: boolean;
-  /** The open bout has a timeout (the Timeout button shows active). */
+  /** The open bout has a timeout: the keeper paused the clock (screens show "Timeout"). */
   timeout: boolean;
   /** The ring could not be loaded because the server cannot be reached: it is tried again by itself. `unsent` counts score ops still queued. */
   loadRetry: { unsent: number } | null;
@@ -466,32 +464,17 @@ export class RingController {
   }
 
   /**
-   * Starts or ends a timeout. Starting one pauses the clock (reported paused first, then the timeout); ending one
-   * leaves the clock paused, the keeper restarts it as usual. Screens show only "Timeout" meanwhile.
+   * The scoring screen's clock button ("Timeout" / "Continue") was pressed: report the clock, and keep reporting it
+   * every 5 s while it runs. Every pause by the keeper is a timeout (it is the only way to stop the clock): the paused
+   * clock is reported first, then the timeout starts; "Continue" ends the timeout, then the running clock is reported.
+   * A press on a clock at time-up (or in the break) starts no timeout: that clock was not running.
    */
-  toggleTimeout(): void {
-    const outbox = this.#currentOutbox();
-    if (!outbox || this.#state.readOnly) {
-      return;
-    }
-    const active = !this.#state.timeout;
-    if (active) {
-      this.#screen.pauseClock();
-      this.#stopClockReports();
-      outbox.enqueueClock(this.#withState({ seconds: this.#screen.clock().seconds, running: false }));
-    }
-    outbox.enqueueTimeout(active);
-    this.#update({ timeout: active });
-  }
-
-  /** The scoring screen's clock was paused or resumed: report it, and keep reporting it every 5 s while it runs. */
   clockToggled(): void {
     const outbox = this.#currentOutbox();
     if (!outbox || this.#state.readOnly) {
       return;
     }
     const clock = this.#screen.clock();
-    // Restarting the clock ends a timeout the keeper did not end.
     if (clock.running && this.#state.timeout) {
       outbox.enqueueTimeout(false);
       this.#update({ timeout: false });
@@ -501,6 +484,11 @@ export class RingController {
       this.#setBoutStatus(this.#state.boutId!, "RUNNING", true);
     }
     outbox.enqueueClock(this.#withState(clock));
+    const paused = !clock.running && this.#phase.period !== "BREAK" && clock.seconds < roundSeconds(this.#state.rules, this.#phase.extension);
+    if (paused && !this.#state.timeout) {
+      outbox.enqueueTimeout(true);
+      this.#update({ timeout: true });
+    }
     this.#stopClockReports();
     this.#refreshPhase();
     if (clock.running) {

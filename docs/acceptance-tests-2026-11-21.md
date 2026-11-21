@@ -61,8 +61,14 @@ Arena B's ring in the score-keeper (the ring link from the Live results tab).
   names in the ring colours, score, warnings, phase ("Pool 2 · …"), clock, on call.
 - [ ] Score a few exchanges and give a warning: the screen follows within about a second.
 - [ ] The clock **counts down** smoothly (no jumps every second).
-- [ ] Press **Timeout** in the score-keeper's bout bar: the button turns amber ("End timeout"); the screen shows only
-  **"Timeout"**, no time. End the timeout: the clock stays paused until you restart it.
+- [ ] There is **one** Timeout button: the fight screen's clock button. Press **Timeout** while the clock runs: the
+  clock pauses and the screen's clock shows **"Timeout" at once**, no time. Press **Continue**: the timeout ends and
+  the clock runs again.
+- [ ] The screen keeps the **score view** during the first 5 seconds of a timeout and only then switches to the
+  TIMEOUT content. With the default rules that content is the same view, so you see no change on screen; to see the
+  switch, open `http://localhost:3001/api/v1/display/<the screen's token>` in a tab and refresh: `"state"` reads
+  `"RUNNING"` (with `"timeout": true`) for 5 s, then `"TIMEOUT"`.
+- [ ] Press the clock button at 0:00 (time-up or sudden death): no timeout starts.
 - [ ] Multi-round bout (if the ruleset has rounds): the break between rounds **counts down**.
 - [ ] Let the time run out into **sudden death** (set short ring rules if needed): the screen shows **negative time
   in red** counting on (−0:07, −0:08 …).
@@ -83,10 +89,6 @@ Arena B's ring in the score-keeper (the ring link from the Live results tab).
 **Known / open (no need to report):** the screen language follows the device's browser language; nameplate fitting is
 by character count; the score-keeper sometimes left the bout screen when its tab lost focus (not investigated —
 report it if you see it).
-
-**Decision needed from you:** the score-keeper's fight screen already has a clock-pause button labelled
-"Timeout" (it toggles to "Continue"), which now sits next to the new **Timeout** button. Note here whether to rename
-the pause button (e.g. "Stop" or "Pause"): ____________
 
 Findings:
 

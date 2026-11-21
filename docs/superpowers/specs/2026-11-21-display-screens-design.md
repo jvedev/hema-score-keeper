@@ -109,7 +109,7 @@ Anti-goals (failure even if it "works")
 | Ring state | Hall screen | Overlay |
 |---|---|---|
 | Running | Scoreboard + on call | Top banner + bottom score bar; centre free |
-| Timeout | Scoreboard with a "Timeout" label | Translucent pool standings or bracket |
+| Timeout (after 5 s, see 5.7) | Scoreboard with a "Timeout" label | Translucent pool standings or bracket |
 | Match ended | Result flash, then on call | Result bar |
 | Between matches | On call + rotation of standings / bracket / schedule | Next match + standings |
 | Idle | Event banner + schedule | Banner only |
@@ -161,10 +161,16 @@ only.)*
 
 ### 5.7 Timeout
 
-The table gets an explicit **Timeout** button in the score-keeper (start/end), because a paused clock alone happens
-between every exchange and must not switch screens. Starting a timeout pauses the bout clock; ending it leaves the
-bout clock paused (the table restarts it as usual). A timeout has no set length and screens show no timeout time,
-only "Timeout" (user). Stored on the live bout. *(Claude's calls, apart from the user's no-time rule.)*
+**One button, whoever asks for the timeout (user, 2026-11-21):** the score-keeper's clock button ("Timeout" /
+"Continue") is the timeout. Every pause by the keeper is a timeout (it is the only way to stop the clock): pressing it
+pauses the clock and starts the timeout; "Continue" ends the timeout and restarts the clock. A press on a clock at
+time-up (or in the break) starts none. The next exchange and finishing the bout end a timeout too. A timeout has no set
+length and screens show no timeout time, only "Timeout" (user). Stored on the live bout (`timeoutStartedAt`).
+
+**Screens (user, 2026-11-21):** the clock shows "Timeout" **at once**; the screen switches to its TIMEOUT content only
+once the timeout has lasted **longer than 5 seconds** (`TIMEOUT_SWITCH_AFTER_MS`, a default that becomes a per-screen
+setting with the editor). Before that the state stays RUNNING with the current bout marked as in timeout, so short
+pauses between exchanges never change the view. The backend decides this, so all screens agree.
 
 ### 5.8 Replacing the old scoreboard
 

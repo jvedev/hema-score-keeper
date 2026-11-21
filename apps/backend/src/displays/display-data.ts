@@ -12,6 +12,7 @@ import {
   type RingState,
   type ScheduleItem,
   type ViewLayout,
+  TIMEOUT_SWITCH_AFTER_MS,
 } from "@hema/display-domain";
 import type { Selectable } from "kysely";
 import type { BackendDatabase, DbExecutor } from "../db.js";
@@ -89,7 +90,11 @@ function pendingInOrder(arena: ArenaBouts): LiveBoutRow[] {
 
 export function ringStateOf(arena: ArenaBouts, now: Date): RingState {
   const current = currentBoutOf(arena.bouts);
-  if (current) return current.timeoutStartedAt !== null ? "TIMEOUT" : "RUNNING";
+  // The clock shows "Timeout" at once (`current.timeout`); the screen's content changes only after a while.
+  if (current) {
+    const timeoutFor = current.timeoutStartedAt !== null ? now.getTime() - Date.parse(current.timeoutStartedAt) : -1;
+    return timeoutFor > TIMEOUT_SWITCH_AFTER_MS ? "TIMEOUT" : "RUNNING";
+  }
   const finished = lastFinishedOf(arena.bouts);
   if (finished && now.getTime() - Date.parse(finished.finishedAt!) < ENDED_FOR_MS) return "ENDED";
   return arena.bouts.some((bout) => bout.status === "PENDING") ? "BETWEEN" : "IDLE";

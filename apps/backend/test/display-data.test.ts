@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { DisplayData } from "@hema/display-domain";
+import { TIMEOUT_SWITCH_AFTER_MS, type DisplayData } from "@hema/display-domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { displayProviders } from "../src/displays/display-data.js";
 import { bearer, createTestContext, insertEventAdmin, insertUser, TestClock, type TestContext, type TestUser } from "./helpers.js";
@@ -145,11 +145,19 @@ describe("display data", () => {
     expect(data.values.current).toMatchObject({ label: "Sabre 1", fighterLeft: "Dirk", phaseKind: "POOL" });
   });
 
-  it("timeout state", async () => {
+  it("a timeout shows on the clock at once and switches the screen after 5 s", async () => {
     const boutId = live.boutId("first");
     await keeperPost(`/api/v1/live-bouts/${boutId}/start`);
     await keeperPost(`/api/v1/live-bouts/${boutId}/timeout`, { active: true });
-    const data = await read((await createScreen()).token);
+    const screen = await createScreen();
+    let data = await read(screen.token);
+    expect(data.state).toBe("RUNNING");
+    expect(data.values.current!.timeout).toBe(true);
+    clock.advance(TIMEOUT_SWITCH_AFTER_MS);
+    data = await read(screen.token);
+    expect(data.state).toBe("RUNNING");
+    clock.advance(1000);
+    data = await read(screen.token);
     expect(data.state).toBe("TIMEOUT");
     expect(data.values.current!.timeout).toBe(true);
   });
