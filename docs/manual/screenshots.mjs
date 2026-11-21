@@ -171,12 +171,27 @@ async function displays() {
 }
 
 /** The table (keeper) link of a ring, read from the tournament's Live results tab. */
-async function ringLinks(ringIndex = 1) {
+async function ringLinks(ringIndex = 1, roundSeconds) {
   const ctx = await context();
   const page = await ctx.newPage();
   const urls = await eventUrls(page);
   await page.getByRole("button", { name: "Live results", exact: true }).first().click();
   await page.waitForLoadState("networkidle");
+  const activate = page.getByRole("button", { name: "Activate live tournament" });
+  // The activate button is always there (it reads "Live active" once live); the ring links appear only when live.
+  await page.locator('a:has-text("Table keeper link")').first().waitFor({ timeout: 6000 }).catch(() => {});
+  if (!(await page.locator('a:has-text("Table keeper link")').count())) {
+    page.on("dialog", (d) => d.accept());
+    await activate.click();
+    await page.getByRole("button", { name: /^(Confirm|Activate|Yes)/ }).first().click({ timeout: 2000 }).catch(() => {});
+    await page.waitForLoadState("networkidle");
+    await page.locator('a:has-text("Table keeper link")').first().waitFor({ timeout: 10000 });
+  }
+  if (roundSeconds) {
+    await page.getByLabel("Round time (seconds)").fill(String(roundSeconds));
+    await page.getByRole("button", { name: "Save rules" }).click();
+    await page.waitForTimeout(800);
+  }
   const keeper = await page.locator('a:has-text("Table keeper link")').nth(ringIndex).getAttribute("href");
   const scoreboard = await page.locator('a:has-text("Scoreboard link")').nth(ringIndex).getAttribute("href");
   await ctx.close();
@@ -202,15 +217,6 @@ async function scoreKeeper() {
   await page.locator("li.ring-bout-pending button[data-action=open]").first().click();
   await page.waitForTimeout(1200);
   await shot(page, "sk-bout");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.waitForTimeout(1500);
-  await shot(page, "sk-bout-running");
-  await page.getByRole("button", { name: "Hit", exact: true }).click();
-  await page.waitForTimeout(500);
-  await shot(page, "sk-hit-dialog");
-  await page.getByRole("button", { name: "2", exact: true }).first().click();
-  await page.waitForTimeout(800);
-  await shot(page, "sk-after-hit");
   await ctx.close();
 }
 
@@ -233,7 +239,7 @@ async function screenLinks() {
 // ---------------- A live bout: score-keeper + hall screen + OBS overlay ----------------
 async function liveBout() {
   const links = await screenLinks();
-  const { keeper } = await ringLinks(1);
+  const { keeper } = await ringLinks(1, 15);
   const hallCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, locale: "en-GB" });
   const hall = await hallCtx.newPage();
   const overlay = await hallCtx.newPage();
@@ -254,7 +260,7 @@ async function liveBout() {
   await signIn(sk, "admin");
   await sk.waitForTimeout(1000);
   const take = sk.getByRole("button", { name: "Take this ring" });
-  if (await take.count()) { await take.click(); await sk.waitForTimeout(1000); }
+  if (await take.count()) { await shot(sk, "sk-ring-kept-by-other", { fullPage: true }); await take.click(); await sk.waitForTimeout(1000); }
   // Earlier runs may have left bouts running on this ring: finish them first.
   for (let i = 0; i < 6 && (await sk.locator("li.ring-bout-running button[data-action=open]").count()); i++) {
     await sk.locator("li.ring-bout-running button[data-action=open]").first().click();
@@ -268,8 +274,10 @@ async function liveBout() {
   await sk.locator("li.ring-bout-pending button[data-action=open]").first().click();
   await sk.waitForTimeout(1000);
   await sk.getByRole("button", { name: "Start", exact: true }).click();
+  await shot(sk, "sk-bout-running", { wait: 800 });
   // A hit for the left fighter.
   await sk.getByRole("button", { name: "Hit", exact: true }).click();
+  await shot(sk, "sk-hit-dialog", { wait: 300 });
   await sk.locator(".score-options[data-fighter=a] button", { hasText: "2" }).click().catch(() => sk.getByRole("button", { name: "2", exact: true }).first().click());
   await shot(sk, "sk-hit-dialog-chosen", { wait: 300 });
   await sk.locator(".outcomes button.hit").click();
@@ -292,7 +300,7 @@ async function liveBout() {
   await shot(sk, "sk-timeout", { wait: 500 });
   await shot(hall, "display-hall-timeout", { wait: 800 });
   await sk.getByRole("button", { name: "Continue", exact: true }).click();
-  await sk.waitForTimeout(12000); // the 10-second round runs out
+  await sk.waitForTimeout(16000); // the 15-second round runs out
   await shot(sk, "sk-time-up");
   await shot(hall, "display-hall-time-up", { wait: 200 });
   await sk.getByRole("button", { name: "End match", exact: true }).click();
@@ -303,6 +311,15 @@ async function liveBout() {
   await hallCtx.close();
 }
 
+/** Competition admin: go to the Competitions list (the app opens on Needs you when something waits) and open one. */
+async function openCompetition(page, name = "Autumn Longsword Open") {
+  await page.getByRole("link", { name: "Competitions", exact: true }).or(page.getByRole("button", { name: "Competitions", exact: true })).first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name }).or(page.getByRole("link", { name })).first().click();
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(500);
+}
+
 // ---------------- Competition admin ----------------
 async function compAdmin() {
   const ctx = await context();
@@ -311,9 +328,9 @@ async function compAdmin() {
   await page.goto(`${URL.compAdmin}/`);
   await signIn(page, "jeroen", "ca-signin");
   await page.waitForTimeout(800);
-  await shot(page, "ca-home", { fullPage: true });
-  await page.getByText("Autumn Longsword Open").first().click();
-  await page.waitForLoadState("networkidle");
+  await page.getByRole("link", { name: "Competitions", exact: true }).or(page.getByRole("button", { name: "Competitions", exact: true })).first().click();
+  await shot(page, "ca-home", { fullPage: true, wait: 900 });
+  await openCompetition(page);
   await shot(page, "ca-participants", { fullPage: true });
   for (const tab of ["Settings", "Board"]) {
     const link = page.getByRole("link", { name: tab, exact: true }).or(page.getByRole("button", { name: tab, exact: true })).or(page.getByRole("tab", { name: tab, exact: true }));
@@ -356,7 +373,7 @@ async function participant() {
   admin.on("dialog", (d) => d.accept());
   await admin.goto(`${URL.compAdmin}/`);
   await signIn(admin, "jeroen");
-  await admin.getByText("Autumn Longsword Open").first().click();
+  await openCompetition(admin);
   await admin.getByRole("link", { name: "Settings", exact: true }).or(admin.getByRole("button", { name: "Settings", exact: true })).first().click();
   await admin.waitForLoadState("networkidle");
   const make = admin.getByRole("button", { name: "Make an invite link" });
@@ -378,7 +395,7 @@ async function participant() {
   const accept = admin.getByRole("button", { name: "Accept", exact: true });
   if (await accept.count()) { await accept.first().click(); await admin.waitForTimeout(800); }
   await admin.goto(`${URL.compAdmin}/`);
-  await admin.getByText("Autumn Longsword Open").first().click();
+  await openCompetition(admin);
   await admin.getByRole("link", { name: "Board", exact: true }).or(admin.getByRole("button", { name: "Board", exact: true })).first().click();
   await admin.waitForLoadState("networkidle");
   if (!(await admin.getByText("Pools start at 10:00").count())) {
