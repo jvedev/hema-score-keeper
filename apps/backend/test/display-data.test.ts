@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { DisplayData } from "@hema/display-domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { displayProviders } from "../src/displays/display-data.js";
@@ -22,10 +25,13 @@ describe("display data", () => {
   let admin: TestUser;
   let scorer: TestUser;
   let live: LiveFixture;
+  let dataDir: string;
 
   beforeEach(async () => {
     clock = new TestClock();
-    ctx = await createTestContext({ now: () => clock.now() });
+    // Logo uploads go to a temporary folder, never to the real data folder.
+    dataDir = mkdtempSync(path.join(tmpdir(), "hema-display-data-"));
+    ctx = await createTestContext({ now: () => clock.now(), dataDir });
     admin = await insertUser(ctx.database, { id: "organizer", role: "USER" });
     scorer = await insertUser(ctx.database, { id: "scorer", role: "USER" });
     const anna = await insertUser(ctx.database, { id: "anna", role: "USER", name: "Anna" });
@@ -50,6 +56,7 @@ describe("display data", () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     await ctx.app.close();
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   function keeperPost(url: string, payload: object = {}) {

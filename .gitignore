@@ -14,6 +14,8 @@ test-results/
 /apps/backend/dev.db
 /apps/backend/data/dev.db
 /apps/backend/data/dev.db.bak-*
+# Uploaded Event logos (display screens): user data beside the database
+/apps/backend/data/logos/
 
 # Brainstorm mockups and plan-execution scratch
 .superpowers/
