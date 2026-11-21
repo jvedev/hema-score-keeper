@@ -330,6 +330,18 @@ interface BoutRevisionTable {
   replacedByUserId: string;
 }
 
+export type BoardAudience = "PARTICIPANTS" | "PUBLIC";
+
+interface CompetitionBoardPostTable {
+  id: string;
+  competitionId: string;
+  authorUserId: string | null;
+  audience: BoardAudience;
+  body: string;
+  pinned: SqliteBoolean;
+  createdAt: string;
+}
+
 export type BoutChatSystemEvent = "OBJECTION" | "OBJECTION_WITHDRAWN" | "RESTORED" | "CORRECTED" | "VOIDED";
 
 interface BoutChatMessageTable {
@@ -507,6 +519,7 @@ export interface BackendDatabase {
   CompetitionParticipant: CompetitionParticipantTable;
   CompetitionBout: CompetitionBoutTable;
   CompetitionAdmin: CompetitionAdminTable;
+  CompetitionBoardPost: CompetitionBoardPostTable;
   Bout: BoutTable;
   BoutJury: BoutJuryTable;
   BoutTableOfficial: BoutTableOfficialTable;

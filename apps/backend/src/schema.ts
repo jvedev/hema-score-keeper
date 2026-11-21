@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -41,6 +41,7 @@ export const BACKEND_TABLES = [
   "CompetitionAdmin",
   "CompetitionParticipant",
   "CompetitionBout",
+  "CompetitionBoardPost",
   "Bout",
   "BoutJury",
   "BoutTableOfficial",
@@ -402,6 +403,18 @@ CREATE TABLE "CompetitionBout" (
   "details" TEXT NOT NULL
 );
 CREATE INDEX "CompetitionBout_competitionId_idx" ON "CompetitionBout" ("competitionId");
+
+-- A competition's board: only its admins post; a post is for its participants or public. Never edited.
+CREATE TABLE "CompetitionBoardPost" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "competitionId" TEXT NOT NULL REFERENCES "Competition" ("id") ON DELETE CASCADE,
+  "authorUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "audience" TEXT NOT NULL CHECK ("audience" IN ('PARTICIPANTS', 'PUBLIC')),
+  "body" TEXT NOT NULL,
+  "pinned" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TEXT NOT NULL
+);
+CREATE INDEX "CompetitionBoardPost_competitionId_idx" ON "CompetitionBoardPost" ("competitionId", "pinned", "createdAt");
 
 -- Bouts (free-standing, counted for zero or more competitions) -------------------------------
 

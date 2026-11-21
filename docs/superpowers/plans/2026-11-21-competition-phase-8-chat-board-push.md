@@ -91,4 +91,12 @@ Each task: tests first, then code, verification, one commit; status recorded her
   `@username` can't address; real sign-ups may also contain spaces (registration doesn't restrict usernames).
   Also: the `dev-services` skill now manages the `.claude/launch.json` services in one command (`adfb2fc`).
   Next: task 3.
+- **Task 3 done (2026-11-21):** schema 5 adds `CompetitionBoardPost` (audience PARTICIPANTS / PUBLIC, pinned,
+  author kept as null if the account goes). `src/competitions/board-routes.ts`: `GET /competitions/:id/board`
+  → `{ canPost, posts }`, pinned first then newest; public posts for anyone who may see the competition (also
+  without an account), participant posts only for its ACTIVE participants and its admins (owner, co-admin,
+  parent-Event admin, system admin); 404 when the competition can't be seen. `POST` (admins; max 4000
+  characters, trimmed), `PATCH /board/:postId` with only `{ pinned }` (anything else 400: posts are not edited),
+  `DELETE /board/:postId`; another competition's post id is 404. Verified: `test/competition-board.test.ts` (8),
+  backend suite (405) and typecheck green. Next: task 4.
 

@@ -26,6 +26,7 @@ import { registerClubRoutes } from "./club-routes.js";
 import { registerPeopleRoutes } from "./people-routes.js";
 import { competitionAccessFilter, competitionAdminRole, requireCompetitionAccess } from "./competitions/access.js";
 import { registerCompetitionAdminRoutes } from "./competitions/admin-routes.js";
+import { registerBoardRoutes } from "./competitions/board-routes.js";
 import { registerEventLinkRoutes } from "./competitions/event-link-routes.js";
 import { registerBracketRoutes } from "./tournaments/bracket-routes.js";
 import { advanceBracket } from "./tournaments/bracket-advance.js";
@@ -316,6 +317,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerEventColorRoutes(app, database);
   registerPeopleRoutes(app, database);
   registerCompetitionAdminRoutes(app, database);
+  registerBoardRoutes(app, database);
   registerEventLinkRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
