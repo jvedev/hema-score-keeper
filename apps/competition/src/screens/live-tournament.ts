@@ -2,6 +2,7 @@ import { escapeHtml, t } from "@hema/ui";
 import type { LiveTournamentBout, LiveTournamentFighterView } from "../api-types";
 import type { AppContext } from "../app-context";
 import { SessionExpiredError } from "../participant-client";
+import { pushSettingsPanel } from "../push";
 
 const REFRESH_MS = 7_000;
 
@@ -18,11 +19,7 @@ export async function renderLiveTournamentScreen(container: HTMLElement, context
       <button type="button" data-refresh>${t("liveTournament.refresh")}</button>
       <p class="error" data-error role="alert" hidden></p>
     </section>
-    <section class="live-push-settings panel">
-      <div><strong>${t("liveTournament.notifications")}</strong><p class="muted" data-push-status>${t("liveTournament.pushInfo")}</p></div>
-      <button type="button" data-push>${t("liveTournament.enableNotifications")}</button>
-      <p class="error" data-push-error role="alert" hidden></p>
-    </section>
+    <div data-push-slot></div>
     <section class="block">
       <h2>${t("liveTournament.schedule")}</h2>
       <div class="live-fixtures" data-schedule></div>
@@ -39,9 +36,6 @@ export async function renderLiveTournamentScreen(container: HTMLElement, context
   const schedule = container.querySelector<HTMLElement>("[data-schedule]")!;
   const pools = container.querySelector<HTMLElement>("[data-pools]")!;
   const refreshButton = container.querySelector<HTMLButtonElement>("[data-refresh]")!;
-  const pushButton = container.querySelector<HTMLButtonElement>("[data-push]")!;
-  const pushStatus = container.querySelector<HTMLElement>("[data-push-status]")!;
-  const pushError = container.querySelector<HTMLElement>("[data-push-error]")!;
   let lastUpdated = Date.now();
   let refreshing = false;
 
@@ -85,88 +79,23 @@ export async function renderLiveTournamentScreen(container: HTMLElement, context
 
   draw(initial);
   refreshButton.addEventListener("click", () => void refresh());
-  const updatePushButton = async (): Promise<void> => {
-    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-    if (!supported) {
-      pushButton.disabled = true;
-      pushStatus.textContent = t("liveTournament.pushUnsupported");
-      return;
-    }
-    const registration = await navigator.serviceWorker.getRegistration();
-    if (!registration) {
-      pushButton.disabled = true;
-      pushStatus.textContent = t("liveTournament.pushUnsupported");
-      return;
-    }
-    const subscription = await registration.pushManager.getSubscription();
-    pushButton.textContent = subscription ? t("liveTournament.disableNotifications") : t("liveTournament.enableNotifications");
-    if (Notification.permission === "denied") {
-      pushButton.disabled = true;
-      pushStatus.textContent = t("liveTournament.pushDenied");
-    } else {
-      pushButton.disabled = false;
-      pushStatus.textContent = subscription ? t("liveTournament.pushEnabled") : t("liveTournament.pushInfo");
-    }
-  };
-  const setPush = async (): Promise<void> => {
-    pushButton.disabled = true;
-    pushError.hidden = true;
-    try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      if (!registration) throw new Error(t("liveTournament.pushUnsupported"));
-      const existing = await registration.pushManager.getSubscription();
-      if (existing) {
-        await context.client.removePushSubscription(existing.endpoint);
-        await existing.unsubscribe();
-      } else {
-        const permission = await Notification.requestPermission();
-        if (permission !== "granted") {
-          await updatePushButton();
-          return;
-        }
-        const key = await context.client.pushPublicKey();
-        const subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: decodeApplicationServerKey(key),
-        });
-        const keys = subscription.toJSON().keys;
-        if (!keys?.p256dh || !keys.auth) throw new Error(t("liveTournament.pushFailed"));
-        try {
-          await context.client.savePushSubscription({
-            endpoint: subscription.endpoint,
-            keys: { p256dh: keys.p256dh, auth: keys.auth },
-          });
-        } catch (error) {
-          await subscription.unsubscribe();
-          throw error;
-        }
-      }
-    } catch (caught) {
-      pushError.textContent = caught instanceof Error ? caught.message : String(caught);
-      pushError.hidden = false;
-    } finally {
-      await updatePushButton();
-    }
-  };
-  const handlePush = (): void => void setPush();
-  pushButton.addEventListener("click", handlePush);
-  void updatePushButton().catch((caught: unknown) => {
-    pushError.textContent = caught instanceof Error ? caught.message : String(caught);
-    pushError.hidden = false;
+  const push = pushSettingsPanel(context.client, {
+    title: t("liveTournament.notifications"),
+    info: t("liveTournament.pushInfo"),
+    enabled: t("liveTournament.pushEnabled"),
+    unsupported: t("liveTournament.pushUnsupported"),
+    noWorker: t("app.notificationsNoWorker"),
+    denied: t("liveTournament.pushDenied"),
+    enable: t("liveTournament.enableNotifications"),
+    disable: t("liveTournament.disableNotifications"),
+    failed: t("liveTournament.pushFailed"),
   });
+  container.querySelector("[data-push-slot]")!.replaceWith(push.element);
   const timer = window.setInterval(() => void refresh(), REFRESH_MS);
   return () => {
     window.clearInterval(timer);
-    pushButton.removeEventListener("click", handlePush);
+    push.dispose();
   };
-}
-
-function decodeApplicationServerKey(key: string): Uint8Array<ArrayBuffer> {
-  const standard = key.replace(/-/g, "+").replace(/_/g, "/");
-  const bytes = atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, "="));
-  const decoded = new Uint8Array(new ArrayBuffer(bytes.length));
-  for (let index = 0; index < bytes.length; index += 1) decoded[index] = bytes.charCodeAt(index);
-  return decoded;
 }
 
 function fixtureCard(bout: LiveTournamentBout): string {

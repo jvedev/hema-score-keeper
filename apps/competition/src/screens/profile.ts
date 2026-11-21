@@ -3,8 +3,9 @@ import type { Language } from "../api-types";
 import type { AppContext } from "../app-context";
 import { toProfile } from "../mappers/profile";
 import { SessionExpiredError } from "../participant-client";
+import { pushSettingsPanel } from "../push";
 
-/** Profile: name and club shown (not edited in this phase), the language switch and sign out. */
+/** Profile: name and club shown (not edited in this phase), the language switch, notifications and sign out. */
 export async function renderProfileScreen(container: HTMLElement, context: AppContext): Promise<void> {
   const [account, clubs] = await Promise.all([context.client.me(), context.client.clubs()]);
   const profile = toProfile(account, clubs);
@@ -17,7 +18,7 @@ export async function renderProfileScreen(container: HTMLElement, context: AppCo
       </dl>
       <p class="muted">${t("app.profileNote")}</p>
     </section>
-    <section class="panel">
+    <section class="panel language-panel">
       <label class="field"><span>${t("app.language")}</span>
         <select name="language"><option value="en">English</option><option value="nl">Nederlands</option></select>
       </label>
@@ -54,4 +55,18 @@ export async function renderProfileScreen(container: HTMLElement, context: AppCo
     }
   });
   container.querySelector(".sign-out")!.addEventListener("click", () => context.signOut());
+
+  // Spec 4.8: notifications come from this installed app; allowing them on this device is the only switch.
+  const push = pushSettingsPanel(context.client, {
+    title: t("app.notifications"),
+    info: t("app.notificationsInfo"),
+    enabled: t("app.notificationsOn"),
+    unsupported: t("liveTournament.pushUnsupported"),
+    noWorker: t("app.notificationsNoWorker"),
+    denied: t("liveTournament.pushDenied"),
+    enable: t("liveTournament.enableNotifications"),
+    disable: t("liveTournament.disableNotifications"),
+    failed: t("liveTournament.pushFailed"),
+  });
+  container.querySelector(".language-panel")!.after(push.element);
 }

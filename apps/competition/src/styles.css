@@ -474,23 +474,23 @@ h2 {
   grid-column: 1 / -1;
 }
 
-.live-push-settings {
+.push-settings {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px;
   align-items: center;
 }
 
-.live-push-settings > div {
+.push-settings > div {
   display: grid;
   gap: 4px;
 }
 
-.live-push-settings p {
+.push-settings p {
   margin: 0;
 }
 
-.live-push-settings .error {
+.push-settings .error {
   grid-column: 1 / -1;
 }
 

@@ -123,4 +123,14 @@ Each task: tests first, then code, verification, one commit; status recorded her
   `NotificationJob`s with the same sender, retry/back-off and expired-subscription cleanup (shared `deliver` /
   `settleJob`); live on-deck jobs work as before. Verified: `test/notifications.test.ts` (11), live push tests,
   backend suite (416) and typecheck green. Next: task 6.
+- **Task 6 done (2026-11-21):** `apps/competition/src/push.ts` holds the device's push logic (state, enable,
+  disable, VAPID key decoding) with the browser APIs injected, and `pushSettingsPanel()`; the profile has a
+  "Notifications" panel (one switch per device; allowing notifications is the only setting, as decided) and the
+  live-tournament screen uses the same panel (its on-deck wording kept). One subscription per device serves both
+  the competition and the live on-deck notifications; an existing subscription is reused. A browser without a
+  service worker (dev, or not over HTTPS) says "Notifications work in the installed app, opened over HTTPS"
+  instead of "not supported". The service worker already showed pushes and opens the notification's URL
+  (unchanged). Dev DB reset to schema 6. Verified: competition tests 115 (`push.test.ts` 9), typecheck; profile
+  panel seen in the browser (dev, so the no-worker state). Not verifiable locally: a real subscription and
+  delivery (needs HTTPS and VAPID keys) — stays deferred to the end-of-project phone tests. Next: task 7.
 
