@@ -370,3 +370,35 @@ link (confirm), logo upload (type and size checked before sending) and delete. N
   line added by hand, no install). `@hema/api-session`: a raw body now keeps a `Content-Type` the caller gives
   (test added). Verified: ui 483 (11 new), event-admin-api 3, api-session 31, ui/event-admin/event-admin-api
   typechecks.
+- **Task 8 done (phase 1 complete).** Commits on `jetbrains-ai` (not pushed): `34a8535` (task 1), `696dd0c` (2),
+  `c4110ad` (3), `0338d11` (4), `1a0b574` (5), `8b3c29c` (6), `c25604c` (7), `b15ef16` (fix: two test logo files
+  had been committed with task 4 — removed, the test now uses a temp folder, `/apps/backend/data/logos/` is
+  git-ignored), `3ffc84e` (layout fixes from the browser check), then this docs commit.
+  - Automated: `npm run typecheck` clean; `npm test` all workspaces green (backend 455, ui 483 → 485 after the
+    layout fix, score-keeper 122, competition-domain 96, display-domain 19, display 13, api-session 31,
+    event-admin-api 3, others unchanged); `npm run build` green; `node scripts/verify-deployment-build.mjs` 5 apps;
+    `npm run test:database-mode:smoke` 12; `git diff --check` clean.
+  - Browser check (dev stack: backend, `event-admin-live`, `display-live` :5183, `score-keeper-live`; seed admin;
+    live scoring activated via the API, ring rules set to a 10 s bout with sudden death): created a hall screen in
+    Event-admin → its link showed on call (BETWEEN); starting the bout in the score-keeper switched it to the score
+    view by itself (names, score, clock, phase, on call); the new Timeout button → "Timeout" with no time, button
+    amber "End timeout"; sudden death → red −0:07 counting on; a hit 3–0 and End match → result flash with on call,
+    back to on call after 15 s; renamed/moved the screen in Event-admin (shown Connected); an arena without live
+    ring → banner (with an uploaded PNG logo) + schedule; an SVG upload → 415; an overlay screen → transparent page
+    with slim top/bottom bars on the scaled 1920×1080 canvas; hall at 4:3 and 16:9. Screenshots are in the session
+    group's notes folder (not in the repo).
+  - Fixed during the check (`3ffc84e`): score digits and the bottom row overflowed on 4:3; a FULL view without side
+    blocks now gives the centre the full width; long names in on-call pairs no longer shrink; the overlay drops an
+    empty warnings plate.
+  - **Open points:** (1) the dev seed gives Pool 1's matches results already, so finishing their live bouts is
+    refused ("The Event-admin match already has a result outside live scoring"); in the dev database Arena A bout 1
+    therefore stays RUNNING — pre-existing seed issue, not display work. (2) In ring mode the fight screen's own
+    clock-pause button is also labelled "Timeout" (toggles to "Continue") next to the new Timeout button — the user
+    should decide whether to rename the pause button (e.g. "Stop"). (3) The score-keeper left the bout screen when
+    its browser tab lost focus during the check (seen with several tabs in one pane; not investigated). (4) The
+    nameplate `fit` rule is by character count (20); a measured fit could come with the editor. (5) The screen's
+    language follows the device's browser language; a screen setting can come with the editor.
+    (6) `npm run package:windows` not run (it installs packages).
+
+**Next:** the user's browser acceptance of phase 1; then plan phase 2 (OBS overlay control: command stream,
+director panel, all-screens control) per the spec, section 6.

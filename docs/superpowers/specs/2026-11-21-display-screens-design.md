@@ -1,6 +1,6 @@
 # Display screens: hall scoreboards, OBS overlays, overviews
 
-Status: **approved by the user (2026-11-21)**, including Claude's marked calls; reviewed by a builder check. Next: plan phase 1. Brainstormed with the user in the session of 2026-11-21.
+Status: **approved by the user (2026-11-21)**, including Claude's marked calls; reviewed by a builder check. Brainstormed with the user in the session of 2026-11-21. **Phase 1 built and verified 2026-11-21** (`plans/2026-11-21-display-screens-phase-1.md`, Status / next); next: the user's acceptance of phase 1, then plan phase 2.
 
 ## 1. Intent
 

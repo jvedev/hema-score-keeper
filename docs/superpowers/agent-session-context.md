@@ -41,6 +41,16 @@ plain-text password (user to rotate/delete); demo Competitions are auto-added on
 Event-admin client calls a missing `GET /api/v1/events/:id`; stale tracked
 `pages-stage/competition/**`.
 
+**Resume point (2026-11-21, display screens phase 1 built):** hall scoreboards / OBS overlays phase 1 of
+[`specs/2026-11-21-display-screens-design.md`](specs/2026-11-21-display-screens-design.md) is built, verified
+(all workspaces' tests, typecheck, build, deployment check, smoke, browser check) and committed on `jetbrains-ai`
+(not pushed): new `@hema/display-domain`, `apps/display` (`/display/<token>`, dev server `display-live` :5183),
+Timeout button at the table, backend screens/views/rules/logos and `GET /api/v1/display/:token`, Displays page in
+Event-admin. Dev database at **schema 8** (reset 2026-11-21 with the user's OK; live scoring activated on the seed
+tournament during the check). Details, open points and the next step:
+[`plans/2026-11-21-display-screens-phase-1.md`](plans/2026-11-21-display-screens-phase-1.md) Status / next.
+Next: the user's acceptance of phase 1, then plan phase 2 (OBS director control).
+
 **Resume point (2026-11-21, phase 8 built):** the competition apps' phase 8 (bout chat, board, web push) is
 built, verified and committed on `jetbrains-ai` (not pushed), one commit per task:
 [`plans/2026-11-21-competition-phase-8-chat-board-push.md`](plans/2026-11-21-competition-phase-8-chat-board-push.md)
