@@ -2,7 +2,7 @@
 title: Live scoring and ring links
 part: tournament
 manuals: organiser, table, event-admin, score-keeper
-summary: Switch on live scoring, hand out table links per ring, set the ring rules, colours and scoreboard settings, and correct results.
+summary: Switch on live scoring, hand out table links per ring, see the ring rules, set colours and scoreboard settings, and correct results.
 ---
 The **Live results** tab connects the tournament to the tables. Each arena with planned bouts becomes a **ring**.
 
@@ -24,22 +24,9 @@ For every ring:
 
 ## Ring rules
 
-The **Ring rules** are what the tables score with. A table picks up a change when it opens its next bout.
+The tables score with the live tournament's **ring rules**: round time (3 minutes by default), the points a hit can score (1, 2, 3), the warnings and their penalties, maximum doubles, point cap, rounds with breaks, extensions on a tie and sudden death. A table picks up a change when it opens its next bout.
 
-| Field | Meaning |
-|---|---|
-| Round time (seconds) | Length of a round. |
-| Points a hit can score | The point buttons in the hit dialog, comma separated. |
-| Max doubles (0 = no limit) | Doubles after which the bout ends. |
-| Point cap per round (0 = none) | The round ends when a fighter reaches it. |
-| Last-exchange window (seconds, 0 = off) | Time at the end in which the last exchange is still fought. |
-| Rounds (best of; 1 = no rounds) | Number of rounds. |
-| Break between rounds (seconds) | Counted down on the table and the screens. |
-| Overtime after | *The last round only* or *Every round*. |
-| Extensions on a tie, Extension time | Extra time when the score is tied. |
-| Sudden death after the extensions | After the extensions, the next hit wins. |
-
-An invalid value is refused with a message that names the field.
+> **Note:** The current Event-admin has no screen for changing the ring rules; they start from the defaults when live scoring is activated.
 
 ## Live results
 

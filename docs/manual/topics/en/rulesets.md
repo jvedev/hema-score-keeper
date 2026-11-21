@@ -20,4 +20,4 @@ The section **Elimination bracket** sets how a bracket is filled from the pools:
 - **Bronze match**: whether the semi-final losers fight for third place.
 - **Separate final stages**: when on, filling the bracket also creates the stages **Final** and **Bronze final**, so they can be planned in their own time slots. Turned off again, the next fill removes them.
 
-> **Note:** The live ring rules (round time, points per hit, doubles, rounds, extensions, sudden death) are set per tournament on the Live results tab; see [Live scoring and ring links](topic:live-results-and-ring-links). Ruleset texts are in English only for now.
+> **Note:** The live ring rules (round time, points per hit, doubles, rounds, extensions, sudden death) belong to the live tournament; see [Live scoring and ring links](topic:live-results-and-ring-links). Ruleset texts are in English only for now.

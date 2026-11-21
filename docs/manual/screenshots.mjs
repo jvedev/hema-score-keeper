@@ -188,9 +188,11 @@ async function ringLinks(ringIndex = 1, roundSeconds) {
     await page.locator('a:has-text("Table keeper link")').first().waitFor({ timeout: 10000 });
   }
   if (roundSeconds) {
-    await page.getByLabel("Round time (seconds)").fill(String(roundSeconds));
-    await page.getByRole("button", { name: "Save rules" }).click();
-    await page.waitForTimeout(800);
+    // The ring rules have no editor in the current Event-admin: set the round time through the API.
+    const { accessToken } = await apiLogin("admin");
+    const { liveTournamentId: id } = await api(`/api/v1/tournaments/${urls.tournamentUrl.split("/").pop()}/live`, accessToken);
+    const { rules } = await api(`/api/v1/live-tournaments/${id}`, accessToken);
+    await api(`/api/v1/live-tournaments/${id}/rules`, accessToken, { method: "PUT", body: JSON.stringify({ ...rules, maxDurationSeconds: roundSeconds }) });
   }
   const keeper = await page.locator('a:has-text("Table keeper link")').nth(ringIndex).getAttribute("href");
   const scoreboard = await page.locator('a:has-text("Scoreboard link")').nth(ringIndex).getAttribute("href");
@@ -305,8 +307,6 @@ async function liveBout() {
   await shot(hall, "display-hall-time-up", { wait: 200 });
   await sk.getByRole("button", { name: "End match", exact: true }).click();
   await shot(sk, "sk-end-match", { wait: 800 });
-  await hall.waitForTimeout(2000);
-  await shot(hall, "display-hall-result");
   await ctx.close();
   await hallCtx.close();
 }
