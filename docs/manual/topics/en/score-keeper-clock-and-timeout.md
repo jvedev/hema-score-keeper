@@ -22,6 +22,10 @@ The next exchange and finishing the bout also end a timeout. A timeout has no se
 
 ## Time up
 
-When the time runs out the clock shows **0:00**. Pressing the clock button then starts no timeout (also not during a break between rounds). If the rules give an extension or sudden death, the clock continues with that; in sudden death the hall screen counts on in red below zero (−0:07, −0:08 …). Otherwise press **End match**.
+When the time runs out the clock shows **0:00**. Pressing the clock button then starts no timeout (also not during a break between rounds). With a tied score and rules that allow it, the table gets an **Extension** or **Sudden death** button: press it to go on. In sudden death the next hit wins, and the hall screen counts on in red below zero (−0:05, −0:06 …). Otherwise press **End match**.
 
 ![The bout at time up.](screenshots/sk-time-up.png){phone}
+
+![A tie at time up: the table can start Sudden death.](screenshots/sk-sudden-death-offer.png){phone}
+
+![Sudden death on the hall scoreboard: the clock counts on below zero.](screenshots/display-hall-sudden-death.png)

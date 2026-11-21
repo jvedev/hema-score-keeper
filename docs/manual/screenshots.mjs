@@ -171,7 +171,7 @@ async function displays() {
 }
 
 /** The table (keeper) link of a ring, read from the tournament's Live results tab. */
-async function ringLinks(ringIndex = 1, roundSeconds) {
+async function ringLinks(ringIndex = 1, roundSeconds, format = {}) {
   const ctx = await context();
   const page = await ctx.newPage();
   const urls = await eventUrls(page);
@@ -192,7 +192,7 @@ async function ringLinks(ringIndex = 1, roundSeconds) {
     const { accessToken } = await apiLogin("admin");
     const { liveTournamentId: id } = await api(`/api/v1/tournaments/${urls.tournamentUrl.split("/").pop()}/live`, accessToken);
     const { rules } = await api(`/api/v1/live-tournaments/${id}`, accessToken);
-    await api(`/api/v1/live-tournaments/${id}/rules`, accessToken, { method: "PUT", body: JSON.stringify({ ...rules, maxDurationSeconds: roundSeconds }) });
+    await api(`/api/v1/live-tournaments/${id}/rules`, accessToken, { method: "PUT", body: JSON.stringify({ ...rules, maxDurationSeconds: roundSeconds, format: { ...rules.format, ...format } }) });
   }
   const keeper = await page.locator('a:has-text("Table keeper link")').nth(ringIndex).getAttribute("href");
   const scoreboard = await page.locator('a:has-text("Scoreboard link")').nth(ringIndex).getAttribute("href");
@@ -535,7 +535,41 @@ async function objections() {
   await phone.close();
 }
 
-const steps = { eventAdmin, displays, federCup, compAdmin, objections, competitionBout, participant, scoreKeeper, liveBout };
+// ---------------- Sudden death and the result on the hall screen (after liveBout) ----------------
+async function suddenDeath() {
+  const links = await screenLinks();
+  const { keeper } = await ringLinks(1, 6, { suddenDeath: true, extensions: 0 });
+  const hallCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, locale: "en-GB" });
+  const hall = await hallCtx.newPage();
+  await hall.goto(links["Ring B scoreboard"]);
+  const ctx = await context(PHONE);
+  const sk = await ctx.newPage();
+  sk.on("dialog", (d) => d.accept());
+  await sk.goto(`${URL.scoreKeeper}/ring/${keeper}`);
+  await signIn(sk, "admin");
+  await sk.waitForTimeout(1000);
+  const take = sk.getByRole("button", { name: "Take this ring" });
+  if (await take.count()) { await take.click(); await sk.waitForTimeout(1000); }
+  await sk.locator("li.ring-bout-pending button[data-action=open]").first().click();
+  await sk.waitForTimeout(1000);
+  await sk.getByRole("button", { name: "Start", exact: true }).click();
+  await sk.waitForTimeout(8000); // the 6 s round ends in a tie
+  await shot(sk, "sk-sudden-death-offer");
+  await sk.getByRole("button", { name: "Sudden death", exact: true }).click();
+  await sk.waitForTimeout(5000); // sudden death counts on below zero
+  await shot(sk, "sk-sudden-death");
+  await shot(hall, "display-hall-sudden-death", { wait: 200 });
+  await sk.getByRole("button", { name: "Hit", exact: true }).click();
+  await sk.locator(".score-options[data-fighter=a] button", { hasText: "1" }).click();
+  await sk.locator(".outcomes button.hit").click();
+  await sk.waitForTimeout(800);
+  const end = sk.getByRole("button", { name: "End match", exact: true });
+  if (await end.isVisible()) await end.click();
+  await ctx.close();
+  await hallCtx.close();
+}
+
+const steps = { eventAdmin, displays, federCup, compAdmin, objections, competitionBout, participant, scoreKeeper, liveBout, suddenDeath };
 const only = process.env.STEPS ? process.env.STEPS.split(",") : Object.keys(steps);
 try {
   for (const step of only) {

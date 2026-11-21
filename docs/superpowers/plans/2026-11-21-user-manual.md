@@ -83,8 +83,10 @@ and callouts; `break-before: page` per chapter in the complete manual; images ma
   component); the topic now says so. The screenshot script sets a 15 s round through the API for the live bout.
 - Finding: the Event's colour list editor is also only in `event-view`; the arenas topic no longer claims a screen for it.
 - Open / known gaps:
-  - No screenshot of the hall screen's result flash or sudden death (the result was not distinguishable from time
-    up 2 s after End match), nor of the ruleset edit form (the ✎ click did not open it in the script).
+  - Sudden death screenshots added (step `suddenDeath`, run after `liveBout`: 6 s round, tie, **Sudden death** button).
+  - No screenshot of the hall screen's result flash: after End match the hall screen kept showing the bout at 0:00
+    (up to 8 s), never a "Result" view. Possibly the result flash doesn't trigger; worth an acceptance check (part A).
+  - No screenshot of the ruleset edit form (the ✎ click did not open it in the script).
   - Tournament overview counts "16 volunteers" for Feder Cup fighters entered as FIGHTER (looks like an app bug;
     not investigated).
   - The printed table of contents has no page numbers (Chrome lacks `target-counter`).
