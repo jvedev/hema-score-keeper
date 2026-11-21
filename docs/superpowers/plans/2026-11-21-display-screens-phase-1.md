@@ -1,0 +1,297 @@
+# Display screens — Phase 1 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A hall screen tied to an Event's arena opens from its own link and shows the live scoreboard of that ring
+(banner with logos, names, scores, warnings, phase, clock, on call), switching by itself with the ring's state; the
+table gets a Timeout button; an Event admin can create screens and upload logos.
+
+**Architecture:** A new pure package `@hema/display-domain` holds the view model (versioned layouts in fixed regions,
+block ids, defaults, ring states, clock face) shared by backend and frontend. The backend stores screens, views,
+collections, state rules and logos per Event and answers one display-data endpoint per screen token (arena-based,
+data providers per block need). `packages/ui` gets a block registry and the phase 1 blocks in `hall` and `overlay`
+styles plus a region renderer; the new `apps/display` polls every second and renders what the backend says.
+
+**Tech Stack:** TypeScript, Fastify 5 + Kysely + better-sqlite3, web components in `packages/ui`, Vite, Vitest.
+
+**Spec:** `docs/superpowers/specs/2026-11-21-display-screens-design.md` (phase 1 of section 6).
+
+## Global Constraints
+
+- Start after competition phase 8 has landed (it changes the schema too): take its `SCHEMA_VERSION` + 1, edit the
+  baseline `apps/backend/src/schema.ts` and `BackendDatabase` in `src/db.ts`, then `npm run backend:db:reset`
+  (no migrations).
+- No new external npm packages. The two new workspaces need one `npm install` to link them — **ask the user first**.
+- Bash / Node / Python only, never PowerShell. Tests first, one commit per task, status recorded in this plan.
+- Values poll every **1 second**; "connection lost" after **5 s**, last data stays on screen; clock ticks locally.
+- Clocks: a bout counts **down**; the break between rounds counts **down**; overtime shows **negative time in red**
+  (−0:07); a timeout shows **only "Timeout"**, no time.
+- A screen shows **one view at a time**; a scoreboard is never side by side with another view.
+- When a bout starts on its ring, a ring screen whose content has a scoreboard view shows the score view at once.
+- Logos: PNG, JPEG or WebP, at most **2 MB**, no SVG; files under the app data dir (`APP_DATA_DIR`, see
+  `apps/backend/src/app-root.ts`); served without sign-in.
+- Screen links only read; tokens are secret per screen and can be regenerated.
+- The old `/scoreboard/<token>` and the `LiveRing.scoreboard*` columns stay untouched in this phase.
+- UI texts in `packages/ui/src/i18n/messages/en.ts` and `nl.ts`; shared admin palette (`--admin-*`) in Event-admin;
+  competition fonts (Big Shoulders Display, Atkinson Hyperlegible, IBM Plex Mono) on screens.
+
+## Review Focus
+
+1. A screen whose arena has no live ring yet, or an Event with no tournaments: state `IDLE`, banner + schedule
+   default, no error. → Task 4 test `idle when the arena has no live ring`.
+2. A deleted screen or regenerated token: the display shows "This screen link is no longer valid" and keeps polling
+   slowly, no crash. → Task 6 test `shows invalid link on 404`.
+3. A stored view with an unknown block id or a newer layout version: the known blocks render, the unknown region
+   stays empty. → Task 1 test `parseView keeps known regions of an unknown block` and Task 5 test
+   `renders nothing for an unregistered block`.
+4. Two bouts running at once on one arena (two tournaments): the most recently started one is current. → Task 4
+   test `two running bouts: the latest started is current`.
+5. A logo that is deleted while a view still names it, or an upload of the wrong type / too big: banner renders
+   without it; upload answers 415 / 413. → Task 3 tests `rejects svg`, `rejects over 2 MB`, Task 4 test
+   `banner skips a deleted logo`.
+
+---
+
+### Task 1: `@hema/display-domain` — view model, defaults, state, clock face
+
+**Files:**
+- Create: `packages/display-domain/package.json`, `tsconfig.json`, `tsconfig.build.json` (copy the pattern of
+  `packages/ranking`), `src/index.ts`, `src/views.ts`, `src/defaults.ts`, `src/state.ts`, `src/clock.ts`
+- Test: `packages/display-domain/src/views.test.ts`, `state.test.ts`, `clock.test.ts`
+- Modify: root `package.json` workspaces if they are listed explicitly; dependency on `@hema/competition-domain`
+  (for `BoutDisplay`, `SideScore`); `apps/backend/package.json` (dependency
+  `@hema/display-domain` and add its build to the `build` script before `tsc`)
+
+**Interfaces — Produces:**
+```ts
+export const VIEW_VERSION = 1;
+export type ScreenKind = "HALL" | "OVERLAY";
+export type LayoutType = "FULL" | "BARS";               // FULL: top, left, centre, right, bottom; BARS (overlay): top, bottom
+export const REGIONS: Record<LayoutType, readonly RegionName[]>;
+export type RegionName = "top" | "left" | "centre" | "right" | "bottom";
+export type BlockId = string;                           // open list; phase 1 ids below
+export const PHASE1_BLOCKS: readonly BlockId[];         // "banner","nameplate-left","nameplate-right","score","warnings","clock","phase","on-call","result","schedule"
+export interface BlockPlacement { block: BlockId; style: "hall" | "overlay"; size?: "S" | "M" | "L"; options?: Record<string, unknown> }
+export interface ViewLayout { version: number; type: LayoutType; regions: Partial<Record<RegionName, BlockPlacement[]>> }
+export function parseView(json: unknown): ViewLayout;   // throws on structural errors; keeps unknown block ids and unknown options (forward compatible)
+export function viewProblems(layout: ViewLayout, kind: ScreenKind): string[]; // e.g. region not in its type, more than one scoreboard
+export function isScoreboardView(layout: ViewLayout): boolean;                // has a "score" block
+export type RingState = "RUNNING" | "TIMEOUT" | "ENDED" | "BETWEEN" | "IDLE"; // open: stored as text
+export type ContentRef = { type: "VIEW" | "COLLECTION"; key: string };     // key = default template key or stored id
+export interface DefaultTemplates { views: Record<string, { name: string; kind: ScreenKind; layout: ViewLayout }>; collections: Record<string, { name: string; items: { view: string; seconds: number }[] }>; rules: Record<ScreenKind, Record<RingState, ContentRef>> }
+export const DEFAULTS: DefaultTemplates;               // spec 5.2 table; free hall screens use rules.HALL.BETWEEN
+export function contentFor(rules: Partial<Record<RingState, ContentRef>>, state: RingState, fallback: Record<RingState, ContentRef>): ContentRef;
+export interface ClockFace { text: string; negative: boolean; red: boolean; label: "TIMEOUT" | null }
+export function clockFace(input: { period: "REGULAR" | "BREAK" | "EXTENSION" | "SUDDEN_DEATH"; remainingSeconds: number; overtimeSeconds: number | null; timeout: boolean }): ClockFace;
+```
+
+- [ ] **Step 1: Write the failing tests**
+  - `views.test.ts`: `parseView round-trips a FULL layout`; `parseView keeps known regions of an unknown block`
+    (unknown block id kept as-is, version 2 accepted); `parseView throws on a missing type`;
+    `viewProblems flags a region that BARS does not have`; `viewProblems flags two score blocks`;
+    `isScoreboardView is true only with a score block`.
+  - `state.test.ts`: `DEFAULTS has a rule for every state and both kinds`; `every default rule points to an existing
+    template`; `no default collection contains a scoreboard view`; `contentFor falls back per state`.
+  - `clock.test.ts`: `clockFace({period:"REGULAR",remainingSeconds:83,overtimeSeconds:null,timeout:false})` →
+    `{text:"1:23",negative:false,red:false,label:null}`; break 45 s → `"0:45"`, not red; sudden death with
+    `overtimeSeconds: 7` → `{text:"−0:07",negative:true,red:true}` (U+2212 minus); extension with
+    `remainingSeconds: 30` → `"0:30"`, `red:true`; `timeout:true` → `{text:"",label:"TIMEOUT"}`.
+- [ ] **Step 2: Run** `npm test --workspace @hema/display-domain` — expected: FAIL (module not found).
+- [ ] **Step 3: Implement** the interfaces above. `DEFAULTS` follows spec 5.2: HALL — RUNNING/TIMEOUT
+  `scoreboard` view (FULL: banner top, nameplates left/right, score+warnings centre, clock+phase bottom, on-call
+  bottom), ENDED `result`, BETWEEN collection `between` (on-call view; phase 3 adds standings/bracket/schedule),
+  IDLE `idle` (banner + schedule); OVERLAY — RUNNING `live-bars` (BARS: banner+phase+clock top, score bar bottom,
+  no on call), TIMEOUT/BETWEEN `live-bars` for now (overview views arrive in phase 2–3), ENDED `result-bar`,
+  IDLE `banner-only`.
+- [ ] **Step 4: Ask the user** for the one `npm install` that links the new workspace, run it, then run the tests —
+  expected: PASS; `npm run typecheck --workspace @hema/display-domain` clean.
+- [ ] **Step 5: Commit** `feat(display-domain): view model, defaults, ring states, clock face`.
+
+### Task 2: Timeout at the table and overtime time
+
+**Files:**
+- Modify: `apps/backend/src/schema.ts` (LiveBout `"timeoutStartedAt" TEXT`), `src/db.ts`,
+  `src/live/bout-routes.ts` (new route), `src/live/bout-display.ts` (overtime seconds),
+  `packages/competition-domain/src/ring-rules.ts` (`BoutDisplay.overtimeSeconds`)
+- Modify: `apps/score-keeper/src/ring/live-client.ts` (`setTimeout`), `ring-controller.ts`, `ring-mode.ts`
+  (button in the bout bar next to undo, `ring-mode.ts:457-481`), `ring-texts.ts` + `packages/ui` i18n
+- Test: `apps/backend/test/live-timeout.test.ts`, `packages/competition-domain/src/ring-rules.test.ts`,
+  `apps/score-keeper/src/ring/ring-controller.test.ts`
+
+**Interfaces — Produces:** `POST /api/v1/live-bouts/:id/timeout` body `{ active: boolean }` (keeper only, same
+checks as `/clock`) → `{ timeout: { active: boolean, startedAt: string | null } }`; starting pauses the bout clock
+(`clockRunning = 0`, `clockSeconds` kept); ending clears `timeoutStartedAt` and leaves the clock paused; starting a
+new bout, finishing, or the next exchange clears it. `BoutDisplay.overtimeSeconds: number | null` — seconds into
+sudden death, else null (derive from the keeper's clock if it runs in sudden death, otherwise from
+`periodStartedAt`; check `ring-controller.ts:503` and pin the choice in the test).
+
+- [ ] **Step 1: Failing tests** — backend: `timeout pauses the clock`, `ending a timeout keeps the clock paused`,
+  `only the keeper may call a timeout` (403), `an exchange clears the timeout`; domain:
+  `overtimeSeconds counts in sudden death`, `overtimeSeconds is null in regular time`; score-keeper:
+  `timeout button toggles and reports`.
+- [ ] **Step 2: Run** backend, competition-domain and score-keeper tests — FAIL.
+- [ ] **Step 3: Implement**; rebuild `@hema/competition-domain`; label "Timeout" / "Time-out" (nl "Time-out"),
+  active state clearly highlighted.
+- [ ] **Step 4: Run** the three suites and `npm run typecheck` — PASS.
+- [ ] **Step 5: Commit** `feat: timeout at the table; overtime seconds for screens`.
+
+### Task 3: Backend — screens, views, collections, rules, logos
+
+**Files:**
+- Modify: `apps/backend/src/schema.ts`, `src/db.ts`, `src/server.ts` (register routes)
+- Create: `apps/backend/src/displays/display-routes.ts`, `display-store.ts` (defaults seeding, validation),
+  `logo-files.ts`
+- Test: `apps/backend/test/display-admin.test.ts`
+
+**Tables** (names fixed; columns the builder may extend): `DisplayScreen` (id, eventId → Event cascade, name,
+kind `HALL|OVERLAY`, arenaId → Arena set null, token unique, settingsJson, lastSeenAt, createdAt);
+`DisplayView` (id, eventId, templateKey nullable, name, kind, layoutJson); `DisplayCollection` (id, eventId,
+templateKey nullable, name, itemsJson `[{viewId, seconds}]`); `DisplayScreenRule` (screenId cascade, state TEXT —
+no CHECK, open list, contentType `VIEW|COLLECTION`, contentId; PK screenId+state); `EventLogo` (id, eventId
+cascade, fileName, contentType, bytes, createdAt). Names unique per Event for screens, views and collections.
+
+**Interfaces — Produces (all Event admin, `requireEventAdmin` from `src/events/access.ts`):**
+- `GET /api/v1/events/:id/displays` → `{ screens, views, collections, logos }`; the first call for an Event
+  seeds the views/collections from `DEFAULTS` (marked by `templateKey`).
+- `POST /api/v1/events/:id/display-screens` `{ name, kind, arenaId | null }` → screen incl. `token` and rules
+  (rules seeded from `DEFAULTS.rules[kind]`); `PATCH /api/v1/display-screens/:id` (name, arenaId, rules);
+  `DELETE`; `POST /api/v1/display-screens/:id/rotate-token`.
+- `POST /api/v1/events/:id/logos` raw body with `Content-Type: image/png|image/jpeg|image/webp` (register a
+  buffer content-type parser with `bodyLimit` 2 MB; 413 above, 415 for any other type); `DELETE
+  /api/v1/logos/:id`; public `GET /api/v1/logos/:id` (no sign-in, `Cache-Control: public, max-age=3600`).
+- Views/collections editing routes come with the editor (phase 4); phase 1 only seeds and reads them.
+
+- [ ] **Step 1: Failing tests** — `outsider gets 403 on every route`; `first read seeds the default views`;
+  `create screen seeds its rules`; `screen names are unique per Event` (409); `rotate-token invalidates the old
+  token`; `rejects svg` (415); `rejects over 2 MB` (413); `logo is served without sign-in`; `deleting the Event
+  removes screens, views and logo files`.
+- [ ] **Step 2: Run** `npm test --workspace @hema/backend -- display-admin` — FAIL.
+- [ ] **Step 3: Implement**; logo files in `<app data dir>/logos/<id>`; schema version bump; `npm run
+  backend:db:reset` for the dev database.
+- [ ] **Step 4: Run** the backend suite, `schema.test.ts` (version) and typecheck — PASS.
+- [ ] **Step 5: Commit** `feat(backend): display screens, views, collections, rules and logos`.
+
+### Task 4: Backend — display data per screen
+
+**Files:**
+- Create: `apps/backend/src/displays/display-data.ts` (providers), `display-data-routes.ts`,
+  `packages/display-domain/src/data.ts` (the `DisplayData` type below, exported from the package)
+- Test: `apps/backend/test/display-data.test.ts`
+
+**Interfaces — Produces:** `GET /api/v1/display/:token` (no sign-in; 404 `"This screen link is no longer valid."`;
+updates `lastSeenAt` at most every 30 s) →
+```ts
+interface DisplayData {
+  serverTime: string;
+  screen: { id: string; name: string; kind: ScreenKind; arenaName: string | null; settings: Record<string, unknown> };
+  state: RingState;
+  content: { type: "VIEW"; view: { id: string; name: string; layout: ViewLayout } }
+         | { type: "COLLECTION"; items: { view: { id: string; name: string; layout: ViewLayout }; seconds: number }[] };
+  ready: { id: string; layout: ViewLayout }[];          // every view this screen may switch to (instant switch later)
+  values: {
+    event: { name: string; logos: { id: string; url: string }[] };
+    ring: { leftColor: string; rightColor: string } | null;
+    current: { label: string; phaseLabel: string; fighterLeft: string; fighterRight: string; display: BoutDisplay; timeout: boolean } | null;
+    onCall: { label: string; fighterLeft: string; fighterRight: string }[];   // up to 2
+    lastResult: { fighterLeft: string; fighterRight: string; score: SideScore } | null;
+    schedule: { time: string | null; label: string; arenaName: string }[] | null;
+  };
+}
+```
+State: running bout with `timeoutStartedAt` → TIMEOUT; running → RUNNING; a bout finished in the last 15 s and
+none running → ENDED; pending bouts → BETWEEN; else IDLE. Arena resolution per spec 5.1 (all `LiveRing`s with
+`sourceArenaId` = screen's arena; latest `startedAt` wins; on call by time slot then order). Free screens (no
+arena): state `BETWEEN` when the Event has pending bouts, else `IDLE`. A provider runs only when a block in
+`ready` needs it (e.g. `schedule` only when a `schedule` block is present). `phaseLabel` from the stage and pool
+(reuse `poolNamesOf` / stage names; "Semi-final", "Bronze final", "Final").
+
+- [ ] **Step 1: Failing tests** — `idle when the arena has no live ring`; `running bout shows score, warnings and
+  on call`; `two running bouts: the latest started is current`; `timeout state`; `ended for 15 s then between`;
+  `rules of the screen decide the content`; `banner skips a deleted logo`; `schedule provider only runs when
+  needed` (spy or query count); `unknown token gives 404`.
+- [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** backend suite + typecheck — PASS.
+- [ ] **Step 5: Commit** `feat(backend): display data per screen, arena based`.
+
+### Task 5: `packages/ui` — block registry, phase 1 blocks, region view
+
+**Files:**
+- Create: `packages/ui/src/components/display-blocks/registry.ts`, `blocks.ts` (phase 1 blocks), `display-blocks.css`,
+  `packages/ui/src/components/display-view/display-view.ts`, `display-view.css`
+- Test: `display-blocks/registry.test.ts`, `display-view/display-view.test.ts`
+- Modify: `packages/ui/src/index.ts`, i18n `en.ts` / `nl.ts`, `packages/ui/package.json` (dependency
+  `@hema/display-domain`)
+
+**Interfaces — Produces:**
+```ts
+export interface DisplayBlock { id: BlockId; needs: readonly string[]; styles: readonly ("hall" | "overlay")[]; render(values: DisplayValues, placement: BlockPlacement, t: Translate): string }
+export function registerBlock(block: DisplayBlock): void;
+export function blockFor(id: BlockId): DisplayBlock | undefined;
+export type DisplayValues = DisplayData["values"];      // DisplayData from @hema/display-domain (Task 4)
+// <display-view>: properties `layout: ViewLayout`, `values: DisplayValues`, `kind: ScreenKind`; re-renders only changed regions.
+```
+Clock block uses `clockFace` (red negative overtime, "Timeout" label); score/nameplates use ring colours and
+`textColorFor` (move it from `apps/score-keeper/src/scoreboard/scoreboard-view.ts` into display-domain and import
+it back). Overlay style: slim, translucent, edge-anchored; hall style: large, high contrast. Long names shrink to
+fit, then ellipsis.
+
+- [ ] **Step 1: Failing tests** — `every phase 1 block is registered with both styles`; `renders nothing for an
+  unregistered block`; `clock shows negative overtime in red`; `clock shows Timeout without time`; `banner
+  renders each logo url`; `long names get the fit class`; `display-view renders regions of a FULL layout in order`.
+- [ ] **Step 2: Run** `npm test --workspace @hema/ui` — FAIL. **Step 3: Implement.** **Step 4: Run** ui tests,
+  typecheck — PASS (screenshot tests per the package's existing pattern if `__screenshots__` is used for new views).
+- [ ] **Step 5: Commit** `feat(ui): display block registry, phase 1 blocks and region view`.
+
+### Task 6: `apps/display` — the screen app
+
+**Files:**
+- Create: `apps/display/package.json`, `index.html`, `vite.config.ts`, `tsconfig.json` (pattern of
+  `apps/score-keeper`), `src/main.ts`, `src/display-client.ts`, `src/display-screen.ts`, `src/display.css`
+- Modify: `deployment/apps.json` (`{ "id": "display", "base": "/display/", "directory": "display" }`),
+  `apps/backend/src/server.ts` (label "Display screens" on the index page), `scripts/package-windows.mjs` (copy
+  list), root `package.json` (`display:dev`, `display:build`)
+- Test: `apps/display/src/display-client.test.ts`, `display-screen.test.ts`
+
+**Interfaces — Consumes:** `GET /api/v1/display/:token` (Task 4), `<display-view>` and the block registry (Task 5).
+Route: `/display/<token>`. `DisplayClient` polls every 1000 ms with a 4000 ms request timeout; `connection lost`
+after 5000 ms keeps the last data; the clock ticks locally every 250 ms (as `apps/score-keeper/src/scoreboard/scoreboard.ts`).
+A collection shows its first view in this phase (rotation is phase 3). Overlay screens: transparent `body`, fixed
+1920×1080 canvas scaled to the window. Fonts as in Global Constraints. No controls on screen.
+
+- [ ] **Step 1: Failing tests** — `polls every second`; `keeps last data and shows lost after 5 s`; `shows invalid
+  link on 404` (then polls every 10 s); `switches to the score view when the state becomes RUNNING`; `clock ticks
+  between polls`; `overlay has a transparent background`.
+- [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** app tests, typecheck, `npm run build` for
+  the app and the deployment route check used by the other apps — PASS.
+- [ ] **Step 5: Commit** `feat(display): screen app with the hall scoreboard`.
+
+### Task 7: Event-admin — Displays page (screens and logos)
+
+**Files:**
+- Create: `packages/ui/src/components/displays-view/` (view + css + test), client calls in
+  `packages/event-admin-api/src/index.ts`
+- Modify: `apps/event-admin/src/main.ts` (route `event-displays`, menu entry "Displays" in the Event's
+  navigation), i18n
+
+**Interfaces — Consumes:** Task 3 routes. Page lists screens (name, ring or label, kind, link + QR code, connected
+when `lastSeenAt` < 60 s, last seen), add/rename/delete screen, choose arena or "free (label only)", regenerate
+link (confirm), logo upload (type and size checked before sending) and delete. No view editing (phase 4).
+
+- [ ] **Step 1: Failing tests** — `lists screens with connected state`; `add screen sends name, kind and arena`;
+  `regenerate asks for confirmation`; `logo upload refuses svg before sending`; api client tests for each route.
+- [ ] **Step 2: Run** — FAIL. **Step 3: Implement** in the shared admin palette. **Step 4: Run** ui,
+  event-admin-api, event-admin tests and typecheck — PASS.
+- [ ] **Step 5: Commit** `feat(event-admin): Displays page for screens and logos`.
+
+### Task 8: Verification and docs
+
+- [ ] `npm run typecheck`, `npm test` (all workspaces), `npm run build`, `npm run test:database-mode:smoke`,
+  `git diff --check`.
+- [ ] Browser check with the dev stack (dev-services skill): create a screen for an arena, open its link, start a
+  bout in the score-keeper → score view with names, score, warnings, clock; Timeout → "Timeout"; sudden death →
+  red negative time; finish → result then on call; no bouts → banner. Screenshot as proof.
+- [ ] Update this plan's Status / next, the spec's status line, `docs/superpowers/agent-session-context.md`.
+- [ ] Commit `docs: display screens phase 1 verified`.
+
+## Status / next
+
+2026-11-21: plan written, waiting for the user's review. Starts after competition phase 8 has landed.
