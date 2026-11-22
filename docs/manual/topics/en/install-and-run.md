@@ -22,7 +22,7 @@ All apps are served by one backend on one port (3001 by default). With the serve
 
 1. Copy the .exe to the PC (any folder, e.g. the Desktop) and double-click it.
 2. Windows may warn "Windows protected your PC" because the program is not signed. Click **More info** → **Run anyway**.
-3. The first start of a version unpacks the program to `%LOCALAPPDATA%\HemaScoreKeeperpp` (a few seconds).
+3. The first start of a version unpacks the program into the folder `app` inside `%LOCALAPPDATA%\HemaScoreKeeper` (a few seconds).
 4. A console window opens. On the very first start it asks for the administrator: type a **Username** and **Full name**, then a password (hidden while typing). Press Enter without a username to skip; it asks again next time.
 5. The browser opens the start page with all apps, the manual and the addresses for phones. Sign in to Event-admin with the administrator.
 6. If Windows Firewall asks, allow the program on **private** networks so phones and tablets on the same Wi-Fi can connect.

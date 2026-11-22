@@ -43,7 +43,7 @@ available. Not started; do the bug fixes first.
     `artifacts/windows/HemaScoreKeeper-0.1.0-win-x64.exe`, **87 MB**. The folder package is only kept with
     `HEMASCORE_KEEP_FOLDER=1`.
   - Launcher (`deployment/windows-launcher/Program.cs`): unpacks the payload once per version to
-    `%LOCALAPPDATA%\HemaScoreKeeperpp\<hash>` (old versions removed), data stays in
+    the `app` folder inside `%LOCALAPPDATA%\HemaScoreKeeper` (one subfolder per version; old ones removed), data stays in
     `%LOCALAPPDATA%\HemaScoreKeeper`; on the first start it asks for the administrator in its console
     (`create-admin.mjs`, password hidden) and remembers that in `admin-created.txt`; then opens the browser.
   - Verified by the build: folder launcher smoke (data and secret survive restart) and the single exe started alone
