@@ -509,8 +509,12 @@ button:disabled {
   background: color-mix(in srgb, var(--tournament-color) 28%, var(--admin-page));
 }
 
+/* Never taller than the screen: its horizontal scrollbar stays visible with many time slots, and the sticky slot
+   headers and arena labels stick while scrolling inside it. */
 .timeline-scroll {
   overflow: auto;
+  max-height: max(20rem, calc(100vh - 2rem));
+  overscroll-behavior: contain;
   border: 1px solid var(--admin-line);
   border-radius: 0.8rem;
   background: var(--admin-page);
