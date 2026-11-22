@@ -40,7 +40,7 @@ Source: `docs/superpowers/plans/2026-11-21-user-manual.md` ("Finding" and "Open 
   a warning with deduction, timeout on/off and finish returned 200 and is Done.
 - Hall screen result view: a hall screen on Arena A showed state `ENDED` and **Result** right after End match and
   went back after ~15 s (screenshot `display-hall-result.png`).
-- Full checks: see the last line below.
+- Full checks 2026-11-22 after all commits: `npm run typecheck`, `npm test` (all workspaces, 0 failures), `npm run build`, `npm run test:database-mode:smoke` — all exit 0.
 
 ### Dev database notes
 
