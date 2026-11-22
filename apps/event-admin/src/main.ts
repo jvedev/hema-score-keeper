@@ -1,5 +1,4 @@
 import "@hema/ui/event-planner-view";
-import "@hema/ui/event-view";
 import "@hema/ui/events-index-view";
 import "@hema/ui/event-overview-view";
 import "@hema/ui/tournament-workspace-view";

@@ -12,6 +12,21 @@
       rel="stylesheet"
     />
     <style>
+      /* Base rules (formerly from the unused event-view's global stylesheet, which also blocked page scrolling). */
+      :root {
+        color-scheme: dark;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
       body {
         margin: 0;
         background: var(--admin-page, #10161b);
