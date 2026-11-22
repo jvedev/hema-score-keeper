@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../i18n/i18n.js";
 import type { ApiEvent, ApiEventCompetition } from "@hema/event-admin-api";
 import "./event-overview-view.js";
@@ -226,5 +226,61 @@ describe("event-overview-view", () => {
     setLocale("nl");
     expect($(".planning-link-btn")!.textContent).toContain("Evenementenplanning");
     expect($(".tournaments-section h2")!.textContent).toBe("Toernooien");
+  });
+});
+
+describe("event fighter colours", () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const palette = [
+    { id: "c-red", eventId: "evt-1", name: null, preset: "RED" as const, hex: "#d62828", order: 0 },
+    { id: "c-blue", eventId: "evt-1", name: null, preset: "BLUE" as const, hex: "#2f7dfa", order: 1 },
+  ];
+
+  beforeEach(() => {
+    view.event = { ...mockEvent, colors: palette };
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the colour list with its rows and an add form", () => {
+    expect($(".event-colors")).not.toBeNull();
+    expect($$("form[data-action='event-color-save']")).toHaveLength(2);
+    expect($("form[data-action='event-color-add']")).not.toBeNull();
+    // At two colours none can be removed.
+    expect($$("[data-action='event-color-remove']").every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("adds a colour with POST /events/:id/colors and shows the new list", async () => {
+    const added = [...palette, { id: "c-yellow", eventId: "evt-1", name: "Yellow", preset: null, hex: "#ffd400", order: 2 }];
+    const fetchMock = vi.fn().mockResolvedValue(json({ colors: added }));
+    vi.stubGlobal("fetch", fetchMock);
+    const form = $("form[data-action='event-color-add']") as HTMLFormElement;
+    form.querySelector<HTMLInputElement>("[name='name']")!.value = "Yellow";
+    form.requestSubmit();
+    await vi.waitFor(() => expect($$("form[data-action='event-color-save']")).toHaveLength(3));
+    expect(fetchMock.mock.calls[0]![0]).toContain("/events/evt-1/colors");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ name: "Yellow", hex: "#ffd400" });
+    expect($(".event-color-notice")?.textContent).toBeTruthy();
+    expect(view.event?.colors).toHaveLength(3);
+  });
+
+  it("moves a colour with PUT /events/:id/colors/order", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ colors: [palette[1], palette[0]] }));
+    vi.stubGlobal("fetch", fetchMock);
+    ($("[data-action='event-color-move'][data-direction='down'][data-color-id='c-red']") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0]![0]).toContain("/events/evt-1/colors/order");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ colorIds: ["c-blue", "c-red"] });
+  });
+
+  it("shows a refusal in the editor", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ error: "in use", reason: "COLOR_IN_USE" }, 409)));
+    const row = $("form[data-action='event-color-save'][data-color-id='c-red']") as HTMLFormElement;
+    row.querySelector<HTMLInputElement>("[name='hex']")!.value = "#000000";
+    row.requestSubmit();
+    await vi.waitFor(() => expect($(".event-color-error")).not.toBeNull());
   });
 });

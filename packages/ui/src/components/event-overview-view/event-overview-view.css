@@ -259,3 +259,105 @@ dialog::backdrop {
   font-weight: 800;
   letter-spacing: 0.01em;
 }
+
+/* Event settings: the fighter colour list (rings pick their left and right colour from it). */
+.event-settings-section {
+  margin-top: 2rem;
+}
+
+.event-colors {
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius, 8px);
+  background: var(--admin-surface);
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.event-colors .info-card-title {
+  font-family: var(--admin-font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.event-colors .info-card-subtitle {
+  color: var(--admin-muted);
+  font-size: 0.9rem;
+}
+
+.event-color-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.event-color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.event-color-row .tournament-color {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--admin-line-strong, var(--admin-line));
+  flex: none;
+}
+
+.event-color-row .text-input {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-page);
+  color: var(--admin-text);
+}
+
+.event-color-hex {
+  width: 2.75rem;
+  height: 2.25rem;
+  padding: 0.1rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-page);
+  cursor: pointer;
+}
+
+.event-colors .button {
+  background: var(--admin-primary-bg);
+  color: var(--admin-primary-text);
+  border: none;
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.event-colors .button.secondary {
+  background: transparent;
+  color: var(--admin-text);
+  border: 1px solid var(--admin-line);
+  font-weight: 500;
+}
+
+.event-colors .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.event-colors .icon-button {
+  padding: 0.45rem 0.65rem;
+}
+
+.event-color-notice {
+  margin: 0;
+  color: var(--admin-positive);
+}
+
+.event-color-error {
+  margin: 0;
+  color: var(--admin-danger);
+}

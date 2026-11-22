@@ -2,7 +2,15 @@ import css from "./event-overview-view.css?raw";
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
-import type { ApiEvent, ApiEventCompetition } from "@hema/event-admin-api";
+import { createApiClient, type ApiEvent, type ApiEventColor, type ApiEventCompetition } from "@hema/event-admin-api";
+import {
+  eventColorChanges,
+  eventColorErrorMessage,
+  eventColorLabel,
+  movedColorIds,
+  readEventColorForm,
+  renderEventColors,
+} from "../../admin-forms/event-colors.js";
 
 export class EventOverviewView extends BaseComponent {
   #event: ApiEvent | null = null;
@@ -10,6 +18,8 @@ export class EventOverviewView extends BaseComponent {
   #attachableCompetitions: ApiEventCompetition[] = [];
   #loading = false;
   #error: string | null = null;
+  /** The Event's fighter colour list editor. */
+  #colors: { busy: boolean; notice: string | null; error: string | null } = { busy: false, notice: null, error: null };
 
   get event(): ApiEvent | null {
     return this.#event;
@@ -60,6 +70,74 @@ export class EventOverviewView extends BaseComponent {
   connectedCallback(): void {
     this.renderView();
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
+    // The colour list's forms and buttons, delegated once (the view re-renders its contents).
+    this.registerEvent(this.root, "submit", (event) => {
+      const form = event.target instanceof HTMLFormElement ? event.target : null;
+      if (form?.dataset.action === "event-color-save") {
+        event.preventDefault();
+        void this.saveColor(form);
+      } else if (form?.dataset.action === "event-color-add") {
+        event.preventDefault();
+        void this.addColor(form);
+      }
+    });
+    this.registerEvent(this.root, "click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-color-id]") : null;
+      const colorId = button?.dataset.colorId;
+      if (!button || !colorId) return;
+      if (button.dataset.action === "event-color-move") void this.moveColor(colorId, button.dataset.direction === "up" ? "up" : "down");
+      else if (button.dataset.action === "event-color-remove") void this.removeColor(colorId);
+    });
+  }
+
+  /**
+   * Runs one change to the colour list and shows the new list. A changed hex also recolours arenas and live rings on
+   * the server; this page shows neither, and other pages load the Event again when opened.
+   */
+  private async runColorAction(work: (eventId: string) => Promise<ApiEventColor[] | { invalid: string } | null>): Promise<void> {
+    const event = this.#event;
+    if (!event || this.#colors.busy) return;
+    this.#colors = { busy: true, notice: null, error: null };
+    this.renderView();
+    try {
+      const outcome = await work(event.id);
+      if (outcome === null) this.#colors = { busy: false, notice: null, error: null };
+      else if ("invalid" in outcome) this.#colors = { busy: false, notice: null, error: outcome.invalid };
+      else {
+        if (this.#event?.id === event.id) this.#event = { ...this.#event, colors: outcome };
+        this.#colors = { busy: false, notice: t("eventColors.saved"), error: null };
+      }
+    } catch (error) {
+      this.#colors = { busy: false, notice: null, error: eventColorErrorMessage(error) };
+    }
+    this.renderView();
+  }
+
+  private saveColor(form: HTMLFormElement): Promise<void> {
+    const color = this.#event?.colors.find((candidate) => candidate.id === form.dataset.colorId);
+    const values = readEventColorForm(new FormData(form));
+    return this.runColorAction(async () => {
+      if (!color) return null;
+      if (!values) return { invalid: t("eventColors.nameRequired") };
+      const changes = eventColorChanges(color, values);
+      return Object.keys(changes).length === 0 ? null : createApiClient().updateEventColor(color.id, changes);
+    });
+  }
+
+  private addColor(form: HTMLFormElement): Promise<void> {
+    const values = readEventColorForm(new FormData(form));
+    return this.runColorAction(async (eventId) => (values ? createApiClient().addEventColor(eventId, values) : { invalid: t("eventColors.nameRequired") }));
+  }
+
+  private moveColor(colorId: string, direction: "up" | "down"): Promise<void> {
+    const ids = movedColorIds(this.#event?.colors ?? [], colorId, direction);
+    return this.runColorAction(async (eventId) => (ids ? createApiClient().reorderEventColors(eventId, ids) : null));
+  }
+
+  private removeColor(colorId: string): Promise<void> {
+    const color = this.#event?.colors.find((candidate) => candidate.id === colorId);
+    if (!color || !window.confirm(t("eventColors.removeConfirm", { name: eventColorLabel(color) }))) return Promise.resolve();
+    return this.runColorAction(async () => createApiClient().deleteEventColor(colorId));
   }
 
   private renderView(): void {
@@ -212,6 +290,10 @@ export class EventOverviewView extends BaseComponent {
                 `
             }
           </section>
+        </div>
+
+        <div class="event-settings-section">
+          ${renderEventColors({ palette: evt.colors ?? [], ...this.#colors })}
         </div>
 
         <dialog class="create-tournament-dialog">
