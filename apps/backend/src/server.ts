@@ -1573,6 +1573,17 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
     const id = requirePathParam(request, "id");
     const arena = await requireArenaRow(database, id);
     await requireEventAdmin(database, arena.eventId, user);
+    // Deleting would silently drop the arena's schedule (cascade) and unlink its matches, live rings and screens.
+    const uses = await Promise.all([
+      database.selectFrom("StageArena").select("id").where("arenaId", "=", id).executeTakeFirst(),
+      database.selectFrom("ScheduledPhase").select("id").where("arenaId", "=", id).executeTakeFirst(),
+      database.selectFrom("Match").select("id").where("arenaId", "=", id).executeTakeFirst(),
+      database.selectFrom("LiveRing").select("id").where("sourceArenaId", "=", id).executeTakeFirst(),
+      database.selectFrom("DisplayScreen").select("id").where("arenaId", "=", id).executeTakeFirst(),
+    ]);
+    if (uses.some((use) => use !== undefined)) {
+      throw new HttpError(409, "This arena is used by the schedule, matches, live scoring or a screen; it cannot be deleted.", undefined, { reason: "ARENA_IN_USE" });
+    }
     await database.deleteFrom("Arena").where("id", "=", id).execute();
     reply.status(204).send();
   });
