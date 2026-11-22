@@ -140,4 +140,17 @@ describe("Event-admin journey: from a new Event to a finished bracket", () => {
     const kept = await ok("GET", `/api/v1/competitions/${competition.id}`);
     expect(kept).toMatchObject({ name: "Spring Ladder", eventId: null, eventName: null });
   });
+  it("stores a fighter as fighter and volunteer when the Event says all fighters are volunteers", async () => {
+    // The manual's Feder Cup showed "16 fighters · 16 volunteers" for fighters entered as FIGHTER: that is this rule
+    // (the seeded Event has "All fighters are volunteers" on), not a miscount in the tournament overview.
+    const event = await ok("POST", "/api/v1/events", { eventName: "Volunteer day", allFightersAreVolunteers: true });
+    const tournament = await ok("POST", "/api/v1/tournaments", { eventId: event.id, name: "Open" });
+    const entry = await ok("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighters[0]!.id, kind: "FIGHTER" });
+    expect(entry.kind).toBe("BOTH");
+
+    const plain = await ok("POST", "/api/v1/events", { eventName: "Fighters only" });
+    const plainTournament = await ok("POST", "/api/v1/tournaments", { eventId: plain.id, name: "Open" });
+    const plainEntry = await ok("POST", "/api/v1/entries", { tournamentId: plainTournament.id, userId: fighters[1]!.id, kind: "FIGHTER" });
+    expect(plainEntry.kind).toBe("FIGHTER");
+  });
 });
