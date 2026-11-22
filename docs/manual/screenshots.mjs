@@ -456,8 +456,9 @@ async function federCup() {
   // Ruleset editor and the Event's arenas and colours.
   await page.goto(`${eventUrl}/rulesets`);
   await page.waitForLoadState("networkidle");
-  await page.getByText("✎").first().click().catch(() => {});
-  await shot(page, "ea-ruleset-edit", { fullPage: true, wait: 800 });
+  await page.locator('button[data-action="edit-ruleset"]').first().click().catch(() => {});
+  await page.locator(".ruleset-modal-card").first().waitFor({ timeout: 5000 }).catch(() => {});
+  await shot(page, "ea-ruleset-edit", { wait: 800 });
   await ctx.close();
 }
 

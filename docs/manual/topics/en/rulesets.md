@@ -12,6 +12,14 @@ A **ruleset** describes how bouts are scored and how the tournament advances. Th
 - A ruleset has **versions**. Once matches use a version it is **Locked**: changing it makes a new version, so finished results never change underneath you.
 - The penalty rules list the warnings a table can give and how many points each may deduct (see [Scoring a bout](topic:score-keeper-bout)).
 
+## Edit a ruleset
+
+The editor has the **Name** and **Weapon class**, the **Match parameters** (maximum duration, maximum points cap, point spread victory, max doubles, the scores a hit can give, and whether after-blows count, doubles count, net score is used and the clock stops on a timeout) and the **Penalty rules**: a description, the penalty values a table may give, and whether it **Disqualifies fighter**. Add a penalty rule with **+** and remove one with **−**.
+
+A version that matches already use says "This version is already used in a match and cannot be changed."; press **Create new version** to change it.
+
+![Editing a ruleset: match parameters and penalty rules.](screenshots/ea-ruleset-edit.png)
+
 ## Elimination bracket settings
 
 The section **Elimination bracket** sets how a bracket is filled from the pools:

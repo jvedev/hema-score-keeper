@@ -86,11 +86,11 @@ and callouts; `break-before: page` per chapter in the complete manual; images ma
   - Sudden death screenshots added (step `suddenDeath`, run after `liveBout`: 6 s round, tie, **Sudden death** button).
   - No screenshot of the hall screen's result flash: after End match the hall screen kept showing the bout at 0:00
     (up to 8 s), never a "Result" view. Possibly the result flash doesn't trigger; worth an acceptance check (part A).
-  - No screenshot of the ruleset edit form (the ✎ click did not open it in the script).
+  - Ruleset editor screenshot added (2026-11-22).
   - Tournament overview counts "16 volunteers" for Feder Cup fighters entered as FIGHTER (looks like an app bug;
     not investigated).
   - The printed table of contents has no page numbers (Chrome lacks `target-counter`).
   - `/manual/` is not part of the Windows package / `build:deployment`.
   - Dutch: structure ready, no translations yet.
-- Next: Dutch topics; result-flash / sudden-death / ruleset-editor screenshots; optionally include the manual in the
+- Next: check the hall result flash (app); Dutch topics; optionally include the manual in the
   deployment build.
