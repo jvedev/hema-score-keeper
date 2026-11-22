@@ -26,13 +26,16 @@ Source: `docs/superpowers/plans/2026-11-21-user-manual.md` ("Finding" and "Open 
 - **#3/#4:** the form helpers moved from `event-view` to `packages/ui/src/admin-forms/` (`ring-rules-form.ts`,
   `event-colors.ts`, with their tests). The ring-rules form checks input with the same ranges as the server
   (`ringRulesProblems`) before `PUT /live-tournaments/:id/rules`. The colour editor uses the colour API routes.
-- **`event-view` is not removed.** It is never rendered (no `<event-view>` anywhere), but
-  `apps/event-admin/src/main.ts` still imports `@hema/ui/event-view`, and that import loads the global
-  `event-view-app.css` (body, select, button, `#app` styles) into the Event-admin shell. Removing it needs those
-  styles checked/moved first; until then it is dead UI code, not a dead import.
+- **`event-view` is no longer loaded** (2026-11-22, `7eafad4`): its global `event-view-app.css` (html/body height
+  100%, body overflow hidden) stopped long Event-admin pages from scrolling on a laptop. Event-admin no longer imports
+  it and the `@hema/ui` barrel no longer re-exports it; Event-admin's `index.html` has the base rules it needs. The
+  component's files still exist (with their tests) and can be deleted once nobody needs them as reference.
+- Editing an entry focuses the name field (`50b0b5a`).
 
 ### Verified
 
+- Laptop check (1366×768, Feder Cup Participants): the page scrolls to the last of 16 rows; Edit on that row
+  scrolls back to the form with the name field focused. Full checks green afterwards.
 - Backend tests for live/database mode, entries; UI tests for the workspace (ring rules: load, save with PUT,
   invalid input refused before the server), the Event page (colour list render, add, move, refusal message).
 - On the running dev stack (old backend first, then restarted on the fix): the old code reproduced the 409 on a
