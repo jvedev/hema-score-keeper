@@ -1694,3 +1694,54 @@ describe("bracket view", () => {
   });
 });
 
+
+describe("ring rules on the Live results tab", () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const rules = {
+    maxDurationSeconds: 180,
+    scores: [1, 2, 3],
+    maxDoubles: 0,
+    maxPointsCap: 0,
+    penalties: [{ description: "Warning", penalties: [0, 1], disqualify: false }],
+    format: { rounds: 1, breakSeconds: 60, lastExchangeSeconds: 0, overtimeAfter: "LAST_ROUND", extensions: 0, extensionSeconds: 60, suddenDeath: false },
+  };
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/tournaments/trn-1/live")) return json({ active: true, liveTournamentId: "lt-1", rings: 1, bouts: 4 });
+      if (url.endsWith("/tournaments/trn-1/live/results")) return json({ results: [] });
+      if (url.endsWith("/live-tournaments/lt-1/rings")) return json({ rings: [] });
+      if (url.endsWith("/live-tournaments/lt-1/rules") && init?.method === "PUT") return json({ rules: JSON.parse(init.body as string) });
+      if (url.endsWith("/live-tournaments/lt-1")) return json({ rules });
+      return json({ error: `unexpected ${url}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    view.activeTab = "overview";
+    $("[data-tab='live']")!.click();
+  });
+
+  const form = () => $("form[data-form='ring-rules']") as HTMLFormElement | null;
+
+  it("loads the rules and saves a changed round time with PUT /rules", async () => {
+    await vi.waitFor(() => expect(form()).not.toBeNull());
+    const duration = form()!.querySelector<HTMLInputElement>("[name='maxDurationSeconds']")!;
+    expect(duration.value).toBe("180");
+    duration.value = "15";
+    form()!.requestSubmit();
+    await vi.waitFor(() => expect(form()!.textContent).toContain("Rules saved."));
+    const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
+    expect(put[0]).toContain("/live-tournaments/lt-1/rules");
+    expect(JSON.parse((put[1] as RequestInit).body as string)).toMatchObject({ maxDurationSeconds: 15, scores: [1, 2, 3] });
+  });
+
+  it("refuses invalid input before asking the server", async () => {
+    await vi.waitFor(() => expect(form()).not.toBeNull());
+    form()!.querySelector<HTMLInputElement>("[name='maxDurationSeconds']")!.value = "0";
+    form()!.requestSubmit();
+    await vi.waitFor(() => expect(form()!.querySelector("[role='alert']")).not.toBeNull());
+    expect(form()!.querySelector("[name='maxDurationSeconds']")!.getAttribute("aria-invalid")).toBe("true");
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(false);
+  });
+});

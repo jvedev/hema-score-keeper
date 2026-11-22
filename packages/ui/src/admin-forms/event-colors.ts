@@ -1,6 +1,6 @@
 import type { ApiEventColor, ApiLiveRingColors } from "@hema/event-admin-api";
-import { t } from "../../i18n/i18n.js";
-import { escapeHtml } from "../../utils/escape-html.js";
+import { t } from "../i18n/i18n.js";
+import { escapeHtml } from "../utils/escape-html.js";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 

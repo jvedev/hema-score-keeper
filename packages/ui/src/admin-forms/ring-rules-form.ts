@@ -1,6 +1,6 @@
 import type { ApiRingOvertimeAfter, ApiRingRules } from "@hema/event-admin-api";
-import { t, type MessageKey } from "../../i18n/i18n.js";
-import { escapeHtml } from "../../utils/escape-html.js";
+import { t, type MessageKey } from "../i18n/i18n.js";
+import { escapeHtml } from "../utils/escape-html.js";
 
 /** The whole-number inputs of the ring rules form. Ranges match `parseRingRules` in `@hema/competition-domain`. */
 export type NumericRingRuleField =
@@ -152,7 +152,18 @@ export function ringRuleErrorMessage(field: RingRuleField): string {
   return t("liveRules.invalidNumber", { field: t(spec.label), min: spec.min, max: spec.max });
 }
 
-export function renderRingRulesForm(values: RingRulesFormValues, feedback: RingRulesFeedback | null, busy: boolean): string {
+/** How the host marks the form and styles its button; the defaults are the old event-view's. */
+export interface RingRulesFormMarkup {
+  readonly formAttribute: string;
+  readonly buttonClass: string;
+}
+
+export function renderRingRulesForm(
+  values: RingRulesFormValues,
+  feedback: RingRulesFeedback | null,
+  busy: boolean,
+  markup: RingRulesFormMarkup = { formAttribute: 'data-action="live-ring-rules"', buttonClass: "button" },
+): string {
   const invalid = new Set(feedback?.kind === "invalid" ? feedback.fields : []);
   const invalidAttribute = (field: RingRuleField): string => (invalid.has(field) ? ' aria-invalid="true"' : "");
   const number = (name: NumericRingRuleField): string => {
@@ -165,7 +176,7 @@ export function renderRingRulesForm(values: RingRulesFormValues, feedback: RingR
   const option = (value: ApiRingOvertimeAfter, label: MessageKey): string =>
     `<option value="${value}"${values.overtimeAfter === value ? " selected" : ""}>${escapeHtml(t(label))}</option>`;
   return `
-    <form class="info-card editor-form live-ring-rules" data-action="live-ring-rules" novalidate>
+    <form class="info-card editor-form live-ring-rules" ${markup.formAttribute} novalidate>
       <div class="info-card-title">${escapeHtml(t("liveRules.heading"))}</div>
       <div class="info-card-subtitle">${escapeHtml(t("liveRules.note"))}</div>
       <div class="live-ring-rules-grid">
@@ -195,7 +206,7 @@ export function renderRingRulesForm(values: RingRulesFormValues, feedback: RingR
       </div>
       ${renderFeedback(feedback)}
       <div class="card-actions">
-        <button type="submit" class="button"${busy ? " disabled" : ""}>${escapeHtml(t("liveRules.save"))}</button>
+        <button type="submit" class="${markup.buttonClass}"${busy ? " disabled" : ""}>${escapeHtml(t("liveRules.save"))}</button>
       </div>
     </form>
   `;

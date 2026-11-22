@@ -2,7 +2,7 @@ import type { ApiEventColor, ApiLiveRing, ApiScoreboardSettings, ApiScoreboardTe
 import { t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
 import "../invite-share/invite-share.js";
-import { renderColorSelect } from "./event-colors.js";
+import { renderColorSelect } from "../../admin-forms/event-colors.js";
 import { isFormInUse } from "./form-state.js";
 
 /**

@@ -43,7 +43,7 @@ import {
   readPaletteColors,
   renderColorSelect,
   renderEventColors,
-} from "./event-colors.js";
+} from "../../admin-forms/event-colors.js";
 import {
   parseRingRulesForm,
   readRingRulesForm,
@@ -51,7 +51,7 @@ import {
   ringRulesFormValues,
   type RingRulesFeedback,
   type RingRulesFormValues,
-} from "./ring-rules-form.js";
+} from "../../admin-forms/ring-rules-form.js";
 
 type EventTab = "tournaments" | "arenas" | "officials" | "rulesets";
 type TournamentTab = "entries" | "officials" | "stages" | "admins" | "live";

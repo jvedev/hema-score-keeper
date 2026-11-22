@@ -1027,3 +1027,57 @@ form[data-form].plan-form .form-error {
   width: 13rem;
   margin-top: 1rem;
 }
+
+/* Ring rules (Live results tab): what the tables score with. */
+.live-ring-rules {
+  border: 1px solid var(--admin-line);
+  border-radius: var(--admin-radius);
+  background: var(--admin-surface);
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.live-ring-rules .info-card-title {
+  font-family: var(--admin-font-display);
+  font-weight: 700;
+  color: var(--admin-text);
+}
+.live-ring-rules .info-card-subtitle {
+  color: var(--admin-muted);
+  font-size: 0.9rem;
+}
+.live-ring-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+.live-ring-rules .field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--admin-text);
+}
+.live-ring-rules .text-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.live-ring-rules .text-input[aria-invalid="true"] {
+  border-color: var(--admin-danger);
+  outline: 1px solid var(--admin-danger);
+}
+.live-ring-rules .checkbox-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.live-ring-rules .live-ring-notice {
+  margin: 0;
+  color: var(--admin-positive);
+}
+.live-ring-rules .live-ring-error {
+  color: var(--admin-danger);
+}
+.live-ring-rules .live-ring-error p {
+  margin: 0;
+}

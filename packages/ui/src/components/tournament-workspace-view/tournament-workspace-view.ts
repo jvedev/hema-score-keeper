@@ -6,6 +6,7 @@ import { nextStage, orderStages } from "./stage-order.js";
 import { bracketLayout, type BracketCell } from "./bracket-view.js";
 import "../pool-results/pool-results.js";
 import type { PoolResults } from "../pool-results/pool-results.js";
+import { parseRingRulesForm, readRingRulesForm, renderRingRulesForm, ringRulesFormValues, type RingRulesFeedback, type RingRulesFormValues } from "../../admin-forms/ring-rules-form.js";
 import { matchPlayed, nextFreeOrder, poolPhaseFor, roundStatus, stageMatchRows, stagePhaseOptions } from "./stage-matches.js";
 import { createApiClient, type ApiEvent, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
 
@@ -116,6 +117,11 @@ export class TournamentWorkspaceView extends BaseComponent {
   #loadingLive = false;
   #liveError: string | null = null;
   #editingRingId: string | null = null;
+  /** The live tournament's ring rules (what the tables score with) and the editor's state. */
+  #liveRules: ApiRingRules | null = null;
+  #rulesValues: RingRulesFormValues | null = null;
+  #rulesFeedback: RingRulesFeedback | null = null;
+  #savingRules = false;
   #editingRingColors: { leftColor: string; rightColor: string } | null = null;
   #editingRingSettings: { mirrored: boolean; showNext: boolean; textSize: string; theme: string } | null = null;
   #savingRing = false;
@@ -230,7 +236,7 @@ export class TournamentWorkspaceView extends BaseComponent {
     });
     this.registerEvent(this.root, "submit", (e) => {
       const form = e.target as HTMLFormElement;
-      if (form.dataset.form !== "add-participant" && form.dataset.form !== "add-bulk" && form.dataset.form !== "edit-entry" && form.dataset.form !== "add-official" && form.dataset.form !== "add-admin" && form.dataset.form !== "ring-edit" && form.dataset.form !== "add-stage" && form.dataset.form !== "edit-stage" && form.dataset.form !== "edit-tournament" && form.dataset.form !== "plan-match") return;
+      if (form.dataset.form !== "add-participant" && form.dataset.form !== "add-bulk" && form.dataset.form !== "edit-entry" && form.dataset.form !== "add-official" && form.dataset.form !== "add-admin" && form.dataset.form !== "ring-edit" && form.dataset.form !== "add-stage" && form.dataset.form !== "edit-stage" && form.dataset.form !== "edit-tournament" && form.dataset.form !== "plan-match" && form.dataset.form !== "ring-rules") return;
       e.preventDefault();
       if (form.dataset.form === "add-bulk") void this.addBulk(form);
       else if (form.dataset.form === "edit-entry") void this.saveEntry(form);
@@ -240,6 +246,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       else if (form.dataset.form === "add-stage" || form.dataset.form === "edit-stage") void this.submitStageForm(form);
       else if (form.dataset.form === "edit-tournament") void this.saveTournament(form);
       else if (form.dataset.form === "plan-match") void this.savePlan(form);
+      else if (form.dataset.form === "ring-rules") void this.saveRingRules(form);
       else void this.addParticipant(form);
     });
   }
@@ -799,14 +806,51 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (this.#liveStatus?.active && this.#liveStatus.liveTournamentId) {
         this.#liveRings = await api.liveRings(this.#liveStatus.liveTournamentId);
         this.#liveResults = await api.databaseLiveResults(tournamentId);
+        this.setLiveRules(await api.liveRingRules(this.#liveStatus.liveTournamentId));
       } else {
         this.#liveRings = [];
         this.#liveResults = [];
+        this.setLiveRules(null);
       }
     } catch (error) {
       this.#liveError = error instanceof Error ? error.message : t("tournament.loadLiveError");
     } finally {
       this.#loadingLive = false;
+      this.renderView();
+    }
+  }
+
+  private setLiveRules(rules: ApiRingRules | null): void {
+    this.#liveRules = rules;
+    this.#rulesValues = rules ? ringRulesFormValues(rules) : null;
+    this.#rulesFeedback = null;
+  }
+
+  /** Saves the ring rules form: checked here first (same ranges as the server), then PUT /live-tournaments/:id/rules. */
+  private async saveRingRules(form: HTMLFormElement): Promise<void> {
+    const liveTournamentId = this.#liveStatus?.liveTournamentId;
+    const current = this.#liveRules;
+    if (!liveTournamentId || !current || this.#savingRules) return;
+    const values = readRingRulesForm(new FormData(form));
+    const parsed = parseRingRulesForm(values, current);
+    this.#rulesValues = values;
+    if (!parsed.ok) {
+      this.#rulesFeedback = { kind: "invalid", fields: parsed.invalidFields };
+      this.renderView();
+      return;
+    }
+    this.#savingRules = true;
+    this.#rulesFeedback = null;
+    this.renderView();
+    try {
+      const saved = await createApiClient().saveLiveRingRules(liveTournamentId, parsed.rules);
+      if (this.#liveStatus?.liveTournamentId !== liveTournamentId) return;
+      this.setLiveRules(saved);
+      this.#rulesFeedback = { kind: "saved" };
+    } catch (error) {
+      this.#rulesFeedback = { kind: "error", message: error instanceof Error ? error.message : String(error) };
+    } finally {
+      this.#savingRules = false;
       this.renderView();
     }
   }
@@ -832,6 +876,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (current() && this.#liveStatus.liveTournamentId) {
         this.#liveRings = await api.liveRings(this.#liveStatus.liveTournamentId);
         this.#liveResults = await api.databaseLiveResults(tournamentId);
+        this.setLiveRules(await api.liveRingRules(this.#liveStatus.liveTournamentId));
       }
     } catch (error) {
       if (current()) {
@@ -2277,6 +2322,12 @@ export class TournamentWorkspaceView extends BaseComponent {
                     `}
                 </div>
                 
+                ${this.#rulesValues
+                  ? `<div class="live-section live-rules-section">
+                      ${renderRingRulesForm(this.#rulesValues, this.#rulesFeedback, this.#savingRules, { formAttribute: 'data-form="ring-rules"', buttonClass: "btn-primary" })}
+                    </div>`
+                  : ""}
+
                 <div class="live-section">
                   <h4>${t("tournament.liveResults")}</h4>
                   ${liveResults.length === 0
