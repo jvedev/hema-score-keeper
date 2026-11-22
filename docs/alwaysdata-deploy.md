@@ -236,8 +236,8 @@ It asks for a password (hidden). **Check:** it prints the database file it wrote
    - **Addresses:** your address. The default `ACCOUNT.alwaysdata.net` should be offered (⚠ exact
      form not verified in docs); or your own domain — see section 10.
    - **Type:** `Node.js`
-   - **Command:** `/usr/bin/env bash /home/ACCOUNT/hema-score-keeper/start.sh`
-     — see the helper script below. (Alwaysdata's docs only show commands like
+   - **Command:** `bash /home/ACCOUNT/start-hema.sh`
+     — the helper script is created in step 3 below; create it before saving. (Alwaysdata's docs only show commands like
      `node /home/ACCOUNT/myapp/index.js`; whether a command with `cd`/`&&` works is ⚠ not verified,
      so a script is used.)
    - **Node.js version:** the same as in section 3 (22/24).
@@ -253,8 +253,7 @@ It asks for a password (hidden). **Check:** it prints the database file it wrote
    chmod +x ~/start-hema.sh
    ```
 
-   (Edit `ACCOUNT` in it.) Then use this **Command**: `bash /home/ACCOUNT/start-hema.sh`
-   (use this instead of the `start.sh` path above).
+   (Edit `ACCOUNT` in it.)
    `start:env` runs `node --env-file=.env dist/server.js` inside `apps/backend`; the server reads
    `IP`/`PORT` from the environment Alwaysdata provides, as the docs require.
 4. Save, then press **Restart** for the site in **Web → Sites** (required after changing the site or
