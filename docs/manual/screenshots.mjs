@@ -99,6 +99,7 @@ async function eventAdmin() {
   await page.waitForLoadState("networkidle");
   const eventUrl = page.url();
   await shot(page, "ea-event-overview");
+  await shot(page, "ea-event-arenas", { element: ".event-arenas" });
   await shot(page, "ea-event-colors", { element: ".event-colors" });
   await page.goto(`${eventUrl}/planning`);
   await page.waitForLoadState("networkidle");

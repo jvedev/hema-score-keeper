@@ -47,6 +47,21 @@ Source: `docs/superpowers/plans/2026-11-21-user-manual.md` ("Finding" and "Open 
   Checked in Chromium with the real CSS (left name two lines, both scores at the same top) and on the dev stack
   (Open Steel pool-1 "Bout 5", seeded result cleared to play it; new `display-hall-result.png`).
 
+- 2026-11-22 (later, request from the merge session): **"I can't create an arena in an event."** The arena editor
+  existed only in `event-view`. Added an **Arenas** section on the Event page (`admin-forms/event-arenas.ts`,
+  `event-overview-view`): list in order, add (placed last, colours from the Event's colour list), rename, recolour,
+  move up/down (orders renumbered 1..n), delete after confirmation; en/nl texts. Backend: `DELETE /arenas/:id`
+  silently cascaded (dropped the arena's scheduled phases and stage links, unlinked matches, live rings, screens); it
+  now refuses with 409 `ARENA_IN_USE` (`apps/backend/test/arenas.test.ts`). Checked live: deleting Arena A → 409.
+- **Other `event-view` editors the current Event-admin lacks** (audit of its API calls, not fixed here):
+  - Event settings: rename the Event, default ruleset, "All fighters are volunteers" (`updateEvent`).
+  - Delete an Event (`deleteEvent`) and delete a tournament (`deleteTournament`).
+  - Refresh live bouts after schedule changes (`projectDatabaseLive`, `POST /live-tournaments/:id/project`).
+  - Result correction: the Live results tab's **Correct** button sets `#showingCorrectionModal` but no dialog is
+    ever rendered, so it does nothing (`correctDatabaseLiveResult` is unused outside `event-view`).
+  - `createStageArena` (stage–arena links) is legacy; the planner uses scheduled phases instead. Skills and entry
+    edits are covered by `updateEntryParticipant`.
+
 ### Dev database notes
 
 The DB reset was refused by the agent's permission check, so the screenshots were taken on the existing dev data.
