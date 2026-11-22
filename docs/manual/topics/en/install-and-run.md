@@ -13,15 +13,23 @@ All apps are served by one backend on one port (3001 by default). With the serve
 | Display screens | `/display/<screen token>` (from a screen link) |
 | Competition admin | `/competition-admin/` |
 | Participant app | `/hema-score-keeper/competition/` |
+| Start page with all apps and the manual | `/` |
 | This manual | `/manual/` |
 
-## Windows package (venue laptop)
+## The Windows program (one .exe)
 
-1. Build it with `npm run package:windows` (Node 22 or newer and the .NET 10 SDK). The result is in `artifacts/windows/`.
-2. Start the launcher. Data lives in a data folder (set `HEMASCORE_DATA_DIR` to choose another one).
-3. Create the first admin with `CreateAdmin.cmd --username <name> --name "<Full name>"` and sign in.
+`HemaScoreKeeper-<version>-win-x64.exe` (about 90 MB) is the whole system in one file: server, database, all apps, the start page and this manual. Nothing else needs to be installed: no Node, no .NET.
 
-For tables and screens on the hall network, allow TCP port 3001 on the private network in the firewall and use the laptop's address, e.g. `http://192.168.1.10:3001/event-admin/`. Plain HTTP on the hall network works for everything except installing the participant app and push notifications.
+1. Copy the .exe to the PC (any folder, e.g. the Desktop) and double-click it.
+2. Windows may warn "Windows protected your PC" because the program is not signed. Click **More info** → **Run anyway**.
+3. The first start of a version unpacks the program to `%LOCALAPPDATA%\HemaScoreKeeperpp` (a few seconds).
+4. A console window opens. On the very first start it asks for the administrator: type a **Username** and **Full name**, then a password (hidden while typing). Press Enter without a username to skip; it asks again next time.
+5. The browser opens the start page with all apps, the manual and the addresses for phones. Sign in to Event-admin with the administrator.
+6. If Windows Firewall asks, allow the program on **private** networks so phones and tablets on the same Wi-Fi can connect.
+
+Keep the console window open while the event runs; close it (or press Ctrl+C) to stop the server. The data (database, logos, settings and `server.log`) lives in `%LOCALAPPDATA%\HemaScoreKeeper` and is kept when you start a newer .exe. Back up that folder to back up everything.
+
+Build it with `npm run package:windows` (Node 22 or newer and the .NET 10 SDK on the build PC); the file appears in `artifacts/windows/`.
 
 ## Hosted Node server
 

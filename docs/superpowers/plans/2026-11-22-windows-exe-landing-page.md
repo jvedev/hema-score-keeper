@@ -33,5 +33,23 @@ available. Not started; do the bug fixes first.
 
 ## Status / next
 
-- 2026-11-22: plan written; waiting for the bug fixes (e.g. the End-match refusal in
-  `2026-11-21-user-manual.md`) before starting.
+- 2026-11-22: plan written; waiting for the bug fixes.
+- 2026-11-22: **built** (user go-ahead relayed after the bug fixes, up to cd447c1):
+  - Landing page at `/` (`apps/backend/src/landing-page.ts`, test in `apps/backend/test/static-apps.test.ts`): a
+    card per app, the manual and role manuals, LAN addresses for phones.
+  - `npm run package:windows` now also copies `docs/manual/site` into the server, writes the server + Node runtime
+    as `payload.tar.gz` (own Node tar writer; Windows' tar.exe crashed on npm's junctions) and publishes the .NET
+    launcher self-contained single-file with that payload embedded: **one file**
+    `artifacts/windows/HemaScoreKeeper-0.1.0-win-x64.exe`, **87 MB**. The folder package is only kept with
+    `HEMASCORE_KEEP_FOLDER=1`.
+  - Launcher (`deployment/windows-launcher/Program.cs`): unpacks the payload once per version to
+    `%LOCALAPPDATA%\HemaScoreKeeperpp\<hash>` (old versions removed), data stays in
+    `%LOCALAPPDATA%\HemaScoreKeeper`; on the first start it asks for the administrator in its console
+    (`create-admin.mjs`, password hidden) and remembers that in `admin-created.txt`; then opens the browser.
+  - Verified by the build: folder launcher smoke (data and secret survive restart) and the single exe started alone
+    from an empty folder (unpacks, landing page with apps + manual, `/manual/complete.html`).
+  - Not verified: the interactive admin prompt (the build test runs with redirected input, which skips it); a run
+    on a clean PC without .NET/Node (the exe is self-contained, so it should work); SmartScreen behaviour.
+  - The exe is **not code-signed**: SmartScreen shows "Windows protected your PC" → More info → Run anyway.
+    Signing needs a code-signing certificate (not available).
+- Next: try the exe on another PC (first-admin prompt, firewall prompt, phones over Wi-Fi); optionally sign it.
