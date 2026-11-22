@@ -284,3 +284,92 @@ describe("event fighter colours", () => {
     await vi.waitFor(() => expect($(".event-color-error")).not.toBeNull());
   });
 });
+
+describe("event arenas", () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const palette = [
+    { id: "c-red", eventId: "evt-1", name: null, preset: "RED" as const, hex: "#d62828", order: 0 },
+    { id: "c-blue", eventId: "evt-1", name: null, preset: "BLUE" as const, hex: "#2f7dfa", order: 1 },
+    { id: "c-yellow", eventId: "evt-1", name: "Yellow", preset: null, hex: "#ffd400", order: 2 },
+  ];
+  const arenas = [
+    { id: "a-1", eventId: "evt-1", name: "Ring 1", order: 1, leftColor: "#d62828", rightColor: "#2f7dfa" },
+    { id: "a-2", eventId: "evt-1", name: "Ring 2", order: 2, leftColor: "#d62828", rightColor: "#2f7dfa" },
+  ];
+
+  beforeEach(() => {
+    view.event = { ...mockEvent, colors: palette, arenas };
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const row = (id: string) => $(`form[data-action='arena-save'][data-arena-id='${id}']`) as HTMLFormElement;
+
+  it("lists the arenas in order with colour selects from the Event's colour list, and an add form", () => {
+    expect($(".event-arenas")).not.toBeNull();
+    expect($$("form[data-action='arena-save']").map((form) => (form.querySelector("[name='name']") as HTMLInputElement).value)).toEqual(["Ring 1", "Ring 2"]);
+    expect(row("a-1").querySelectorAll("[name='leftColor'] option")).toHaveLength(3);
+    expect($("form[data-action='arena-add']")).not.toBeNull();
+  });
+
+  it("adds an arena after the last one with POST /arenas", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ id: "a-3", eventId: "evt-1", name: "Ring 3", order: 3, leftColor: "#ffd400", rightColor: "#2f7dfa" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const form = $("form[data-action='arena-add']") as HTMLFormElement;
+    (form.querySelector("[name='name']") as HTMLInputElement).value = "Ring 3";
+    (form.querySelector("[name='leftColor']") as HTMLSelectElement).value = "#ffd400";
+    form.requestSubmit();
+    await vi.waitFor(() => expect($$("form[data-action='arena-save']")).toHaveLength(3));
+    expect(fetchMock.mock.calls[0]![0]).toContain("/arenas");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ eventId: "evt-1", name: "Ring 3", order: 3, leftColor: "#ffd400", rightColor: "#2f7dfa" });
+    expect(view.event?.arenas).toHaveLength(3);
+  });
+
+  it("refuses the same colour on both sides before asking the server", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    (row("a-1").querySelector("[name='rightColor']") as HTMLSelectElement).value = "#d62828";
+    row("a-1").requestSubmit();
+    await vi.waitFor(() => expect($(".event-arena-error")).not.toBeNull());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("renames an arena with PATCH and sends only what changed", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json({ ...arenas[0], name: "Ring A" }));
+    vi.stubGlobal("fetch", fetchMock);
+    (row("a-1").querySelector("[name='name']") as HTMLInputElement).value = "Ring A";
+    row("a-1").requestSubmit();
+    await vi.waitFor(() => expect($(".event-arena-notice")).not.toBeNull());
+    expect(fetchMock.mock.calls[0]![0]).toContain("/arenas/a-1");
+    expect(fetchMock.mock.calls[0]![1]!.method).toBe("PATCH");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ name: "Ring A" });
+  });
+
+  it("moves an arena down by swapping orders", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const id = url.split("/").pop()!;
+      return json({ ...arenas.find((arena) => arena.id === id), ...JSON.parse(init!.body as string) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    ($("[data-action='arena-move'][data-direction='down'][data-arena-id='a-1']") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect($$("form[data-action='arena-save']")[0]!.dataset.arenaId).toBe("a-2"));
+    const bodies = fetchMock.mock.calls.map(([url, init]) => [String(url).split("/").pop(), JSON.parse((init as RequestInit).body as string)]);
+    expect(bodies).toEqual(expect.arrayContaining([["a-2", { order: 1 }], ["a-1", { order: 2 }]]));
+  });
+
+  it("deletes after confirmation, and says clearly when the arena is in use", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ error: "in use", reason: "ARENA_IN_USE" }, 409)));
+    ($("[data-action='arena-remove'][data-arena-id='a-1']") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect($(".event-arena-error")?.textContent).toContain("used by the schedule"));
+    expect($$("form[data-action='arena-save']")).toHaveLength(2);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(null, 204)));
+    ($("[data-action='arena-remove'][data-arena-id='a-1']") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect($$("form[data-action='arena-save']")).toHaveLength(1));
+    expect(window.confirm).toHaveBeenCalledTimes(2);
+  });
+});

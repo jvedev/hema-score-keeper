@@ -2,7 +2,15 @@ import css from "./event-overview-view.css?raw";
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
-import { createApiClient, type ApiEvent, type ApiEventColor, type ApiEventCompetition } from "@hema/event-admin-api";
+import { createApiClient, type ApiArena, type ApiEvent, type ApiEventColor, type ApiEventCompetition } from "@hema/event-admin-api";
+import {
+  arenaChanges,
+  arenaErrorMessage,
+  movedArenaOrders,
+  nextArenaOrder,
+  readArenaForm,
+  renderEventArenas,
+} from "../../admin-forms/event-arenas.js";
 import {
   eventColorChanges,
   eventColorErrorMessage,
@@ -20,6 +28,8 @@ export class EventOverviewView extends BaseComponent {
   #error: string | null = null;
   /** The Event's fighter colour list editor. */
   #colors: { busy: boolean; notice: string | null; error: string | null } = { busy: false, notice: null, error: null };
+  /** The Event's arena editor. */
+  #arenas: { busy: boolean; notice: string | null; error: string | null } = { busy: false, notice: null, error: null };
 
   get event(): ApiEvent | null {
     return this.#event;
@@ -79,9 +89,22 @@ export class EventOverviewView extends BaseComponent {
       } else if (form?.dataset.action === "event-color-add") {
         event.preventDefault();
         void this.addColor(form);
+      } else if (form?.dataset.action === "arena-save") {
+        event.preventDefault();
+        void this.saveArena(form);
+      } else if (form?.dataset.action === "arena-add") {
+        event.preventDefault();
+        void this.addArena(form);
       }
     });
     this.registerEvent(this.root, "click", (event) => {
+      const arenaButton = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-arena-id]") : null;
+      const arenaId = arenaButton?.dataset.arenaId;
+      if (arenaButton && arenaId) {
+        if (arenaButton.dataset.action === "arena-move") void this.moveArena(arenaId, arenaButton.dataset.direction === "up" ? "up" : "down");
+        else if (arenaButton.dataset.action === "arena-remove") void this.removeArena(arenaId);
+        return;
+      }
       const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-color-id]") : null;
       const colorId = button?.dataset.colorId;
       if (!button || !colorId) return;
@@ -113,6 +136,72 @@ export class EventOverviewView extends BaseComponent {
     this.renderView();
   }
 
+  /**
+   * Runs one change to the arenas and shows the new list. `work` returns the arenas to show, a message for input
+   * refused before asking the server, or null when nothing changed.
+   */
+  private async runArenaAction(work: (event: ApiEvent) => Promise<ApiArena[] | { invalid: string } | null>): Promise<void> {
+    const event = this.#event;
+    if (!event || this.#arenas.busy) return;
+    this.#arenas = { busy: true, notice: null, error: null };
+    this.renderView();
+    try {
+      const outcome = await work(event);
+      if (outcome === null) this.#arenas = { busy: false, notice: null, error: null };
+      else if ("invalid" in outcome) this.#arenas = { busy: false, notice: null, error: outcome.invalid };
+      else {
+        if (this.#event?.id === event.id) this.#event = { ...this.#event, arenas: outcome };
+        this.#arenas = { busy: false, notice: t("eventArenas.saved"), error: null };
+      }
+    } catch (error) {
+      this.#arenas = { busy: false, notice: null, error: arenaErrorMessage(error) };
+    }
+    this.renderView();
+  }
+
+  private saveArena(form: HTMLFormElement): Promise<void> {
+    return this.runArenaAction(async (event) => {
+      const arena = event.arenas.find((candidate) => candidate.id === form.dataset.arenaId);
+      if (!arena) return null;
+      const values = readArenaForm(new FormData(form), event.colors ?? []);
+      if ("invalid" in values) return values;
+      const changes = arenaChanges(arena, values);
+      if (Object.keys(changes).length === 0) return null;
+      const saved = await createApiClient().updateArena(arena.id, changes);
+      return event.arenas.map((candidate) => (candidate.id === saved.id ? saved : candidate));
+    });
+  }
+
+  private addArena(form: HTMLFormElement): Promise<void> {
+    return this.runArenaAction(async (event) => {
+      const values = readArenaForm(new FormData(form), event.colors ?? []);
+      if ("invalid" in values) return values;
+      const created = await createApiClient().createArena({ eventId: event.id, ...values, order: nextArenaOrder(event.arenas) });
+      return [...event.arenas, created];
+    });
+  }
+
+  private moveArena(arenaId: string, direction: "up" | "down"): Promise<void> {
+    return this.runArenaAction(async (event) => {
+      const orders = movedArenaOrders(event.arenas, arenaId, direction);
+      if (!orders) return null;
+      const api = createApiClient();
+      const updated = await Promise.all(
+        event.arenas.map((arena) => (orders.get(arena.id) === arena.order ? arena : api.updateArena(arena.id, { order: orders.get(arena.id)! }))),
+      );
+      return updated;
+    });
+  }
+
+  private removeArena(arenaId: string): Promise<void> {
+    const arena = this.#event?.arenas.find((candidate) => candidate.id === arenaId);
+    if (!arena || !window.confirm(t("eventArenas.removeConfirm", { name: arena.name }))) return Promise.resolve();
+    return this.runArenaAction(async (event) => {
+      await createApiClient().deleteArena(arenaId);
+      return event.arenas.filter((candidate) => candidate.id !== arenaId);
+    });
+  }
+
   private saveColor(form: HTMLFormElement): Promise<void> {
     const color = this.#event?.colors.find((candidate) => candidate.id === form.dataset.colorId);
     const values = readEventColorForm(new FormData(form));
@@ -120,7 +209,21 @@ export class EventOverviewView extends BaseComponent {
       if (!color) return null;
       if (!values) return { invalid: t("eventColors.nameRequired") };
       const changes = eventColorChanges(color, values);
-      return Object.keys(changes).length === 0 ? null : createApiClient().updateEventColor(color.id, changes);
+      if (Object.keys(changes).length === 0) return null;
+      const colors = await createApiClient().updateEventColor(color.id, changes);
+      // The server recolours the arenas that used the old colour; show the same here.
+      const newHex = changes.hex;
+      if (newHex && this.#event) {
+        this.#event = {
+          ...this.#event,
+          arenas: this.#event.arenas.map((arena) => ({
+            ...arena,
+            ...(arena.leftColor === color.hex ? { leftColor: newHex } : {}),
+            ...(arena.rightColor === color.hex ? { rightColor: newHex } : {}),
+          })),
+        };
+      }
+      return colors;
     });
   }
 
@@ -293,6 +396,7 @@ export class EventOverviewView extends BaseComponent {
         </div>
 
         <div class="event-settings-section">
+          ${renderEventArenas({ arenas: evt.arenas ?? [], palette: evt.colors ?? [], ...this.#arenas })}
           ${renderEventColors({ palette: evt.colors ?? [], ...this.#colors })}
         </div>
 
