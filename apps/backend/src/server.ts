@@ -21,6 +21,7 @@ import { registerRingRoutes } from "./live/ring-routes.js";
 import { registerEventColorRoutes } from "./events/event-color-routes.js";
 import { defaultPaletteColors, insertDefaultEventColors, requirePaletteColors } from "./events/event-colors.js";
 import { startPushWorker } from "./live/push-notifications.js";
+import { renderLandingPage } from "./landing-page.js";
 import { appPaths, manualMount, productionAppMounts, registerStaticApps, type StaticAppMount } from "./static-apps.js";
 import { registerClubRoutes } from "./club-routes.js";
 import { registerPeopleRoutes } from "./people-routes.js";
@@ -192,20 +193,10 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
 
   app.get("/health", async () => ({ ok: true }));
 
-  app.get("/", async (_request, reply) => {
-    const labels: Record<string, string> = {
-      competition: "Competition / fighter app",
-      "competition-admin": "Competition administration",
-      "score-keeper": "Score keeper and scoreboard",
-      "event-admin": "Event administration",
-      display: "Display screens",
-    };
-    const links = appPaths()
-      .map(({ id, base }) => `<li><a href="${base}">${labels[id] ?? id}</a></li>`)
-      .join("");
-    return reply.type("text/html; charset=utf-8").send(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>HEMA Score Keeper</title><h1>HEMA Score Keeper</h1><ul>${links}</ul></html>`,
-    );
+  app.get("/", async (request, reply) => {
+    const port = Number(request.headers.host?.split(":")[1] ?? process.env.PORT ?? 3001);
+    const manual = options.staticApps?.some((mount) => mount.id === "manual") ?? false;
+    return reply.type("text/html; charset=utf-8").send(renderLandingPage({ apps: appPaths(), manual, port }));
   });
 
   /** Owner, co-admin or system admin of the competition. */

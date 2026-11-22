@@ -87,3 +87,16 @@ describe("user manual hosting", () => {
     }
   });
 });
+
+describe("landing page", () => {
+  it("links every app, the manual when present, and the LAN addresses", async () => {
+    const { renderLandingPage } = await import("../src/landing-page.js");
+    const apps = [{ id: "event-admin", base: "/event-admin/" }, { id: "score-keeper", base: "/score-keeper/" }];
+    const html = renderLandingPage({ apps, manual: true, port: 3001, addresses: ["192.168.1.10"] });
+    expect(html).toContain('href="/event-admin/"');
+    expect(html).toContain('href="/score-keeper/"');
+    expect(html).toContain('href="/manual/complete.html"');
+    expect(html).toContain("http://192.168.1.10:3001/");
+    expect(renderLandingPage({ apps, manual: false, addresses: [] })).not.toContain("/manual/");
+  });
+});
