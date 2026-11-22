@@ -61,6 +61,8 @@ try {
     path.join(repoRoot, "deployment", "windows-launcher", "CreateAdmin.cmd"),
     path.join(stagingRoot, "CreateAdmin.cmd"),
   );
+  // The user manual, served at /manual/ (manualMount() finds it at server/docs/manual/site).
+  await cp(path.join(repoRoot, "docs", "manual", "site"), path.join(serverRoot, "docs", "manual", "site"), { recursive: true });
   await mkdir(path.join(serverRoot, "deployment"), { recursive: true });
   await cp(path.join(repoRoot, "deployment", "apps.json"), path.join(serverRoot, "deployment", "apps.json"));
 
@@ -142,8 +144,34 @@ try {
   );
   await verifyLauncher(stagingRoot);
 
-  await moveDirectory(stagingRoot, packageRoot);
-  console.log(`Windows package created: ${packageRoot}`);
+  // One file to send: the launcher with server\ and runtime\ embedded as a zip; it unpacks them per user on first run.
+  const payloadZip = path.join(stagingRoot, "payload.zip");
+  await run(path.join(process.env.SystemRoot ?? "C:\Windows", "System32", "tar.exe"), ["-a", "-c", "-f", payloadZip, "server", "runtime"], stagingRoot);
+  const singleOut = path.join(stagingRoot, "single-file");
+  await run(
+    "dotnet",
+    [
+      "publish",
+      path.join(repoRoot, "deployment", "windows-launcher", "HemaScoreKeeper.Launcher.csproj"),
+      "--configuration",
+      "Release",
+      "--artifacts-path",
+      path.join(stagingRoot, "dotnet-artifacts-single"),
+      "--output",
+      singleOut,
+      `-p:PayloadZip=${payloadZip}`,
+    ],
+    repoRoot,
+  );
+  const exePath = path.join(artifactsRoot, `HemaScoreKeeper-${rootManifest.version}-win-x64.exe`);
+  await cp(path.join(singleOut, "HemaScoreKeeper.exe"), exePath);
+  await verifySingleExe(exePath);
+  const { size } = await import("node:fs/promises").then((fs) => fs.stat(exePath));
+  console.log(`Single-file Windows program created (${Math.round(size / 1024 / 1024)} MB): ${exePath}`);
+  if (process.env.HEMASCORE_KEEP_FOLDER === "1") {
+    await moveDirectory(stagingRoot, packageRoot);
+    console.log(`Windows package folder kept: ${packageRoot}`);
+  }
 } finally {
   if (await exists(stagingRoot)) {
     await rm(stagingRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
@@ -306,6 +334,41 @@ async function verifyLauncher(packageDirectory) {
   }
 }
 
+/** Runs the single exe alone in an empty folder: it must unpack itself, serve the landing page and the manual. */
+async function verifySingleExe(exePath) {
+  const lonely = await mkdtemp(path.join(os.tmpdir(), "hema-score-keeper-exe-"));
+  const tempData = await mkdtemp(path.join(os.tmpdir(), "hema-score-keeper-exe-data-"));
+  const port = await availablePort();
+  const copy = path.join(lonely, path.basename(exePath));
+  await cp(exePath, copy);
+  let output = "";
+  const child = spawn(copy, [], {
+    cwd: lonely,
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+    env: { ...process.env, HEMASCORE_DATA_DIR: tempData, HEMASCORE_PORT: String(port), HEMASCORE_NO_BROWSER: "1" },
+  });
+  child.stdout.setEncoding("utf8").on("data", (chunk) => (output += chunk));
+  child.stderr.setEncoding("utf8").on("data", (chunk) => (output += chunk));
+  try {
+    await waitForHealth(child, `http://127.0.0.1:${port}/health`, () => output, 120_000);
+    const root = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+    if (!root.includes('href="/event-admin/"') || !root.includes('href="/manual/complete.html"')) {
+      throw new Error("The single exe's landing page lacks the apps or the manual.");
+    }
+    const manual = await fetch(`http://127.0.0.1:${port}/manual/complete.html`);
+    if (!manual.ok) throw new Error(`The single exe does not serve the manual (${manual.status}).`);
+    console.log("Verified the single exe unpacks itself, serves the landing page, all apps' index and the manual.");
+  } catch (error) {
+    throw new Error(`Single exe smoke check failed.
+${output}`, { cause: error });
+  } finally {
+    await stopLauncher(child).catch(() => child.kill());
+    await rm(lonely, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    await rm(tempData, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  }
+}
+
 async function readAuthSecret(envPath) {
   const contents = await readFile(envPath, "utf8");
   const secret = contents.match(/^AUTH_SECRET=(.+)$/m)?.[1];
@@ -334,8 +397,8 @@ async function waitForExit(child) {
   }
 }
 
-async function waitForHealth(child, url, getOutput) {
-  const deadline = Date.now() + 30_000;
+async function waitForHealth(child, url, getOutput, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null) {
       throw new Error(`Packaged server exited before becoming ready.\n${getOutput()}`);

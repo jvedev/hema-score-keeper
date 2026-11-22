@@ -1,0 +1,16 @@
+C:\Users\jve\AppData\Local\Temp\hsk-launcher-build\HemaScoreKeeper.Launcher.exe
+C:\Users\jve\AppData\Local\Temp\hsk-launcher-build\HemaScoreKeeper.Launcher.deps.json
+C:\Users\jve\AppData\Local\Temp\hsk-launcher-build\HemaScoreKeeper.Launcher.runtimeconfig.json
+C:\Users\jve\AppData\Local\Temp\hsk-launcher-build\HemaScoreKeeper.Launcher.dll
+C:\Users\jve\AppData\Local\Temp\hsk-launcher-build\HemaScoreKeeper.Launcher.pdb
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.AssemblyInfoInputs.cache
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.AssemblyInfo.cs
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.csproj.CoreCompileInputs.cache
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.sourcelink.json
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScor.BEE7E67D.Up2Date
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.dll
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\refint\HemaScoreKeeper.Launcher.dll
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.pdb
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\HemaScoreKeeper.Launcher.genruntimeconfig.cache
+C:\Users\jve\hema-score-keeper\deployment\windows-launcher\obj\Release\net10.0\win-x64\ref\HemaScoreKeeper.Launcher.dll

@@ -4,14 +4,19 @@ using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 
 const int defaultPort = 3001;
-var installRoot = AppContext.BaseDirectory;
-var serverRoot = Path.Combine(installRoot, "server");
-var nodePath = Path.Combine(installRoot, "runtime", "node.exe");
-var serverEntry = Path.Combine(serverRoot, "apps", "backend", "dist", "server.js");
 var configuredDataRoot = Environment.GetEnvironmentVariable("HEMASCORE_DATA_DIR")?.Trim();
 var dataRoot = string.IsNullOrEmpty(configuredDataRoot)
     ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HemaScoreKeeper")
     : Path.GetFullPath(configuredDataRoot);
+Directory.CreateDirectory(dataRoot);
+// A folder package has server\ and runtime\ next to the launcher. The single-file build carries them as an
+// embedded zip and unpacks it once per version under <data>pp\<hash>; the data itself stays in <data>.
+var installRoot = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "server"))
+    ? AppContext.BaseDirectory
+    : UnpackPayload(dataRoot) ?? AppContext.BaseDirectory;
+var serverRoot = Path.Combine(installRoot, "server");
+var nodePath = Path.Combine(installRoot, "runtime", "node.exe");
+var serverEntry = Path.Combine(serverRoot, "apps", "backend", "dist", "server.js");
 var envPath = Path.Combine(dataRoot, "server.env");
 var logPath = Path.Combine(dataRoot, "server.log");
 
@@ -21,7 +26,6 @@ if (!File.Exists(nodePath) || !File.Exists(serverEntry))
     return 2;
 }
 
-Directory.CreateDirectory(dataRoot);
 EnsureAuthSecret(envPath);
 var portText = Environment.GetEnvironmentVariable("HEMASCORE_PORT");
 if (!int.TryParse(portText, out var port)) port = defaultPort;
@@ -128,6 +132,8 @@ try
     Console.WriteLine($"Allow inbound TCP {port} on the Windows Private network profile if phones cannot connect.");
     Console.WriteLine("Do not configure public router port forwarding. Press Ctrl+C to stop the server.");
 
+    await CreateFirstAdminIfNeeded(nodePath, serverRoot, envPath, dataRoot);
+
     try
     {
         if (Environment.GetEnvironmentVariable("HEMASCORE_NO_BROWSER") != "1")
@@ -182,6 +188,71 @@ catch (Exception error)
         }
     }
     return 1;
+}
+
+static string? UnpackPayload(string dataRoot)
+{
+    using var payload = typeof(Program).Assembly.GetManifestResourceStream("payload.zip");
+    if (payload is null) return null;
+    var hash = Convert.ToHexString(SHA256.HashData(payload))[..16].ToLowerInvariant();
+    var appsRoot = Path.Combine(dataRoot, "app");
+    var target = Path.Combine(appsRoot, hash);
+    if (!File.Exists(Path.Combine(target, ".complete")))
+    {
+        Console.WriteLine("First start of this version: unpacking HEMA Score Keeper (this takes a moment)...");
+        var temp = Path.Combine(appsRoot, $".{hash}-{Environment.ProcessId}");
+        if (Directory.Exists(temp)) Directory.Delete(temp, true);
+        Directory.CreateDirectory(temp);
+        payload.Position = 0;
+        System.IO.Compression.ZipFile.ExtractToDirectory(payload, temp);
+        File.WriteAllText(Path.Combine(temp, ".complete"), DateTimeOffset.Now.ToString("O"));
+        if (Directory.Exists(target)) Directory.Delete(target, true);
+        Directory.Move(temp, target);
+    }
+    // Older unpacked versions are no longer needed (data lives outside app\).
+    foreach (var old in Directory.GetDirectories(appsRoot).Where((dir) => !string.Equals(dir, target, StringComparison.OrdinalIgnoreCase)))
+    {
+        try { Directory.Delete(old, true); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+    return target;
+}
+
+static async Task CreateFirstAdminIfNeeded(string nodePath, string serverRoot, string envPath, string dataRoot)
+{
+    var marker = Path.Combine(dataRoot, "admin-created.txt");
+    if (File.Exists(marker) || Console.IsInputRedirected) return;
+    Console.WriteLine();
+    Console.WriteLine("First start: create the administrator account for signing in to the apps.");
+    Console.WriteLine("(Press Enter without a username to skip; you will be asked again next time.)");
+    Console.Write("Username: ");
+    var username = Console.ReadLine()?.Trim();
+    if (string.IsNullOrEmpty(username)) return;
+    Console.Write("Full name: ");
+    var name = Console.ReadLine()?.Trim();
+    if (string.IsNullOrEmpty(name)) name = username;
+    using var create = new Process
+    {
+        StartInfo = new ProcessStartInfo { FileName = nodePath, WorkingDirectory = serverRoot, UseShellExecute = false },
+    };
+    create.StartInfo.ArgumentList.Add($"--env-file={envPath}");
+    create.StartInfo.ArgumentList.Add(Path.Combine(serverRoot, "apps", "backend", "scripts", "create-admin.mjs"));
+    create.StartInfo.ArgumentList.Add("--username");
+    create.StartInfo.ArgumentList.Add(username);
+    create.StartInfo.ArgumentList.Add("--name");
+    create.StartInfo.ArgumentList.Add(name);
+    create.StartInfo.Environment["APP_DATA_DIR"] = dataRoot;
+    create.StartInfo.Environment["DATABASE_URL"] = "file:./dev.db";
+    create.Start();
+    await create.WaitForExitAsync();
+    if (create.ExitCode == 0)
+    {
+        File.WriteAllText(marker, $"{username} {DateTimeOffset.Now:O}");
+        Console.WriteLine($"Administrator {username} created. Sign in with it in Event-admin.");
+    }
+    else
+    {
+        Console.Error.WriteLine("The administrator was not created. You will be asked again at the next start.");
+    }
 }
 
 static void EnsureAuthSecret(string envPath)
