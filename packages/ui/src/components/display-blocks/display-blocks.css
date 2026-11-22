@@ -331,28 +331,31 @@
   letter-spacing: 0.14em;
   color: var(--hema-brass, #d4af5e);
 }
+/* Two columns sharing two rows (names, scores): a name on two lines keeps both scores on one line. */
 .result-pair {
-  display: flex;
-  gap: 4cqh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 4cqh;
   width: 100%;
-  justify-content: center;
 }
 .result-side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2em;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  row-gap: 0.2em;
   border-top: 0.12em solid var(--side);
   padding-top: 0.3em;
   min-width: 0;
-  flex: 1;
-  max-width: 45%;
   opacity: 0.7;
 }
 .result-winner {
   opacity: 1;
 }
 .result-name {
+  align-self: end;
+  text-align: center;
   font-family: var(--hema-font-score, "Big Shoulders Display", system-ui, sans-serif);
   font-weight: 800;
   text-transform: uppercase;
@@ -369,7 +372,7 @@
   gap: 1em;
 }
 .blk-result.style-overlay .result-pair {
-  gap: 1em;
+  column-gap: 1em;
 }
 .blk-result.style-overlay .result-score {
   font-size: 1.2em;

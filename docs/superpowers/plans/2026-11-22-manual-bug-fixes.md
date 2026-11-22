@@ -42,6 +42,11 @@ Source: `docs/superpowers/plans/2026-11-21-user-manual.md` ("Finding" and "Open 
   went back after ~15 s (screenshot `display-hall-result.png`).
 - Full checks 2026-11-22 after all commits: `npm run typecheck`, `npm test` (all workspaces, 0 failures), `npm run build`, `npm run test:database-mode:smoke` — all exit 0.
 
+- 2026-11-22 (later): **hall result view alignment fixed** (`display-blocks.css`): the pair is a two-column grid
+  whose sides share two rows (subgrid), so a name that wraps to two lines no longer pushes that side's score down.
+  Checked in Chromium with the real CSS (left name two lines, both scores at the same top) and on the dev stack
+  (Open Steel pool-1 "Bout 5", seeded result cleared to play it; new `display-hall-result.png`).
+
 ### Dev database notes
 
 The DB reset was refused by the agent's permission check, so the screenshots were taken on the existing dev data.
@@ -59,5 +64,4 @@ shoots it, and shoots the colour list. Site rebuilt.
 
 ### Open
 
-- Hall result view: with a two-line name on one side the scores sit at different heights (cosmetic).
 - `event-view` removal (see above).
