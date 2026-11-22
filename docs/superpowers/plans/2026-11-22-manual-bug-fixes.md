@@ -53,6 +53,7 @@ Source: `docs/superpowers/plans/2026-11-21-user-manual.md` ("Finding" and "Open 
   move up/down (orders renumbered 1..n), delete after confirmation; en/nl texts. Backend: `DELETE /arenas/:id`
   silently cascaded (dropped the arena's scheduled phases and stage links, unlinked matches, live rings, screens); it
   now refuses with 409 `ARENA_IN_USE` (`apps/backend/test/arenas.test.ts`). Checked live: deleting Arena A → 409.
+- Full checks after the Arenas work: typecheck, tests (0 failures), build, smoke — all exit 0.
 - **Other `event-view` editors the current Event-admin lacks** (audit of its API calls, not fixed here):
   - Event settings: rename the Event, default ruleset, "All fighters are volunteers" (`updateEvent`).
   - Delete an Event (`deleteEvent`) and delete a tournament (`deleteTournament`).
