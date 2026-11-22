@@ -11,8 +11,8 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <AssemblyName Condition="'$(PayloadZip)' != ''">HemaScoreKeeper</AssemblyName>
   </PropertyGroup>
-  <!-- The single-file build (scripts/package-windows.mjs) passes -p:PayloadZip=<zip of server\ and runtime\>. -->
+  <!-- The single-file build (scripts/package-windows.mjs) passes -p:PayloadZip=<.tar.gz of server\ and runtime\>. -->
   <ItemGroup Condition="'$(PayloadZip)' != ''">
-    <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.zip" />
+    <EmbeddedResource Include="$(PayloadZip)" LogicalName="payload.tar.gz" />
   </ItemGroup>
 </Project>

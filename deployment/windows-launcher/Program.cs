@@ -10,7 +10,7 @@ var dataRoot = string.IsNullOrEmpty(configuredDataRoot)
     : Path.GetFullPath(configuredDataRoot);
 Directory.CreateDirectory(dataRoot);
 // A folder package has server\ and runtime\ next to the launcher. The single-file build carries them as an
-// embedded zip and unpacks it once per version under <data>pp\<hash>; the data itself stays in <data>.
+// embedded .tar.gz and unpacks it once per version under <data>pp\<hash>; the data itself stays in <data>.
 var installRoot = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "server"))
     ? AppContext.BaseDirectory
     : UnpackPayload(dataRoot) ?? AppContext.BaseDirectory;
@@ -192,7 +192,7 @@ catch (Exception error)
 
 static string? UnpackPayload(string dataRoot)
 {
-    using var payload = typeof(Program).Assembly.GetManifestResourceStream("payload.zip");
+    using var payload = typeof(Program).Assembly.GetManifestResourceStream("payload.tar.gz");
     if (payload is null) return null;
     var hash = Convert.ToHexString(SHA256.HashData(payload))[..16].ToLowerInvariant();
     var appsRoot = Path.Combine(dataRoot, "app");
@@ -204,7 +204,10 @@ static string? UnpackPayload(string dataRoot)
         if (Directory.Exists(temp)) Directory.Delete(temp, true);
         Directory.CreateDirectory(temp);
         payload.Position = 0;
-        System.IO.Compression.ZipFile.ExtractToDirectory(payload, temp);
+        using (var gzip = new System.IO.Compression.GZipStream(payload, System.IO.Compression.CompressionMode.Decompress, leaveOpen: true))
+        {
+            System.Formats.Tar.TarFile.ExtractToDirectory(gzip, temp, overwriteFiles: true);
+        }
         File.WriteAllText(Path.Combine(temp, ".complete"), DateTimeOffset.Now.ToString("O"));
         if (Directory.Exists(target)) Directory.Delete(target, true);
         Directory.Move(temp, target);

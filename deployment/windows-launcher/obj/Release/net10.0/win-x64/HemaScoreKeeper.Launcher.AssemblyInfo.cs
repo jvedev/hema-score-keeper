@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("HemaScoreKeeper.Launcher")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bb0d2980e0606cdf2d99efd225ad6f3463ea1136")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+73710d18d213bec9a8e3fcdbeac648d44446670f")]
 [assembly: System.Reflection.AssemblyProductAttribute("HemaScoreKeeper.Launcher")]
 [assembly: System.Reflection.AssemblyTitleAttribute("HemaScoreKeeper.Launcher")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
