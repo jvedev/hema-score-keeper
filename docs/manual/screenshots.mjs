@@ -570,7 +570,46 @@ async function suddenDeath() {
   await hallCtx.close();
 }
 
-const steps = { eventAdmin, displays, federCup, compAdmin, objections, competitionBout, participant, scoreKeeper, liveBout, suddenDeath };
+// ---------------- The result on the hall screen: a short bout ended with End match ----------------
+async function resultFlash() {
+  const links = await screenLinks();
+  const { keeper } = await ringLinks(1, 60);
+  const hallCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, locale: "en-GB" });
+  const hall = await hallCtx.newPage();
+  await hall.goto(links["Ring B scoreboard"]);
+  const ctx = await context(PHONE);
+  const sk = await ctx.newPage();
+  sk.on("dialog", (d) => d.accept());
+  await sk.goto(`${URL.scoreKeeper}/ring/${keeper}`);
+  await signIn(sk, "admin");
+  await sk.waitForTimeout(1000);
+  const take = sk.getByRole("button", { name: "Take this ring" });
+  if (await take.count()) { await take.click(); await sk.waitForTimeout(1000); }
+  for (let i = 0; i < 6 && (await sk.locator("li.ring-bout-running button[data-action=open]").count()); i++) {
+    await sk.locator("li.ring-bout-running button[data-action=open]").first().click();
+    await sk.waitForTimeout(800);
+    await sk.getByRole("button", { name: "End match", exact: true }).click();
+    await sk.waitForTimeout(1500);
+    const back = sk.getByRole("button", { name: "Back to ring" });
+    if (await back.isVisible()) await back.click();
+    await sk.waitForTimeout(800);
+  }
+  await sk.locator("li.ring-bout-pending button[data-action=open]").first().click();
+  await sk.waitForTimeout(1000);
+  await sk.getByRole("button", { name: "Start", exact: true }).click();
+  await sk.getByRole("button", { name: "Hit", exact: true }).click();
+  await sk.locator(".score-options[data-fighter=a] button", { hasText: "3" }).click();
+  await sk.locator(".outcomes button.hit").click();
+  await sk.waitForTimeout(1000);
+  await sk.getByRole("button", { name: "End match", exact: true }).click();
+  await sk.waitForTimeout(1500);
+  for (let i = 0; i < 8 && !(await hall.getByText("Result", { exact: true }).count()); i++) await hall.waitForTimeout(1000);
+  await shot(hall, "display-hall-result", { wait: 200 });
+  await ctx.close();
+  await hallCtx.close();
+}
+
+const steps = { eventAdmin, displays, federCup, compAdmin, objections, competitionBout, participant, scoreKeeper, liveBout, suddenDeath, resultFlash };
 const only = process.env.STEPS ? process.env.STEPS.split(",") : Object.keys(steps);
 try {
   for (const step of only) {

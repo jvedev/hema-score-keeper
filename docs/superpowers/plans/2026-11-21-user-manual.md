@@ -84,8 +84,16 @@ and callouts; `break-before: page` per chapter in the complete manual; images ma
 - Finding: the Event's colour list editor is also only in `event-view`; the arenas topic no longer claims a screen for it.
 - Open / known gaps:
   - Sudden death screenshots added (step `suddenDeath`, run after `liveBout`: 6 s round, tie, **Sudden death** button).
-  - No screenshot of the hall screen's result flash: after End match the hall screen kept showing the bout at 0:00
-    (up to 8 s), never a "Result" view. Possibly the result flash doesn't trigger; worth an acceptance check (part A).
+  - No screenshot of the hall screen's result flash, because of a **suspected app bug** (2026-11-22, not fixed,
+    app code untouched): on Arena B, pool-2 bout 1 (Elena vs Floris) was scored in the score-keeper with a hit (2–0),
+    a warning with a point deduction, a Timeout + Continue, time up, then **End match**. The server refused the
+    finish ("1/2 refused by the server"); the ring list showed the bout Done for a moment, then Running 2–0 again,
+    also after later End match attempts (the `resultFlash` step retries it). `GET /api/v1/live-rings/:id/bouts` keeps
+    it `RUNNING` without `finishedAt`. Because the arena has a running bout, `ringStateOf()` in
+    `apps/backend/src/displays/display-data.ts` never returns ENDED, so screens never show the result, and the hall
+    screen keeps showing that old bout. Bouts with only hits (or a sudden-death hit) finish normally. The 4xx is not
+    logged by the backend. Next: reproduce with the API (start, exchange, warning with deduction, timeout,
+    continue, finish) and read the refusal message. The step `resultFlash` takes the shot once this works.
   - Ruleset editor screenshot added (2026-11-22).
   - Tournament overview counts "16 volunteers" for Feder Cup fighters entered as FIGHTER (looks like an app bug;
     not investigated).
