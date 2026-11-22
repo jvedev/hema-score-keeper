@@ -456,6 +456,28 @@ describe("database-mode tournament activation and projection", () => {
     expect(await ctx.database.selectFrom("Exchange").select("id").where("matchId", "=", "pool-match-a").execute()).toEqual([]);
   });
 
+  it("projects a match that already has a result outside live scoring as a done bout, not a playable one", async () => {
+    // Regression: the dev seed and the manual's demo gave pool matches a result before live scoring was activated.
+    // Their bouts were offered to the score-keeper, and End match was then refused ("already has a result").
+    await ctx.database.updateTable("Match").set({ scoreA: 4, scoreB: 1, winnerEntryId: "entry-a" }).where("id", "=", "pool-match-a").execute();
+    await ctx.database.insertInto("Exchange").values({ id: "seeded-exchange", matchId: "pool-match-a", scoreA: 4, scoreB: 1, details: "{}" }).execute();
+    expect((await activate()).statusCode).toBe(200);
+    const decided = await ctx.database.selectFrom("LiveBout").select(["id", "status", "finishedAt"])
+      .where("sourceMatchId", "=", "pool-match-a").executeTakeFirstOrThrow();
+    expect(decided).toMatchObject({ status: "DONE", finishedAt: null });
+    expect(await ctx.database.selectFrom("LiveBout").select("status").where("sourceMatchId", "=", "final-match").executeTakeFirst())
+      .toEqual({ status: "PENDING" });
+
+    // A result entered before a later projection also closes a bout that was not started yet.
+    await ctx.database.updateTable("Match").set({ scoreA: 3, scoreB: 0, winnerEntryId: "entry-a" }).where("id", "=", "final-match").execute();
+    expect((await project()).statusCode).toBe(200);
+    expect(await ctx.database.selectFrom("LiveBout").select("status").where("sourceMatchId", "=", "final-match").executeTakeFirst())
+      .toEqual({ status: "DONE" });
+    // The external result is left as it was.
+    expect(await ctx.database.selectFrom("Match").select(["scoreA", "scoreB"]).where("id", "=", "pool-match-a").executeTakeFirst())
+      .toEqual({ scoreA: 4, scoreB: 1 });
+  });
+
   it("rolls back a correction if projecting the Event-admin exchange rows fails", async () => {
     await activate();
     expect((await scoreAndFinish("pool-match-a", [

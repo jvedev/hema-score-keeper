@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BackendDatabase, DbExecutor } from "../db.js";
+import { sql } from "kysely";
 import { HttpError } from "../http.js";
 import { newKeeperToken } from "./ring-keeper.js";
 
@@ -37,6 +38,8 @@ interface MatchSource {
   entryBKind: string | null;
   entryBSeed: number | null;
   entryBTournamentId: string | null;
+  /** 1 when the match already has a score, winner or exchanges (entered in Event-admin, or a projected live result). */
+  hasResult: number;
 }
 
 interface ProjectedBout extends MatchSource {
@@ -269,6 +272,8 @@ async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Pr
       "EntryB.kind as entryBKind",
       "EntryB.seed as entryBSeed",
       "EntryB.tournamentId as entryBTournamentId",
+      sql<number>`(CASE WHEN "Match"."scoreA" IS NOT NULL OR "Match"."scoreB" IS NOT NULL OR "Match"."winnerEntryId" IS NOT NULL
+        OR EXISTS (SELECT 1 FROM "Exchange" WHERE "Exchange"."matchId" = "Match"."id") THEN 1 ELSE 0 END)`.as("hasResult"),
     ])
     .where("Stage.tournamentId", "=", tournamentId)
     .execute();
@@ -542,6 +547,11 @@ async function reconcileBouts(
         fighterRightId: source.fighterRightId,
         sourceScheduleSignature: signature,
       }).where("id", "=", current.id).execute();
+      if (source.hasResult === 1 && current.status === "PENDING" && current.sourceResultSignature === null) {
+        if (!(await executor.selectFrom("LiveExchange").select("id").where("boutId", "=", current.id).executeTakeFirst())) {
+          await executor.updateTable("LiveBout").set({ status: "DONE" }).where("id", "=", current.id).execute();
+        }
+      }
       continue;
     }
     await executor.insertInto("LiveBout").values({
@@ -556,7 +566,10 @@ async function reconcileBouts(
       fighterRight: source.entryBName ?? "",
       fighterLeftId: source.fighterLeftId,
       fighterRightId: source.fighterRightId,
-      status: "PENDING",
+      // A match that was decided outside live scoring (e.g. entered in Event-admin) is not offered as a playable bout:
+      // finishing it live would be refused because the match already has a result. finishedAt stays empty, so
+      // screens don't show it as a just-ended bout.
+      status: source.hasResult === 1 ? "DONE" : "PENDING",
       startedAt: null,
       finishedAt: null,
       clockUpdatedAt: null,
