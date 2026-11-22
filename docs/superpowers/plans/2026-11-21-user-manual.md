@@ -79,12 +79,14 @@ and callouts; `break-before: page` per chapter in the complete manual; images ma
   fighters and one waiting for the referee. All 50+ screenshots retaken on that clean data, including the new ones:
   bracket, finished pools, Feder overview, Needs you, objection review + chat, participant To do and bout chat,
   score-keeper start screen, competition-bout form, Bout finished approval.
-- Finding: the current Event-admin has **no ring-rules editor** (the form exists only in the unused `event-view`
+- 2026-11-22: the app bugs below are fixed or explained in `docs/superpowers/plans/2026-11-22-manual-bug-fixes.md`
+  (End match refusal, ring-rules editor, colour-list editor, volunteer count); the result flash screenshot is taken.
+- Finding (fixed 2026-11-22): the current Event-admin had **no ring-rules editor** (the form exists only in the unused `event-view`
   component); the topic now says so. The screenshot script sets a 15 s round through the API for the live bout.
-- Finding: the Event's colour list editor is also only in `event-view`; the arenas topic no longer claims a screen for it.
+- Finding (fixed 2026-11-22): the Event's colour list editor was also only in `event-view`; the arenas topic no longer claims a screen for it.
 - Open / known gaps:
   - Sudden death screenshots added (step `suddenDeath`, run after `liveBout`: 6 s round, tie, **Sudden death** button).
-  - No screenshot of the hall screen's result flash, because of a **suspected app bug** (2026-11-22, not fixed,
+  - (Fixed 2026-11-22, see the bug-fix plan: the match already had a seeded result.) No screenshot of the hall screen's result flash, because of a **suspected app bug** (2026-11-22, not fixed,
     app code untouched): on Arena B, pool-2 bout 1 (Elena vs Floris) was scored in the score-keeper with a hit (2–0),
     a warning with a point deduction, a Timeout + Continue, time up, then **End match**. The server refused the
     finish ("1/2 refused by the server"); the ring list showed the bout Done for a moment, then Running 2–0 again,
@@ -95,8 +97,8 @@ and callouts; `break-before: page` per chapter in the complete manual; images ma
     logged by the backend. Next: reproduce with the API (start, exchange, warning with deduction, timeout,
     continue, finish) and read the refusal message. The step `resultFlash` takes the shot once this works.
   - Ruleset editor screenshot added (2026-11-22).
-  - Tournament overview counts "16 volunteers" for Feder Cup fighters entered as FIGHTER (looks like an app bug;
-    not investigated).
+  - Tournament overview counts "16 volunteers" for Feder Cup fighters entered as FIGHTER: not a bug, the Event has
+    "All fighters are volunteers" on (see the bug-fix plan).
   - The printed table of contents has no page numbers (Chrome lacks `target-counter`).
   - `/manual/` is not part of the Windows package / `build:deployment`.
   - Dutch: structure ready, no translations yet.

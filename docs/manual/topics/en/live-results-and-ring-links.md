@@ -2,7 +2,7 @@
 title: Live scoring and ring links
 part: tournament
 manuals: organiser, table, event-admin, score-keeper
-summary: Switch on live scoring, hand out table links per ring, see the ring rules, set colours and scoreboard settings, and correct results.
+summary: Switch on live scoring, hand out table links per ring, set the ring rules, set colours and scoreboard settings, and correct results.
 ---
 The **Live results** tab connects the tournament to the tables. Each arena with planned bouts becomes a **ring**.
 
@@ -11,6 +11,8 @@ The **Live results** tab connects the tournament to the tables. Each arena with 
 ## Switch on live scoring
 
 Press **Activate live tournament** and confirm. This cannot be undone. The status then reads **Live active** with the number of rings and bouts.
+
+A match that already has a result (entered in Event-admin before live scoring started) becomes a **Done** bout: the tables do not offer it, and its result stays as it was.
 
 ## Rings and links
 
@@ -24,9 +26,16 @@ For every ring:
 
 ## Ring rules
 
-The tables score with the live tournament's **ring rules**: round time (3 minutes by default), the points a hit can score (1, 2, 3), the warnings and their penalties, maximum doubles, point cap, rounds with breaks, extensions on a tie and sudden death. A table picks up a change when it opens its next bout.
+The tables score with the live tournament's **ring rules**, set in the **Ring rules** form on this tab:
 
-> **Note:** The current Event-admin has no screen for changing the ring rules; they start from the defaults when live scoring is activated.
+- **Round time** in seconds (3 minutes by default) and the **points a hit can score** (e.g. `1, 2, 3`).
+- **Max doubles** and **point cap per round** (0 = no limit), and the **last-exchange window**.
+- **Rounds** (best of; 1 = no rounds) with the **break** between them, and whether overtime comes after **the last round only** or every round.
+- **Extensions on a tie**, their length, and **sudden death after the extensions**.
+
+Press **Save rules**. Values outside the allowed range are marked and nothing is saved. A table picks up a change when it opens its next bout. Warnings and their penalties come from the defaults.
+
+![The Ring rules form on the Live results tab.](screenshots/ea-ring-rules.png)
 
 ## Live results
 

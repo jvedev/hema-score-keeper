@@ -1,0 +1,63 @@
+# Bug fixes found while making the user manual (2026-11-22)
+
+Source: `docs/superpowers/plans/2026-11-21-user-manual.md` ("Finding" and "Open / known gaps"). Branch `jetbrains-ai`.
+
+## Status / next
+
+| # | Bug | Outcome | Commit |
+|---|---|---|---|
+| 1 | End match refused after a live bout (hit, warning with deduction, Timeout + Continue, time up) | **Fixed.** Not the warning/timeout: the refusal was `409 The Event-admin match already has a result outside live scoring.` The dev seed gives Arena B pool-2 match 1 (and all of pool 1) a result before live scoring starts; the projection still offered those bouts as playable. | `515f038` |
+| 2 | Pool bouts with results cannot be finished live | **Fixed with #1** (same cause). | `515f038` |
+| 3 | No ring-rules editor in the current Event-admin | **Added** on the tournament's **Live results** tab (form + layout fix). | `ede8d81`, `7175a4d` |
+| 4 | No Event colour-list editor | **Added** as the **Fighter colours** section on the Event page. | `9a0b729` |
+| 5 | "16 volunteers" for the Feder Cup's 16 fighters | **Not a bug**, explained and locked in with a test. | `80ae570` |
+
+### Decisions
+
+- **#1/#2: fix in the projection, not (only) the seed.** `projectDatabaseTournament` now gives a match with a score,
+  winner or exchanges a `DONE` bout (`finishedAt` empty so screens don't flash it as just ended), and a later projection
+  closes an unstarted bout whose match got a result meanwhile. The external result is left as it is. The seed keeps
+  its results: finished pools are useful demo data, and an organiser may enter results by hand before going live, so
+  the app has to handle it anyway. Test: `apps/backend/test/database-mode.test.ts` ("projects a match that already
+  has a result outside live scoring as a done bout").
+- **#5:** the seeded Event has **All fighters are volunteers** on, so `POST /entries` stores a FIGHTER entry as BOTH
+  (`apps/backend/src/server.ts`). The overview counts entries that are not FIGHTER-only, which is right. Test in
+  `apps/backend/test/event-admin-journey.test.ts`.
+- **#3/#4:** the form helpers moved from `event-view` to `packages/ui/src/admin-forms/` (`ring-rules-form.ts`,
+  `event-colors.ts`, with their tests). The ring-rules form checks input with the same ranges as the server
+  (`ringRulesProblems`) before `PUT /live-tournaments/:id/rules`. The colour editor uses the colour API routes.
+- **`event-view` is not removed.** It is never rendered (no `<event-view>` anywhere), but
+  `apps/event-admin/src/main.ts` still imports `@hema/ui/event-view`, and that import loads the global
+  `event-view-app.css` (body, select, button, `#app` styles) into the Event-admin shell. Removing it needs those
+  styles checked/moved first; until then it is dead UI code, not a dead import.
+
+### Verified
+
+- Backend tests for live/database mode, entries; UI tests for the workspace (ring rules: load, save with PUT,
+  invalid input refused before the server), the Event page (colour list render, add, move, refusal message).
+- On the running dev stack (old backend first, then restarted on the fix): the old code reproduced the 409 on a
+  Feder Cup pool bout; after the restart a re-projection turned every decided bout into Done, and a bout with a hit,
+  a warning with deduction, timeout on/off and finish returned 200 and is Done.
+- Hall screen result view: a hall screen on Arena A showed state `ENDED` and **Result** right after End match and
+  went back after ~15 s (screenshot `display-hall-result.png`).
+- Full checks: see the last line below.
+
+### Dev database notes
+
+The DB reset was refused by the agent's permission check, so the screenshots were taken on the existing dev data.
+To get there, the dev DB was changed for testing (allowed): the two bouts stuck RUNNING by the old bug were set DONE,
+Feder Cup live scoring was activated and two of its bouts were played, a hall screen "Arena A screen" was added, and
+the seeded result of Open Steel pool-1 match "Bout 1" was cleared to play it live. A `npm run backend:db:reset` +
+`node docs/manual/demo-data.mjs` gives clean data again (the `liveBout`/`resultFlash` steps then work as written).
+
+### Manual
+
+Topics updated: `live-results-and-ring-links` (ring rules form, decided matches become Done), `event-arenas`
+(Fighter colours section), `hall-scoreboard` (result screenshot). New screenshots: `ea-ring-rules`,
+`ea-event-colors`, `display-hall-result`. `screenshots.mjs` now sets the round time through the Ring rules form and
+shoots it, and shoots the colour list. Site rebuilt.
+
+### Open
+
+- Hall result view: with a two-line name on one side the scores sit at different heights (cosmetic).
+- `event-view` removal (see above).

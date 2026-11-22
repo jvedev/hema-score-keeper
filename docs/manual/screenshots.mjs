@@ -99,6 +99,7 @@ async function eventAdmin() {
   await page.waitForLoadState("networkidle");
   const eventUrl = page.url();
   await shot(page, "ea-event-overview");
+  await shot(page, "ea-event-colors", { element: ".event-colors" });
   await page.goto(`${eventUrl}/planning`);
   await page.waitForLoadState("networkidle");
   await shot(page, "ea-planning", { fullPage: true });
@@ -171,7 +172,7 @@ async function displays() {
 }
 
 /** The table (keeper) link of a ring, read from the tournament's Live results tab. */
-async function ringLinks(ringIndex = 1, roundSeconds, format = {}) {
+async function ringLinks(ringIndex = 1, roundSeconds, format = {}, options = {}) {
   const ctx = await context();
   const page = await ctx.newPage();
   const urls = await eventUrls(page);
@@ -188,11 +189,15 @@ async function ringLinks(ringIndex = 1, roundSeconds, format = {}) {
     await page.locator('a:has-text("Table keeper link")').first().waitFor({ timeout: 10000 });
   }
   if (roundSeconds) {
-    // The ring rules have no editor in the current Event-admin: set the round time through the API.
-    const { accessToken } = await apiLogin("admin");
-    const { liveTournamentId: id } = await api(`/api/v1/tournaments/${urls.tournamentUrl.split("/").pop()}/live`, accessToken);
-    const { rules } = await api(`/api/v1/live-tournaments/${id}`, accessToken);
-    await api(`/api/v1/live-tournaments/${id}/rules`, accessToken, { method: "PUT", body: JSON.stringify({ ...rules, maxDurationSeconds: roundSeconds, format: { ...rules.format, ...format } }) });
+    // Set the round time (and any format options) in the Ring rules form on the Live results tab.
+    const form = page.locator("form.live-ring-rules");
+    await form.waitFor({ timeout: 6000 });
+    await form.locator("[name=maxDurationSeconds]").fill(String(roundSeconds));
+    if (format.extensions !== undefined) await form.locator("[name=extensions]").fill(String(format.extensions));
+    if (format.suddenDeath !== undefined) await form.locator("[name=suddenDeath]").setChecked(format.suddenDeath);
+    await form.getByRole("button", { name: "Save rules" }).click();
+    await form.getByText("Rules saved.").waitFor({ timeout: 5000 });
+    if (options.shot) await shot(page, "ea-ring-rules", { element: "form.live-ring-rules" });
   }
   const keeper = await page.locator('a:has-text("Table keeper link")').nth(ringIndex).getAttribute("href");
   const scoreboard = await page.locator('a:has-text("Scoreboard link")').nth(ringIndex).getAttribute("href");
@@ -241,7 +246,7 @@ async function screenLinks() {
 // ---------------- A live bout: score-keeper + hall screen + OBS overlay ----------------
 async function liveBout() {
   const links = await screenLinks();
-  const { keeper } = await ringLinks(1, 15);
+  const { keeper } = await ringLinks(1, 15, {}, { shot: true });
   const hallCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, locale: "en-GB" });
   const hall = await hallCtx.newPage();
   const overlay = await hallCtx.newPage();
