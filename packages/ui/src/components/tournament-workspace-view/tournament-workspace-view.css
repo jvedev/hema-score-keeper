@@ -1029,7 +1029,8 @@ form[data-form].plan-form .form-error {
 }
 
 /* Ring rules (Live results tab): what the tables score with. */
-.live-ring-rules {
+form[data-form].live-ring-rules {
+  align-items: stretch;
   border: 1px solid var(--admin-line);
   border-radius: var(--admin-radius);
   background: var(--admin-surface);
@@ -1052,7 +1053,7 @@ form[data-form].plan-form .form-error {
   gap: 0.75rem 1rem;
   align-items: end;
 }
-.live-ring-rules .field {
+form[data-form].live-ring-rules .field {
   display: grid;
   gap: 0.25rem;
   font-size: 0.9rem;
@@ -1066,8 +1067,9 @@ form[data-form].plan-form .form-error {
   border-color: var(--admin-danger);
   outline: 1px solid var(--admin-danger);
 }
-.live-ring-rules .checkbox-field {
+form[data-form].live-ring-rules .checkbox-field {
   display: flex;
+  flex-direction: row;
   gap: 0.5rem;
   align-items: center;
 }
@@ -1079,5 +1081,11 @@ form[data-form].plan-form .form-error {
   color: var(--admin-danger);
 }
 .live-ring-rules .live-ring-error p {
+  margin: 0;
+}
+form[data-form].live-ring-rules .checkbox-field input {
+  min-width: 0;
+  width: auto;
+  flex: none;
   margin: 0;
 }
