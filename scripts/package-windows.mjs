@@ -146,7 +146,7 @@ try {
 
   // One file to send: the launcher with server\ and runtime\ embedded as a zip; it unpacks them per user on first run.
   const payloadZip = path.join(stagingRoot, "payload.tar.gz");
-  await run(path.join(process.env.SystemRoot ?? "C:/Windows", "System32", "tar.exe"), ["-c", "-z", "-f", payloadZip, "server", "runtime"], stagingRoot);
+  await writeTarGz(payloadZip, stagingRoot, ["server", "runtime"]);
   const singleOut = path.join(stagingRoot, "single-file");
   await run(
     "dotnet",
@@ -367,6 +367,75 @@ ${output}`, { cause: error });
     await rm(lonely, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
     await rm(tempData, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   }
+}
+
+/**
+ * Writes a gzip'd tar of the given folders (relative to root), following links and junctions (npm's file:
+ * dependencies are junctions, which Windows' tar.exe crashes on). PAX headers carry long paths.
+ */
+async function writeTarGz(target, root, folders) {
+  const { createWriteStream } = await import("node:fs");
+  const { readdir, stat, readFile: read } = await import("node:fs/promises");
+  const { createGzip } = await import("node:zlib");
+  const gzip = createGzip({ level: 6 });
+  const done = new Promise((resolve, reject) => {
+    const out = createWriteStream(target);
+    out.on("finish", resolve).on("error", reject);
+    gzip.on("error", reject).pipe(out);
+  });
+  const write = (chunk) => (gzip.write(chunk) ? Promise.resolve() : new Promise((r) => gzip.once("drain", r)));
+  const NUL = String.fromCharCode(0);
+  const header = (name, size, type) => {
+    const block = Buffer.alloc(512);
+    block.write(name.slice(0, 99), 0, "utf8");
+    block.write((type === "5" ? "0000755" : "0000644") + NUL, 100);
+    block.write("0000000" + NUL, 108);
+    block.write("0000000" + NUL, 116);
+    block.write(size.toString(8).padStart(11, "0") + NUL, 124);
+    block.write(Math.floor(Date.now() / 1000).toString(8).padStart(11, "0") + NUL, 136);
+    block.write("        ", 148);
+    block.write(type, 156);
+    block.write("ustar" + NUL + "00", 257);
+    let sum = 0;
+    for (const byte of block) sum += byte;
+    block.write(sum.toString(8).padStart(6, "0") + NUL + " ", 148);
+    return block;
+  };
+  const pad = (size) => Buffer.alloc((512 - (size % 512)) % 512);
+  const entry = async (name, data, type) => {
+    if (Buffer.byteLength(name) > 99) {
+      const record = (value) => {
+        const body = ` path=${value}\n`;
+        let length = Buffer.byteLength(body) + 1;
+        while (`${length}${body}`.length !== length) length = `${length}${body}`.length;
+        return `${length}${body}`;
+      };
+      const pax = Buffer.from(record(name));
+      await write(header("PaxHeader", pax.length, "x"));
+      await write(pax);
+      await write(pad(pax.length));
+    }
+    await write(header(name, data.length, type));
+    if (data.length) {
+      await write(data);
+      await write(pad(data.length));
+    }
+  };
+  const walk = async (relative) => {
+    const full = path.join(root, relative);
+    const info = await stat(full); // follows links and junctions
+    const name = relative.split(path.sep).join("/");
+    if (info.isDirectory()) {
+      await entry(`${name}/`, Buffer.alloc(0), "5");
+      for (const child of await readdir(full)) await walk(path.join(relative, child));
+    } else if (info.isFile()) {
+      await entry(name, await read(full), "0");
+    }
+  };
+  for (const folder of folders) await walk(folder);
+  await write(Buffer.alloc(1024));
+  gzip.end();
+  await done;
 }
 
 async function readAuthSecret(envPath) {
