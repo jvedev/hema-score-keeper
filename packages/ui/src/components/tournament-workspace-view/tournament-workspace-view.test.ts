@@ -169,6 +169,12 @@ describe("tournament-workspace-view", () => {
     expect($("[data-action='add-bulk']")).not.toBeNull();
   });
 
+  it("puts the focus in the first field of the entry form when editing starts", () => {
+    view.activeTab = "participants";
+    $("[data-action='edit-entry'][data-id='e1']")!.click();
+    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='username']"));
+  });
+
   it("edits an entry's role and seed and refreshes the tournament", async () => {
     const updated = structuredClone(mockEvent);
     updated.tournaments[0]!.entries[0]!.kind = "BOTH";

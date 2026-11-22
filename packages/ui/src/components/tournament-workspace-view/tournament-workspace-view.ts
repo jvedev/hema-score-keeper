@@ -330,6 +330,8 @@ export class TournamentWorkspaceView extends BaseComponent {
           };
           this.#entryError = null;
           this.renderView();
+          // The form opens above the list; focusing its first field also scrolls it into view.
+          this.root.querySelector<HTMLInputElement>("form[data-form='edit-entry'] input[name='username']")?.focus();
         }
       } else if (action === "cancel-edit-entry" && !this.#savingEntry) {
         this.#editEntry = null;
