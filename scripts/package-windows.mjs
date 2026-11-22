@@ -146,7 +146,7 @@ try {
 
   // One file to send: the launcher with server\ and runtime\ embedded as a zip; it unpacks them per user on first run.
   const payloadZip = path.join(stagingRoot, "payload.zip");
-  await run(path.join(process.env.SystemRoot ?? "C:\Windows", "System32", "tar.exe"), ["-a", "-c", "-f", payloadZip, "server", "runtime"], stagingRoot);
+  await run(path.join(process.env.SystemRoot ?? "C:/Windows", "System32", "tar.exe"), ["-a", "-c", "-f", payloadZip, "server", "runtime"], stagingRoot);
   const singleOut = path.join(stagingRoot, "single-file");
   await run(
     "dotnet",
