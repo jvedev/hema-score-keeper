@@ -1678,7 +1678,7 @@ export class TournamentWorkspaceView extends BaseComponent {
     const options = levels
       .map((level) => `<label class="skill-level"><input type="radio" name="${name}" value="${level}" ${selected === level.toString() ? "checked" : ""} ${disabled} /> ${level}</label>`)
       .join("");
-    return `<span class="skill-rating-line">${escapeHtml(label)}: ${options}</span>`;
+    return `<span class="skill-rating-line" role="radiogroup" aria-label="${escapeHtml(label)}"><span class="skill-rating-label">${escapeHtml(label)}</span>${options}</span>`;
   }
 
   private renderParticipantsTab(tournament: ApiTournament): string {

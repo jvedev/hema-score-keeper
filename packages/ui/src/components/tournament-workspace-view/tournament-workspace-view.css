@@ -304,12 +304,34 @@ form[data-form] textarea:focus {
   color: var(--admin-text);
 }
 
+/* One skill per line: a fixed-width label cell, then the levels 0–5 as compact radio + number pairs. */
 .skill-rating-line {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 5.5rem repeat(6, 2.75rem);
   align-items: center;
-  gap: 0.25rem;
+  flex-basis: 100%;
   font-size: 0.875rem;
   color: var(--admin-text);
+}
+
+.skill-rating-label {
+  font-weight: 500;
+}
+
+/* The generic form rules make labels columns and inputs 8rem wide; radios and checkboxes stay compact. */
+form[data-form] label.skill-level,
+form[data-form] label.flag-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+form[data-form] .skill-level input,
+form[data-form] .flag-option input {
+  min-width: 0;
+  width: auto;
+  padding: 0;
+  margin: 0;
 }
 
 .person-editor-scope-note {
