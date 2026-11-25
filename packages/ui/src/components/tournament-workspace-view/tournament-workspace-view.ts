@@ -2673,19 +2673,40 @@ export class TournamentWorkspaceView extends BaseComponent {
     this.renderView();
     const current = () => this.#tournamentId === tournamentId;
     try {
+      const exchanges = [];
+      if (left !== 0) {
+        exchanges.push({
+          clientExchangeId: crypto.randomUUID(),
+          kind: (left < 0 ? "DEDUCTION" : "EXCHANGE") as "EXCHANGE" | "DEDUCTION",
+          leftPoints: left,
+          rightPoints: 0,
+          firstScorer: (left > 0 ? "LEFT" : null) as "LEFT" | "RIGHT" | null,
+          round: 1,
+        });
+      }
+      if (right !== 0) {
+        exchanges.push({
+          clientExchangeId: crypto.randomUUID(),
+          kind: (right < 0 ? "DEDUCTION" : "EXCHANGE") as "EXCHANGE" | "DEDUCTION",
+          leftPoints: 0,
+          rightPoints: right,
+          firstScorer: (right > 0 ? "RIGHT" : null) as "LEFT" | "RIGHT" | null,
+          round: 1,
+        });
+      }
+      if (exchanges.length === 0) {
+        exchanges.push({
+          clientExchangeId: crypto.randomUUID(),
+          kind: "EXCHANGE",
+          leftPoints: 0,
+          rightPoints: 0,
+          firstScorer: null,
+          round: 1,
+        });
+      }
+
       const api = createApiClient();
-      await api.correctDatabaseLiveResult(resultId, {
-        exchanges: [
-          {
-            clientExchangeId: crypto.randomUUID(),
-            kind: "EXCHANGE",
-            leftPoints: left,
-            rightPoints: right,
-            firstScorer: null,
-            round: 1,
-          },
-        ],
-      });
+      await api.correctDatabaseLiveResult(resultId, { exchanges: exchanges as any });
       if (current()) {
         this.#showingCorrectionModal = false;
         this.#correctingResultId = null;

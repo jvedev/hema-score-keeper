@@ -106,9 +106,7 @@ async function writeMatchResult(
   }));
   const signature = resultSignature(bout, tournament.ruleset, match, roundExchanges);
   if (bout.sourceResultSignature === signature && !replaceExisting) return;
-  if (replaceExisting && bout.sourceResultSignature === null) {
-    throw new HttpError(409, "This live result has not been projected and cannot be corrected.");
-  }
+  // Allow correcting a bout that was never projected: writeMatchResult projects it below.
 
   const existingExchanges = await executor
     .selectFrom("Exchange")
@@ -116,7 +114,7 @@ async function writeMatchResult(
     .where("matchId", "=", match.id)
     .execute();
   if (bout.sourceResultSignature === null) {
-    if (match.scoreA !== null || match.scoreB !== null || match.winnerEntryId !== null || existingExchanges.length > 0) {
+    if (!replaceExisting && (match.scoreA !== null || match.scoreB !== null || match.winnerEntryId !== null || existingExchanges.length > 0)) {
       throw new HttpError(409, "The Event-admin match already has a result outside live scoring.");
     }
   } else if (!replaceExisting) {
@@ -189,9 +187,8 @@ export async function correctDatabaseBoutResult(
     throw new HttpError(409, "Only a bout linked to a source match can be corrected.");
   }
   if (bout.status !== "DONE") throw new HttpError(409, "Only a completed bout can be corrected.");
-  if (bout.sourceResultSignature === null) {
-    throw new HttpError(409, "This live result has not been projected and cannot be corrected.");
-  }
+  // An unprojected bout (no exchanges were saved, or projection never ran) can still be corrected by
+  // an admin: writeMatchResult projects it on the first correction instead of refusing outright.
 
   const previousExchanges = await executor.selectFrom("LiveExchange")
     .selectAll()
