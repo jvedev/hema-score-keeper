@@ -1,6 +1,12 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+function writePrefixed(stream, prefix, chunk) {
+  const text = prefix + chunk.toString().replace(/\n/g, "\n" + prefix);
+  stream.write(text.endsWith(prefix) ? text.slice(0, -prefix.length) : text);
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -16,12 +22,8 @@ function run(label, command, args, options = {}) {
     stdio: ["inherit", "pipe", "pipe"],
   });
   const prefix = `[${label}] `;
-  const writePrefixed = (stream, chunk) => {
-    const text = prefix + chunk.toString().replace(/\n/g, "\n" + prefix);
-    stream.write(text.endsWith(prefix) ? text.slice(0, -prefix.length) : text);
-  };
-  child.stdout.on("data", (chunk) => writePrefixed(process.stdout, chunk));
-  child.stderr.on("data", (chunk) => writePrefixed(process.stderr, chunk));
+  child.stdout.on("data", (chunk) => writePrefixed(process.stdout, prefix, chunk));
+  child.stderr.on("data", (chunk) => writePrefixed(process.stderr, prefix, chunk));
   child.on("exit", (code) => {
     if (!shuttingDown) {
       console.error(`${prefix}exited with code ${code}`);
@@ -61,16 +63,42 @@ build.on("exit", (code) => {
   // Watch TypeScript and rebuild on change.
   run("backend:tsc", npm, ["exec", "--", "tsc", "-w", "-p", "tsconfig.json"], { cwd: backendDir });
 
-  // Restart the server automatically when dist changes.
-  run("backend", process.execPath, ["--watch", "dist/server.js"], {
-    cwd: backendDir,
-    env: {
-      APP_DATA_DIR: path.join(backendDir, "data"),
-      DATABASE_URL: "file:./dev.db",
-      HOST: "0.0.0.0",
-      PORT: "3001",
-      NODE_ENV: "development",
-    },
+  // Restart the server automatically when dist/server.js changes.
+  const serverEnv = {
+    APP_DATA_DIR: path.join(backendDir, "data"),
+    DATABASE_URL: "file:./dev.db",
+    HOST: "localhost",
+    PORT: "3001",
+    NODE_ENV: "development",
+  };
+  let backendProc = null;
+  let backendRestartTimer = null;
+  const startBackend = () => {
+    if (backendProc) {
+      try { backendProc.kill(); } catch { /* ignore */ }
+      backendProc = null;
+    }
+    backendProc = spawn(process.execPath, ["dist/server.js"], {
+      cwd: backendDir,
+      env: { ...process.env, ...serverEnv },
+      shell: false,
+      stdio: ["inherit", "pipe", "pipe"],
+    });
+    const prefix = "[backend] ";
+    backendProc.stdout.on("data", (chunk) => writePrefixed(process.stdout, prefix, chunk));
+    backendProc.stderr.on("data", (chunk) => writePrefixed(process.stderr, prefix, chunk));
+    backendProc.on("exit", (code) => {
+      if (!shuttingDown) console.error(`${prefix}exited with code ${code}`);
+    });
+    children.push(backendProc);
+  };
+  startBackend();
+  fs.watchFile(path.join(backendDir, "dist", "server.js"), { interval: 500 }, () => {
+    if (backendRestartTimer) clearTimeout(backendRestartTimer);
+    backendRestartTimer = setTimeout(() => {
+      console.log("[backend] Change detected in dist/server.js; restarting...");
+      startBackend();
+    }, 300);
   });
 
   // Vite apps.
