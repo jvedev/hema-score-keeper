@@ -135,6 +135,7 @@ export class TournamentWorkspaceView extends BaseComponent {
   #correctingLeft = "0";
   #correctingRight = "0";
   #savingCorrection = false;
+  #livePollTimer: number | null = null;
 
   get event(): ApiEvent | null {
     return this.#event;
@@ -295,6 +296,9 @@ export class TournamentWorkspaceView extends BaseComponent {
         void this.loadTournamentAdmins();
       } else if (this.#activeTab === "live") {
         void this.loadLiveData();
+        this.startLivePoll();
+      } else {
+        this.stopLivePoll();
       }
       this.renderView();
       return;
@@ -942,11 +946,9 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (this.#liveStatus?.active && this.#liveStatus.liveTournamentId) {
         this.#liveRings = await api.liveRings(this.#liveStatus.liveTournamentId);
         this.#liveResults = await api.databaseLiveResults(tournamentId);
-        this.setLiveRules(await api.liveRingRules(this.#liveStatus.liveTournamentId));
       } else {
         this.#liveRings = [];
         this.#liveResults = [];
-        this.setLiveRules(null);
       }
     } catch (error) {
       this.#liveError = error instanceof Error ? error.message : t("tournament.loadLiveError");
@@ -956,6 +958,46 @@ export class TournamentWorkspaceView extends BaseComponent {
     }
   }
 
+  private startLivePoll(): void {
+    if (this.#livePollTimer !== null) return;
+    this.#livePollTimer = window.setInterval(() => {
+      void this.refreshLiveData();
+    }, 5000);
+  }
+
+  private stopLivePoll(): void {
+    if (this.#livePollTimer !== null) {
+      window.clearInterval(this.#livePollTimer);
+      this.#livePollTimer = null;
+    }
+  }
+
+  private async refreshLiveData(): Promise<void> {
+    if (this.#activeTab !== "live") return;
+    const tournamentId = this.#tournamentId;
+    if (!tournamentId) return;
+    try {
+      const api = createApiClient();
+      const status = await api.databaseLiveStatus(tournamentId);
+      if (this.#activeTab !== "live" || this.#tournamentId !== tournamentId) return;
+      this.#liveStatus = status;
+      if (status?.active && status.liveTournamentId) {
+        this.#liveRings = await api.liveRings(status.liveTournamentId);
+        this.#liveResults = await api.databaseLiveResults(tournamentId);
+      } else {
+        this.#liveRings = [];
+        this.#liveResults = [];
+      }
+      this.renderView();
+    } catch {
+      // Keep the last known results visible while polling.
+    }
+  }
+
+  override disconnectedCallback(): void {
+    this.stopLivePoll();
+    super.disconnectedCallback();
+  }
   private setLiveRules(rules: ApiRingRules | null): void {
     this.#liveRules = rules;
     this.#rulesValues = rules ? ringRulesFormValues(rules) : null;
@@ -2576,13 +2618,6 @@ export class TournamentWorkspaceView extends BaseComponent {
                       </table>
                     `}
                 </div>
-                
-                ${this.#rulesValues
-                  ? `<div class="live-section live-rules-section">
-                      ${renderRingRulesForm(this.#rulesValues, this.#rulesFeedback, this.#savingRules, { formAttribute: 'data-form="ring-rules"', buttonClass: "btn-primary" })}
-                    </div>`
-                  : ""}
-
                 <div class="live-section">
                   <h4>${t("tournament.liveResults")}</h4>
                   ${liveResults.length === 0
