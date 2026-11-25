@@ -7,6 +7,7 @@ import {
   type ApiEventSchedule,
   type ApiEventScheduleResponse,
   type ApiEntry,
+  type ApiUser,
   type ApiSkill,
   type ApiRuleset,
   type ApiScheduledPhase,
@@ -26,6 +27,14 @@ export class EventPlannerView extends BaseComponent {
   #showSuggestions = false;
   #mode: "stages" | "volunteers" | "fighters" = "stages";
   #dragging = false;
+  #selectedTimeSlotId: string | undefined;
+  #volunteerSkillFilter: "ALL" | "JUDGE" | "JURY" | "TABLE" | "FACILITATOR" = "ALL";
+  #fighterSort: "seed" | "jury" | "judge" | "name" = "seed";
+  #autoJudgeCount = 1;
+  #autoJuryCount = 1;
+  #autoTableCount = 2;
+  #autoFacilitatorCount = 1;
+  #assigningVolunteers = false;
   #dragSourceParticipant: { kind: "volunteer" | "fighter"; userId: string; tournamentId: string } | undefined;
   #assigningFighters = false;
 
@@ -53,6 +62,9 @@ export class EventPlannerView extends BaseComponent {
     });
     this.registerEvent(this.root, "click", (event) => {
       void this.handleClick(event);
+    });
+    this.registerEvent(this.root, "dblclick", (event) => {
+      void this.handleDoubleClick(event as MouseEvent);
     });
     this.registerEvent(this.root, "dragstart", (event) => this.handleDragStart(event as DragEvent));
     this.registerEvent(this.root, "dragover", (event) => this.handleDragOver(event as DragEvent));
@@ -95,6 +107,32 @@ export class EventPlannerView extends BaseComponent {
 
   private handleChange(event: Event): void {
     const target = event.target;
+    if (!(target instanceof HTMLElement)) {
+      return;
+    }
+
+    if (target instanceof HTMLSelectElement && target.dataset.filter === "volunteer-skill") {
+      this.#volunteerSkillFilter = target.value as "ALL" | "JUDGE" | "JURY" | "TABLE" | "FACILITATOR";
+      this.renderPlanner();
+      return;
+    }
+    if (target instanceof HTMLSelectElement && target.dataset.filter === "fighter-sort") {
+      this.#fighterSort = target.value as "seed" | "jury" | "judge" | "name";
+      this.renderPlanner();
+      return;
+    }
+    if (target instanceof HTMLInputElement && target.dataset.autoCount) {
+      const value = Number(target.value);
+      if (!Number.isInteger(value) || value < 0) {
+        return;
+      }
+      if (target.dataset.autoCount === "judge") this.#autoJudgeCount = value;
+      if (target.dataset.autoCount === "jury") this.#autoJuryCount = value;
+      if (target.dataset.autoCount === "table") this.#autoTableCount = value;
+      if (target.dataset.autoCount === "facilitator") this.#autoFacilitatorCount = value;
+      return;
+    }
+
     if (!(target instanceof HTMLSelectElement) || target.name !== "eventId") {
       return;
     }
@@ -227,6 +265,16 @@ export class EventPlannerView extends BaseComponent {
       void this.handleRandomAssignFighters();
       return;
     }
+    if (actionElement.dataset.clickAction === "auto-assign-volunteers") {
+      void this.handleAutoAssignVolunteers();
+      return;
+    }
+    if (actionElement.dataset.clickAction === "select-time-slot") {
+      const slotId = actionElement.dataset.id;
+      this.#selectedTimeSlotId = this.#selectedTimeSlotId === slotId ? undefined : slotId;
+      this.renderPlanner();
+      return;
+    }
 
     const id = actionElement.dataset.id;
     if (!id) {
@@ -256,6 +304,83 @@ export class EventPlannerView extends BaseComponent {
     }
   }
 
+  private async handleDoubleClick(event: MouseEvent): Promise<void> {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    const slotHeader = target.closest<HTMLElement>(".slot-header[data-slot-id]");
+    if (slotHeader && !target.closest("button, input, select, textarea, form")) {
+      const slotId = slotHeader.dataset.slotId;
+      if (!slotId) return;
+      this.#showSlotDetails = !this.#showSlotDetails;
+      this.renderPlanner();
+      if (this.#showSlotDetails) {
+        requestAnimationFrame(() => {
+          const input = this.root.querySelector<HTMLInputElement>(`.slot-header[data-slot-id="${slotId}"] input[name="label"]`);
+          input?.focus();
+          input?.select();
+        });
+      }
+      return;
+    }
+
+    const arenaLabel = target.closest<HTMLElement>(".arena-label[data-arena-id]");
+    if (arenaLabel) {
+      const arenaId = arenaLabel.dataset.arenaId;
+      const arena = this.#scheduleData?.event.arenas.find((item) => item.id === arenaId);
+      if (!arenaId || !arena || !this.#eventId) return;
+      const nextName = window.prompt("Arena name", arena.name);
+      if (!nextName || nextName === arena.name) return;
+      try {
+        await this.#api.updateArena(arenaId, { name: nextName });
+        await this.load();
+      } catch (error) {
+        this.#error = error instanceof Error ? error.message : "The arena could not be updated.";
+        this.renderPlanner();
+      }
+      return;
+    }
+
+    const stageElement = target.closest<HTMLElement>("[data-stage-id]");
+    if (stageElement && !target.closest("button[data-click-action='delete-placement']")) {
+      const stageId = stageElement.dataset.stageId;
+      const stage = this.#scheduleData?.event.tournaments
+        .flatMap((tournament) => tournament.stages)
+        .find((item) => item.id === stageId);
+      if (!stageId || !stage || !this.#eventId) return;
+      const nextName = window.prompt("Stage name", stage.name ?? "");
+      if (nextName === null || nextName === (stage.name ?? "")) return;
+      try {
+        await this.#api.updateStage(stageId, { name: nextName });
+        await this.load();
+      } catch (error) {
+        this.#error = error instanceof Error ? error.message : "The stage could not be updated.";
+        this.renderPlanner();
+      }
+      return;
+    }
+
+    const participantElement = target.closest<HTMLElement>("[data-user-id][data-participant-kind]");
+    if (participantElement) {
+      const userId = participantElement.dataset.userId;
+      const entry = this.#scheduleData?.event.tournaments
+        .flatMap((tournament) => tournament.entries)
+        .find((item) => item.userId === userId);
+      if (!userId || !entry || !this.#eventId) return;
+      const nextName = window.prompt("Participant name", entry.user.username);
+      if (!nextName || nextName === entry.user.username) return;
+      try {
+        await this.#api.updateEntryParticipant(entry.id, { username: nextName });
+        await this.load();
+      } catch (error) {
+        this.#error = error instanceof Error ? error.message : "The participant could not be updated.";
+        this.renderPlanner();
+      }
+      return;
+    }
+  }
   private handleDragStart(event: DragEvent): void {
     const target = event.composedPath()[0];
     const source = target instanceof Element ? target : event.target;
@@ -263,10 +388,11 @@ export class EventPlannerView extends BaseComponent {
       return;
     }
 
+    const slotHeader = source.closest<HTMLElement>(".slot-header[data-slot-id]");
     const phase = source.closest<HTMLElement>("[data-stage-id]");
     const participant = source.closest<HTMLElement>("[data-user-id][data-participant-kind][data-tournament-id]");
     const placement = source.closest<HTMLElement>("[data-placement-id]");
-    if (!placement && !phase && !participant) {
+    if (!slotHeader && !placement && !phase && !participant) {
       return;
     }
 
@@ -278,7 +404,9 @@ export class EventPlannerView extends BaseComponent {
       return;
     }
 
-    if (placement) {
+    if (slotHeader) {
+      event.dataTransfer.setData("application/x-hema-time-slot", slotHeader.dataset.slotId ?? "");
+    } else if (placement) {
       event.dataTransfer.setData("application/x-hema-scheduled-phase", placement.dataset.placementId ?? "");
     } else if (phase) {
       event.dataTransfer.setData("application/x-hema-stage", phase.dataset.stageId ?? "");
@@ -321,6 +449,14 @@ export class EventPlannerView extends BaseComponent {
       return;
     }
 
+    const targetSlotHeader = target.closest<HTMLElement>(".slot-header[data-slot-id]");
+    if (targetSlotHeader && this.#dragging) {
+      const draggedSlotId = event.dataTransfer?.getData("application/x-hema-time-slot");
+      if (draggedSlotId) {
+        event.preventDefault();
+      }
+    }
+
     const cell = target.closest<HTMLElement>("[data-assignment-phase-id], [data-arena-id][data-time-slot-id]");
     if (cell && cell.dataset.break !== "true") {
       event.preventDefault();
@@ -344,6 +480,27 @@ export class EventPlannerView extends BaseComponent {
   private async handleDrop(event: DragEvent): Promise<void> {
     const target = event.target;
     if (!(target instanceof Element) || !event.dataTransfer) {
+      return;
+    }
+
+    const targetSlotHeader = target.closest<HTMLElement>(".slot-header[data-slot-id]");
+    const draggedSlotId = event.dataTransfer?.getData("application/x-hema-time-slot") ?? "";
+    if (draggedSlotId && targetSlotHeader) {
+      const targetSlotId = targetSlotHeader.dataset.slotId;
+      if (targetSlotId && draggedSlotId !== targetSlotId && this.#eventId) {
+        event.preventDefault();
+        const slots = [...(this.#scheduleData?.schedule.timeSlots ?? [])].sort((left, right) => left.order - right.order);
+        const targetIndex = slots.findIndex((slot) => slot.id === targetSlotId);
+        if (targetIndex >= 0) {
+          try {
+            await this.#api.updateScheduleTimeSlot(draggedSlotId, { order: targetIndex });
+            await this.load();
+          } catch (error) {
+            this.#error = error instanceof Error ? error.message : "The time slot could not be moved.";
+            this.renderPlanner();
+          }
+        }
+      }
       return;
     }
 
@@ -398,6 +555,7 @@ export class EventPlannerView extends BaseComponent {
   }
 
   private renderPlanner(): void {
+    const scrollState = this.captureScrollState();
     const data = this.#scheduleData;
     const selectedEventId = this.#eventId ?? "";
     const eventOptions = this.#events
@@ -444,6 +602,31 @@ export class EventPlannerView extends BaseComponent {
         ${event ? this.renderSuggestionsModal(event) : ""}
       </section>
     `);
+    this.restoreScrollState(scrollState);
+  }
+
+  private captureScrollState(): { timelineLeft: number; timelineTop: number; sidebarTop: number } {
+    const timeline = this.root.querySelector<HTMLElement>(".timeline-scroll");
+    const sidebar = this.root.querySelector<HTMLElement>(".phase-sidebar-content");
+    return {
+      timelineLeft: timeline?.scrollLeft ?? 0,
+      timelineTop: timeline?.scrollTop ?? 0,
+      sidebarTop: sidebar?.scrollTop ?? 0,
+    };
+  }
+
+  private restoreScrollState(state: { timelineLeft: number; timelineTop: number; sidebarTop: number }): void {
+    requestAnimationFrame(() => {
+      const timeline = this.root.querySelector<HTMLElement>(".timeline-scroll");
+      const sidebar = this.root.querySelector<HTMLElement>(".phase-sidebar-content");
+      if (timeline) {
+        timeline.scrollLeft = state.timelineLeft;
+        timeline.scrollTop = state.timelineTop;
+      }
+      if (sidebar) {
+        sidebar.scrollTop = state.sidebarTop;
+      }
+    });
   }
 
   private renderSchedule(event: ApiEvent, schedule: ApiEventSchedule): string {
@@ -501,6 +684,19 @@ export class EventPlannerView extends BaseComponent {
               </button>
             </div>
           ` : ""}
+          ${this.#mode === "volunteers" ? `
+            <div class="phase-sidebar-actions volunteer-auto-actions">
+              <div class="auto-counts">
+                <label>Judge <input type="number" min="0" max="10" value="${this.#autoJudgeCount}" data-auto-count="judge"></label>
+                <label>Jury <input type="number" min="0" max="10" value="${this.#autoJuryCount}" data-auto-count="jury"></label>
+                <label>Table <input type="number" min="0" max="10" value="${this.#autoTableCount}" data-auto-count="table"></label>
+                <label>Facilitator <input type="number" min="0" max="10" value="${this.#autoFacilitatorCount}" data-auto-count="facilitator"></label>
+              </div>
+              <button type="button" class="random-assign-button" data-click-action="auto-assign-volunteers" ${this.#assigningVolunteers || this.#loading ? "disabled" : ""}>
+                ${this.#assigningVolunteers ? "Assigning volunteers..." : "Auto-assign volunteers"}
+              </button>
+            </div>
+          ` : ""}
           <div class="phase-sidebar-content">
             ${this.#mode === "stages"
               ? event.tournaments.map((tournament) => `
@@ -528,7 +724,7 @@ export class EventPlannerView extends BaseComponent {
             </div>
             ${slotHeaders}
             ${event.arenas.sort((left, right) => left.order - right.order).map((arena) => `
-              <div class="arena-label">${escapeHtml(arena.name)}</div>
+              <div class="arena-label" data-arena-id="${escapeHtml(arena.id)}">${escapeHtml(arena.name)}</div>
               ${slots.map((slot) => this.renderScheduleCell(arena.id, slot)).join("")}
             `).join("")}
           </div>
@@ -629,8 +825,9 @@ export class EventPlannerView extends BaseComponent {
     const endTimeMinutes = startTimeMinutes + slot.durationMinutes;
     const assignmentCount = slot.scheduledPhases.length;
     const isActive = slot.id === currentTimeSlotId;
+    const isSelected = slot.id === this.#selectedTimeSlotId;
     return `
-      <section class="slot-header${slot.isBreak ? " break-slot" : ""}${isActive ? " active-slot" : ""}" style="--slot-color: ${escapeHtml(slot.color ?? "#6b7280")}">
+      <section class="slot-header${slot.isBreak ? " break-slot" : ""}${isActive ? " active-slot" : ""}${isSelected ? " selected-slot" : ""}" data-slot-id="${escapeHtml(slot.id)}" draggable="true" style="--slot-color: ${escapeHtml(slot.color ?? "#6b7280")}">
         <p>${formatTime(startTimeMinutes)} - ${formatTime(endTimeMinutes)}</p>
         <strong class="slot-label">${escapeHtml(slot.label)}</strong>
         ${isActive ? "<span class=\"slot-active-badge\">Active</span>" : ""}
@@ -648,6 +845,7 @@ export class EventPlannerView extends BaseComponent {
           </div>
         ` : ""}
         <div class="slot-actions">
+          <button type="button" data-click-action="select-time-slot" data-id="${escapeHtml(slot.id)}">${isSelected ? "Selected slot" : "Select slot"}</button>
           ${isActive
             ? nextSlotId
               ? `<button type="button" data-click-action="advance-time-slot" data-next-slot-id="${escapeHtml(nextSlotId)}">Next time slot</button>`
@@ -663,7 +861,7 @@ export class EventPlannerView extends BaseComponent {
     return `
       <div class="schedule-cell${slot.isBreak ? " break-cell" : ""}" data-arena-id="${escapeHtml(arenaId)}" data-time-slot-id="${escapeHtml(slot.id)}" data-break="${slot.isBreak}">
         ${placements.length > 0 ? placements.map((placement) => `
-          <article class="phase-card" draggable="${this.#mode === "stages"}" data-placement-id="${escapeHtml(placement.id)}" style="--tournament-color: ${escapeHtml(placement.stage.tournament.color)}">
+          <article class="phase-card" draggable="${this.#mode === "stages"}" data-placement-id="${escapeHtml(placement.id)}" data-stage-id="${escapeHtml(placement.stage.id)}" style="--tournament-color: ${escapeHtml(placement.stage.tournament.color)}">
             <span>${escapeHtml(placement.stage.tournament.name)}</span>
             <strong>${escapeHtml(placement.stage.name ?? stageLabel(placement.stage.type))}</strong>
             ${this.#mode === "stages"
@@ -681,14 +879,35 @@ export class EventPlannerView extends BaseComponent {
   }
 
   private renderVolunteerList(event: ApiEvent): string {
-    const volunteers = new Map<string, { username: string; skills: ApiSkill[] | undefined }>();
+    const volunteers = new Map<string, { username: string; skills: ApiSkill[] | undefined; user: ApiUser }>();
     for (const tournament of event.tournaments) {
       for (const entry of tournament.entries) {
         if (entry.kind !== "VOLUNTEER" && entry.kind !== "BOTH") continue;
-        volunteers.set(entry.userId, { username: entry.user.username, skills: entry.user.skills });
+        volunteers.set(entry.userId, { username: entry.user.username, skills: entry.user.skills, user: entry.user });
       }
     }
-    return [...volunteers.entries()].map(([userId, volunteer]) => {
+
+    const blockedIds = this.#selectedTimeSlotId ? this.getAssignedParticipantIdsForTimeSlot(this.#selectedTimeSlotId) : undefined;
+    const filtered = [...volunteers.entries()].filter(([userId, volunteer]) => {
+      if (blockedIds?.has(userId)) return false;
+      if (this.#volunteerSkillFilter === "ALL") return true;
+      return this.volunteerHasSkill(volunteer.user, this.#volunteerSkillFilter);
+    });
+
+    const filterControl = `
+      <label class="planner-filter">
+        Filter by skill
+        <select data-filter="volunteer-skill">
+          <option value="ALL"${this.#volunteerSkillFilter === "ALL" ? " selected" : ""}>All</option>
+          <option value="JUDGE"${this.#volunteerSkillFilter === "JUDGE" ? " selected" : ""}>Judge</option>
+          <option value="JURY"${this.#volunteerSkillFilter === "JURY" ? " selected" : ""}>Jury</option>
+          <option value="TABLE"${this.#volunteerSkillFilter === "TABLE" ? " selected" : ""}>Table</option>
+          <option value="FACILITATOR"${this.#volunteerSkillFilter === "FACILITATOR" ? " selected" : ""}>Facilitator</option>
+        </select>
+      </label>
+    `;
+
+    const list = filtered.map(([userId, volunteer]) => {
       const skills = renderVolunteerSkills(volunteer.skills ?? []);
       const tooltip = renderVolunteerTooltip(volunteer.username, volunteer.skills ?? []);
       return `
@@ -698,16 +917,58 @@ export class EventPlannerView extends BaseComponent {
         ${tooltip}
       </button>
     `;
-    }).join("") || "<p class=\"planner-empty\">No volunteers are available for this event.</p>";
+    }).join("");
+
+    return `${filterControl}${list || "<p class=\"planner-empty\">No volunteers are available for this event.</p>"}`;
   }
 
   private renderFighterList(event: ApiEvent): string {
     const assignedParticipantIds = this.getAssignedFighterParticipantIds();
+    const blockedIds = this.#selectedTimeSlotId ? this.getAssignedParticipantIdsForTimeSlot(this.#selectedTimeSlotId) : undefined;
+
+    const sortFighters = (fighters: ApiEntry[]): ApiEntry[] => {
+      const sorted = [...fighters];
+      switch (this.#fighterSort) {
+        case "name":
+          sorted.sort((left, right) => left.user.username.localeCompare(right.user.username));
+          break;
+        case "judge":
+          sorted.sort((left, right) => (skillLevel(left.user.skills, "JUDGE") - skillLevel(right.user.skills, "JUDGE")) || left.user.username.localeCompare(right.user.username));
+          break;
+        case "jury":
+          sorted.sort((left, right) => (skillLevel(left.user.skills, "JURY") - skillLevel(right.user.skills, "JURY")) || left.user.username.localeCompare(right.user.username));
+          break;
+        default:
+          sorted.sort((left, right) => {
+            const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
+            const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;
+            if (leftSeed !== rightSeed) return leftSeed - rightSeed;
+            return left.user.username.localeCompare(right.user.username);
+          });
+          break;
+      }
+      return sorted;
+    };
+
+    const filterControl = `
+      <label class="planner-filter">
+        Sort fighters
+        <select data-filter="fighter-sort">
+          <option value="seed"${this.#fighterSort === "seed" ? " selected" : ""}>Rank (seed)</option>
+          <option value="jury"${this.#fighterSort === "jury" ? " selected" : ""}>Jury skill</option>
+          <option value="judge"${this.#fighterSort === "judge" ? " selected" : ""}>Judge skill</option>
+          <option value="name"${this.#fighterSort === "name" ? " selected" : ""}>Name</option>
+        </select>
+      </label>
+    `;
+
     const sections = event.tournaments
       .map((tournament) => {
-        const fighters = tournament.entries.filter((entry) =>
-          (entry.kind === "FIGHTER" || entry.kind === "BOTH") && !assignedParticipantIds.has(entry.userId),
-        );
+        const fighters = sortFighters(tournament.entries.filter((entry) =>
+          (entry.kind === "FIGHTER" || entry.kind === "BOTH")
+          && !assignedParticipantIds.has(entry.userId)
+          && !(blockedIds?.has(entry.userId) ?? false),
+        ));
         if (fighters.length === 0) {
           return "";
         }
@@ -721,7 +982,7 @@ export class EventPlannerView extends BaseComponent {
       })
       .join("");
 
-    return sections || "<p class=\"planner-empty\">No fighters are available for this event.</p>";
+    return `${filterControl}${sections || "<p class=\"planner-empty\">No fighters are available for this event.</p>"}`;
   }
 
   private renderFighterSource(entry: ApiEntry, tournamentName: string, tournamentColor: string): string {
@@ -738,7 +999,7 @@ export class EventPlannerView extends BaseComponent {
   }
 
   private renderAssignmentDropzones(placement: ApiScheduledPhase, mode: "volunteers" | "fighters"): string {
-    const roles = mode === "fighters" ? (["FIGHTER"] as const) : (["JUDGE", "JURY", "TABLE"] as const);
+    const roles = mode === "fighters" ? (["FIGHTER"] as const) : (["JUDGE", "JURY", "TABLE", "FACILITATOR"] as const);
     return `<div class="assignment-dropzones">${roles.map((role) => {
       const assignments = placement.assignments?.filter((candidate) => candidate.role === role) ?? [];
       const emptyLabel = role === "FIGHTER" ? "Drop contender" : "Drop volunteer";
@@ -959,6 +1220,27 @@ export class EventPlannerView extends BaseComponent {
     }).join("");
   }
 
+  private volunteerHasSkill(user: ApiUser, role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"): boolean {
+    if (role === "JUDGE") return user.judgeVolunteer || (user.skills ?? []).some((skill) => skill.skillName === "JUDGE" && skill.skillLevel > 0);
+    if (role === "JURY") return user.juryVolunteer || (user.skills ?? []).some((skill) => skill.skillName === "JURY" && skill.skillLevel > 0);
+    if (role === "TABLE") return user.tableVolunteer;
+    return user.otherVolunteer;
+  }
+
+  private getAssignedParticipantIdsForTimeSlot(timeSlotId: string): Set<string> {
+    const ids = new Set<string>();
+    const timeSlot = this.#scheduleData?.schedule.timeSlots.find((slot) => slot.id === timeSlotId);
+    if (!timeSlot) {
+      return ids;
+    }
+    for (const phase of timeSlot.scheduledPhases) {
+      for (const assignment of phase.assignments ?? []) {
+        ids.add(assignment.userId);
+      }
+    }
+    return ids;
+  }
+
   private getAssignedFighterParticipantIds(): Set<string> {
     const assignedParticipantIds = new Set<string>();
     for (const timeSlot of this.#scheduleData?.schedule.timeSlots ?? []) {
@@ -986,14 +1268,6 @@ export class EventPlannerView extends BaseComponent {
     try {
       const usedFighterIds = this.getAssignedFighterParticipantIds();
       const blockedTimeSlotsByUserId = this.buildBlockedTimeSlotsByUserId(scheduleData.schedule.timeSlots);
-      const shuffledFighters = this.shuffle(
-        scheduleData.event.tournaments.flatMap((tournament) =>
-          tournament.entries
-            .filter((entry) => (entry.kind === "FIGHTER" || entry.kind === "BOTH") && !usedFighterIds.has(entry.userId))
-            .map((entry) => ({ entry, tournament })),
-        ),
-      );
-
       const poolStates = this.buildPoolStates(scheduleData.schedule.timeSlots);
       const tournamentPoolStates = new Map<string, Array<PoolState>>();
       for (const poolState of poolStates) {
@@ -1001,40 +1275,57 @@ export class EventPlannerView extends BaseComponent {
         states.push(poolState);
         tournamentPoolStates.set(poolState.tournamentId, states);
       }
+      // Sort pool phases by time slot order for stable assignment.
+      for (const states of tournamentPoolStates.values()) {
+        states.sort((left, right) => {
+          const leftIndex = scheduleData.schedule.timeSlots.findIndex((slot) => slot.id === left.timeSlotId);
+          const rightIndex = scheduleData.schedule.timeSlots.findIndex((slot) => slot.id === right.timeSlotId);
+          if (leftIndex !== rightIndex) return leftIndex - rightIndex;
+          return left.scheduledPhaseId.localeCompare(right.scheduledPhaseId);
+        });
+      }
 
-      for (const fighter of shuffledFighters) {
-        const candidates = (tournamentPoolStates.get(fighter.tournament.id) ?? [])
-          .filter((phaseState) =>
-            phaseState.assignedCount < phaseState.limit
-            && !(blockedTimeSlotsByUserId.get(fighter.entry.userId)?.has(phaseState.timeSlotId) ?? false),
-          )
+      for (const tournament of scheduleData.event.tournaments) {
+        const fighters = tournament.entries
+          .filter((entry) => (entry.kind === "FIGHTER" || entry.kind === "BOTH") && !usedFighterIds.has(entry.userId))
           .sort((left, right) => {
-            const leftPriority = left.assignedCount < left.preferredCount ? 0 : 1;
-            const rightPriority = right.assignedCount < right.preferredCount ? 0 : 1;
-            if (leftPriority !== rightPriority) {
-              return leftPriority - rightPriority;
-            }
-            if (left.assignedCount !== right.assignedCount) {
-              return left.assignedCount - right.assignedCount;
-            }
-            return Math.random() - 0.5;
+            const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
+            const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;
+            if (leftSeed !== rightSeed) return leftSeed - rightSeed;
+            return left.user.username.localeCompare(right.user.username);
           });
 
-        const target = candidates[0];
-        if (!target) {
-          continue;
-        }
+        const phases = tournamentPoolStates.get(tournament.id) ?? [];
+        for (const fighter of fighters) {
+          const candidates = phases
+            .filter((phaseState) =>
+              phaseState.assignedCount < phaseState.limit
+              && !(blockedTimeSlotsByUserId.get(fighter.userId)?.has(phaseState.timeSlotId) ?? false),
+            )
+            .sort((left, right) => {
+              const leftPriority = left.assignedCount < left.preferredCount ? 0 : 1;
+              const rightPriority = right.assignedCount < right.preferredCount ? 0 : 1;
+              if (leftPriority !== rightPriority) return leftPriority - rightPriority;
+              if (left.assignedCount !== right.assignedCount) return left.assignedCount - right.assignedCount;
+              return left.scheduledPhaseId.localeCompare(right.scheduledPhaseId);
+            });
 
-        const assignment = await this.#api.createScheduledAssignment(target.scheduledPhaseId, {
-          userId: fighter.entry.userId,
-          role: "FIGHTER",
-        });
-        this.addAssignmentToSchedule(target.scheduledPhaseId, assignment);
-        target.assignedCount += 1;
-        usedFighterIds.add(fighter.entry.userId);
-        const timeSlotsForUser = blockedTimeSlotsByUserId.get(fighter.entry.userId) ?? new Set<string>();
-        timeSlotsForUser.add(target.timeSlotId);
-        blockedTimeSlotsByUserId.set(fighter.entry.userId, timeSlotsForUser);
+          const target = candidates[0];
+          if (!target) {
+            continue;
+          }
+
+          const assignment = await this.#api.createScheduledAssignment(target.scheduledPhaseId, {
+            userId: fighter.userId,
+            role: "FIGHTER",
+          });
+          this.addAssignmentToSchedule(target.scheduledPhaseId, assignment);
+          target.assignedCount += 1;
+          usedFighterIds.add(fighter.userId);
+          const timeSlotsForUser = blockedTimeSlotsByUserId.get(fighter.userId) ?? new Set<string>();
+          timeSlotsForUser.add(target.timeSlotId);
+          blockedTimeSlotsByUserId.set(fighter.userId, timeSlotsForUser);
+        }
       }
 
       await this.load();
@@ -1046,6 +1337,120 @@ export class EventPlannerView extends BaseComponent {
       this.renderPlanner();
     }
   }
+
+
+  private async handleAutoAssignVolunteers(): Promise<void> {
+    const scheduleData = this.#scheduleData;
+    if (!scheduleData) {
+      return;
+    }
+
+    this.#assigningVolunteers = true;
+    this.#error = undefined;
+    this.renderPlanner();
+
+    try {
+      const counts: Array<[ScheduleRole & ("JUDGE" | "JURY" | "TABLE" | "FACILITATOR"), number]> = [
+        ["JUDGE", this.#autoJudgeCount],
+        ["JURY", this.#autoJuryCount],
+        ["TABLE", this.#autoTableCount],
+        ["FACILITATOR", this.#autoFacilitatorCount],
+      ];
+
+      const volunteers = new Map<string, { userId: string; username: string; user: ApiUser; kind: ApiEntry["kind"]; tournamentId: string }>();
+      for (const tournament of scheduleData.event.tournaments) {
+        for (const entry of tournament.entries) {
+          if (entry.kind !== "VOLUNTEER" && entry.kind !== "BOTH") continue;
+          if (!volunteers.has(entry.userId)) {
+            volunteers.set(entry.userId, { userId: entry.userId, username: entry.user.username, user: entry.user, kind: entry.kind, tournamentId: entry.tournamentId });
+          }
+        }
+      }
+
+      const blockedTimeSlotsByUserId = this.buildBlockedTimeSlotsByUserId(scheduleData.schedule.timeSlots);
+      const poolPhases = this.buildPoolStates(scheduleData.schedule.timeSlots);
+      // sort by time slot
+      poolPhases.sort((left, right) => {
+        const leftIndex = scheduleData.schedule.timeSlots.findIndex((slot) => slot.id === left.timeSlotId);
+        const rightIndex = scheduleData.schedule.timeSlots.findIndex((slot) => slot.id === right.timeSlotId);
+        if (leftIndex !== rightIndex) return leftIndex - rightIndex;
+        return left.scheduledPhaseId.localeCompare(right.scheduledPhaseId);
+      });
+
+      const eligibleForRole = (volunteer: { user: ApiUser }, role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"): boolean => {
+        if (role === "JUDGE") return this.volunteerHasSkill(volunteer.user, "JUDGE");
+        if (role === "JURY") return this.volunteerHasSkill(volunteer.user, "JURY");
+        if (role === "TABLE") return this.volunteerHasSkill(volunteer.user, "TABLE");
+        return this.volunteerHasSkill(volunteer.user, "FACILITATOR");
+      };
+
+      const skillForRole = (volunteer: { user: ApiUser }, role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"): number => {
+        if (role === "JUDGE") return skillLevel(volunteer.user.skills, "JUDGE");
+        if (role === "JURY") return skillLevel(volunteer.user.skills, "JURY");
+        return 0;
+      };
+
+      for (const [role, count] of counts) {
+        if (count <= 0) continue;
+        for (let i = 0; i < count; i++) {
+          for (const phaseState of poolPhases) {
+            const phase = this.findScheduledPhase(phaseState.scheduledPhaseId);
+            if (!phase) continue;
+            const phaseUsed = new Set<string>();
+            for (const assignment of phase.assignments ?? []) phaseUsed.add(assignment.userId);
+
+            const preferenceScore = (volunteer: { user: ApiUser }): number => {
+              if (role === "JUDGE") return (volunteer.user.judgeVolunteer ? 100 : 0) + skillLevel(volunteer.user.skills, "JUDGE");
+              if (role === "JURY") return (volunteer.user.juryVolunteer ? 100 : 0) + skillLevel(volunteer.user.skills, "JURY");
+              if (role === "TABLE") return volunteer.user.tableVolunteer ? 100 : 0;
+              return volunteer.user.otherVolunteer ? 100 : 0;
+            };
+
+            const candidates = [...volunteers.values()]
+              .filter((volunteer) => {
+                if (phaseUsed.has(volunteer.userId)) return false;
+                if (blockedTimeSlotsByUserId.get(volunteer.userId)?.has(phaseState.timeSlotId)) return false;
+                // fighter-volunteer: leave at least one unblocked pool phase in their tournament for fighting
+                if (volunteer.kind === "BOTH") {
+                  const ownPhases = poolPhases.filter((state) => state.tournamentId === volunteer.tournamentId);
+                  const unblocked = ownPhases.filter((state) => !blockedTimeSlotsByUserId.get(volunteer.userId)?.has(state.timeSlotId));
+                  if (unblocked.length <= 1) return false;
+                }
+                return true;
+              })
+              .sort((left, right) => {
+                const scoreDiff = preferenceScore(right) - preferenceScore(left);
+                if (scoreDiff !== 0) return scoreDiff;
+                return left.username.localeCompare(right.username);
+              });
+
+            const volunteer = candidates[0];
+            if (!volunteer) continue;
+
+            const assignment = await this.#api.createScheduledAssignment(phaseState.scheduledPhaseId, {
+              userId: volunteer.userId,
+              role,
+            });
+            this.addAssignmentToSchedule(phaseState.scheduledPhaseId, assignment);
+            phaseState.assignedCount = phaseState.assignedCount; // no change for volunteers
+            const timeSlotsForUser = blockedTimeSlotsByUserId.get(volunteer.userId) ?? new Set<string>();
+            timeSlotsForUser.add(phaseState.timeSlotId);
+            blockedTimeSlotsByUserId.set(volunteer.userId, timeSlotsForUser);
+            phase.assignments = [...(phase.assignments ?? []), assignment];
+          }
+        }
+      }
+
+      await this.load();
+    } catch (error) {
+      this.#error = error instanceof Error ? error.message : "The volunteers could not be assigned.";
+      this.renderPlanner();
+    } finally {
+      this.#assigningVolunteers = false;
+      this.renderPlanner();
+    }
+  }
+
 
   private buildPoolStates(timeSlots: ApiEventSchedule["timeSlots"]): PoolState[] {
     const states: PoolState[] = [];
@@ -1108,6 +1513,10 @@ interface PoolState {
   assignedCount: number;
   limit: number;
   preferredCount: number;
+}
+
+function skillLevel(skills: ApiSkill[] | undefined, skillName: string): number {
+  return skills?.find((skill) => skill.skillName === skillName && skill.skillLevel > 0)?.skillLevel ?? 0;
 }
 
 function renderVolunteerSkills(skills: NonNullable<ApiEvent["tournaments"][number]["entries"][number]["user"]["skills"]>): string {

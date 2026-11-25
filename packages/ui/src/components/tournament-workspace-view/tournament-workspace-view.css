@@ -1111,3 +1111,47 @@ form[data-form].live-ring-rules .checkbox-field input {
   flex: none;
   margin: 0;
 }
+
+.inline-rating {
+  width: 4rem;
+}
+
+.inline-role {
+  min-width: 7rem;
+}
+
+.inline-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.skill-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+
+.star-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--admin-accent, #f59e0b);
+}
+
+.inline-save-toast {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  background: var(--admin-surface, #1f2937);
+  color: var(--admin-text, #fff);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  z-index: 50;
+  font-size: 0.85rem;
+}

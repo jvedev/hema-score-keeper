@@ -562,6 +562,7 @@ button:disabled {
 }
 
 .slot-header {
+  cursor: grab;
   position: sticky;
   top: 0;
   z-index: 3;
@@ -868,4 +869,38 @@ button:disabled {
   font-family: var(--admin-font-display);
   font-weight: 800;
   letter-spacing: 0.01em;
+}
+
+.selected-slot {
+  outline: 2px solid var(--admin-accent);
+}
+
+.planner-filter {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.volunteer-auto-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.auto-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.auto-counts label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.auto-counts input {
+  width: 100%;
 }

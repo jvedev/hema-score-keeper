@@ -1072,17 +1072,32 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
     await requireEventAdmin(database, eventId, user);
     const body = ensureObject(request.body, "Schedule time slot");
     const schedule = await ensureSchedule(database, eventId);
-    const lastSlot = await database
+    const slots = await database
       .selectFrom("ScheduleTimeSlot")
-      .select(["order"])
+      .select(["id", "order"])
       .where("scheduleId", "=", schedule.id)
-      .orderBy("order desc")
-      .executeTakeFirst();
+      .orderBy("order asc")
+      .execute();
+    let requestedOrder = slots.length;
+    if (body.order !== undefined) {
+      requestedOrder = requireInteger(body.order, "Time slot order");
+      if (requestedOrder < 0) {
+        throw new HttpError(400, "Time slot order must be 0 or greater.");
+      }
+      requestedOrder = Math.max(0, Math.min(requestedOrder, slots.length));
+      for (const slot of slots.filter((item) => item.order >= requestedOrder)) {
+        await database
+          .updateTable("ScheduleTimeSlot")
+          .set({ order: slot.order + 1 })
+          .where("id", "=", slot.id)
+          .execute();
+      }
+    }
     const id = generateId();
     await database.insertInto("ScheduleTimeSlot").values({
       id,
       scheduleId: schedule.id,
-      order: (lastSlot?.order ?? -1) + 1,
+      order: requestedOrder,
       durationMinutes: requireTimeSlotDuration(body.durationMinutes),
       label: requireString(body.label, "Time slot label"),
       color: body.color === undefined || body.color === null ? null : requireString(body.color, "Time slot color"),
@@ -1123,6 +1138,31 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
         throw new HttpError(409, "A time slot with phase assignments cannot become a break.");
       }
       changes.isBreak = toSqliteBoolean(isBreak);
+    }
+
+    if (body.order !== undefined) {
+      const requestedOrder = requireInteger(body.order, "Time slot order");
+      if (requestedOrder < 0) {
+        throw new HttpError(400, "Time slot order must be 0 or greater.");
+      }
+      const slots = await database
+        .selectFrom("ScheduleTimeSlot")
+        .select(["id", "order"])
+        .where("scheduleId", "=", timeSlot.scheduleId)
+        .orderBy("order asc")
+        .execute();
+      const withoutCurrent = slots.filter((slot) => slot.id !== id);
+      const clampedOrder = Math.max(0, Math.min(requestedOrder, withoutCurrent.length));
+      withoutCurrent.splice(clampedOrder, 0, { id, order: timeSlot.order });
+      for (let index = 0; index < withoutCurrent.length; index += 1) {
+        const slot = withoutCurrent[index];
+        if (!slot) continue;
+        await database
+          .updateTable("ScheduleTimeSlot")
+          .set({ order: index })
+          .where("id", "=", slot.id)
+          .execute();
+      }
     }
 
     if (Object.keys(changes).length > 0) {
@@ -1251,18 +1291,16 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
       throw new HttpError(409, `${user.username} is already assigned in this time slot.`);
     }
 
-    const assignedRoleCount = await database.selectFrom("ScheduledAssignment")
-      .select((expressionBuilder) => expressionBuilder.fn.count<number>("id").as("count"))
-      .where("scheduledPhaseId", "=", scheduledPhase.id)
-      .where("role", "=", role)
-      .executeTakeFirst();
-    const roleLimit = role === "JURY"
-      ? 4
-      : role === "FIGHTER"
-        ? Math.max(1, stage.maxPoolSize ?? stage.preferredPoolSize ?? 6)
-        : 1;
-    if ((assignedRoleCount?.count ?? 0) >= roleLimit) {
-      throw new HttpError(409, `${role} already has the maximum of ${roleLimit} assignment${roleLimit === 1 ? "" : "s"}.`);
+    if (role === "FIGHTER") {
+      const assignedRoleCount = await database.selectFrom("ScheduledAssignment")
+        .select((expressionBuilder) => expressionBuilder.fn.count<number>("id").as("count"))
+        .where("scheduledPhaseId", "=", scheduledPhase.id)
+        .where("role", "=", role)
+        .executeTakeFirst();
+      const roleLimit = Math.max(1, stage.maxPoolSize ?? stage.preferredPoolSize ?? 6);
+      if ((assignedRoleCount?.count ?? 0) >= roleLimit) {
+        throw new HttpError(409, `${role} already has the maximum of ${roleLimit} assignment${roleLimit === 1 ? "" : "s"}.`);
+      }
     }
 
     const id = generateId();
@@ -1594,7 +1632,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
     const tournamentId = requireString(body.tournamentId, "Tournament ID");
     const userId = requireString(body.userId, "User ID");
     const requestedKind = body.kind === undefined ? undefined : parseEntryKind(body.kind);
-    const seed = body.seed === undefined ? undefined : requirePositiveInteger(body.seed, "Seed");
+    const seed = body.seed === undefined && body.rating === undefined ? undefined : requirePositiveInteger(body.seed !== undefined ? body.seed : body.rating, "Seed");
     const tournament = await requireTournamentRow(database, tournamentId);
     await requireEventTournamentAdmin(database, tournamentId, user);
     const event = await requireEventRow(database, tournament.eventId);
@@ -1691,8 +1729,9 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
     if (body.kind !== undefined) {
       entryChanges.kind = parseEntryKind(body.kind);
     }
-    if (body.seed !== undefined) {
-      entryChanges.seed = body.seed === null ? null : requirePositiveInteger(body.seed, "Seed");
+    if (body.seed !== undefined || body.rating !== undefined) {
+      const seedValue = body.seed !== undefined ? body.seed : body.rating;
+      entryChanges.seed = seedValue === null ? null : requirePositiveInteger(seedValue, "Seed");
     }
 
     if (Object.keys(userChanges).length > 0 || skillChanges !== null || Object.keys(entryChanges).length > 0) {
@@ -2293,8 +2332,8 @@ function parseStageOfficialRole(value: unknown): StageOfficialRole {
 
 function parseScheduleRole(value: unknown): ScheduleRole {
   const role = requireString(value, "Schedule role");
-  if (!["JUDGE", "JURY", "TABLE", "FIGHTER"].includes(role)) {
-    throw new HttpError(400, "Schedule role must be JUDGE, JURY, TABLE, or FIGHTER.");
+  if (!["JUDGE", "JURY", "TABLE", "FACILITATOR", "FIGHTER"].includes(role)) {
+    throw new HttpError(400, "Schedule role must be JUDGE, JURY, TABLE, FACILITATOR, or FIGHTER.");
   }
   return role as ScheduleRole;
 }

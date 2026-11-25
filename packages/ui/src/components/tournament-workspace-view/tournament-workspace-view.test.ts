@@ -190,7 +190,7 @@ describe("tournament-workspace-view", () => {
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
     await vi.waitFor(() => expect($("form[data-form='edit-entry']")).toBeNull());
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ tournamentId: "trn-1", kind: "BOTH", seed: 3 });
-    expect($$(".entry-row")[0]!.textContent).toContain("BOTH");
+    expect(view.shadowRoot!.querySelector<HTMLSelectElement>('.entry-row select[data-inline="role"]')!.value).toBe("BOTH");
   });
 
   it("keeps edited values after tab changes and a failed save, and allows cancellation", async () => {

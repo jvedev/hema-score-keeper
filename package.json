@@ -8,6 +8,10 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "node .claude/skills/dev-services/scripts/manage.mjs start",
+    "dev:stop": "node .claude/skills/dev-services/scripts/manage.mjs stop",
+    "dev:restart": "node .claude/skills/dev-services/scripts/manage.mjs restart",
+    "dev:status": "node .claude/skills/dev-services/scripts/manage.mjs status",
     "score-keeper:dev": "npm run dev --workspace @hema/score-keeper",
     "admin:dev": "npm run dev --workspace @hema/event-admin",
     "admin:build": "npm run build --workspace @hema/event-admin",

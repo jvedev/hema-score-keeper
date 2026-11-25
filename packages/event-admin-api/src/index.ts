@@ -5,7 +5,7 @@ export { ApiError };
 export type StageType = "POOL" | "ELIMINATION" | "SEMI_FINAL" | "BRONZE_FINAL" | "FINAL";
 export type EntryKind = "FIGHTER" | "VOLUNTEER" | "BOTH";
 export type StageOfficialRole = "JUDGE" | "JURY" | "TABLE";
-export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FIGHTER";
+export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR" | "FIGHTER";
 
 export interface ApiPenaltyRule {
   description: string;
@@ -516,11 +516,11 @@ export interface ApiClient {
   updateEventSchedule(eventId: string, body: { startTimeMinutes?: number; currentTimeSlotId?: string | null }): Promise<ApiEventSchedule>;
   createScheduleTimeSlot(
     eventId: string,
-    body: { durationMinutes: number; label: string; color?: string | null; isBreak?: boolean },
+    body: { durationMinutes: number; label: string; color?: string | null; isBreak?: boolean; order?: number },
   ): Promise<ApiScheduleTimeSlot>;
   updateScheduleTimeSlot(
     id: string,
-    body: { durationMinutes?: number; label?: string; color?: string | null; isBreak?: boolean },
+    body: { durationMinutes?: number; label?: string; color?: string | null; isBreak?: boolean; order?: number },
   ): Promise<ApiScheduleTimeSlot>;
   deleteScheduleTimeSlot(id: string): Promise<void>;
   listRulesets(eventId: string): Promise<ApiRulesetDetail[]>;
@@ -620,6 +620,7 @@ export interface ApiClient {
     userId: string;
     kind?: EntryKind;
     seed?: number;
+      rating?: number;
   }): Promise<ApiEntry>;
   updateEntry(
     id: string,
@@ -628,6 +629,7 @@ export interface ApiClient {
       userId?: string;
       kind?: EntryKind;
       seed?: number | null;
+      rating?: number | null;
     },
   ): Promise<ApiEntry>;
   listEntries(): Promise<ApiEntry[]>;
@@ -644,6 +646,7 @@ export interface ApiClient {
       tournamentId?: string;
       kind?: EntryKind;
       seed?: number | null;
+      rating?: number | null;
     },
   ): Promise<ApiEntry>;
   createStage(body: {

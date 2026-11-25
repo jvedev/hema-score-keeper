@@ -1,7 +1,7 @@
 export type StageType = "POOL" | "ELIMINATION" | "SEMI_FINAL" | "BRONZE_FINAL" | "FINAL";
 export type EntryKind = "FIGHTER" | "VOLUNTEER" | "BOTH";
 export type StageOfficialRole = "JUDGE" | "JURY" | "TABLE";
-export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FIGHTER";
+export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR" | "FIGHTER";
 export type AccessVisibility = "PUBLIC" | "CLUB_ONLY";
 export type AccountRole = "USER" | "COMPETITION_ADMIN" | "SYSTEM_ADMIN";
 export type ParticipantKind = "MEMBER" | "GUEST";
