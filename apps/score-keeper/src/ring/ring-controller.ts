@@ -356,6 +356,9 @@ export class RingController {
 
   /** Opens a bout on the scoring screen: its stored exchanges, and the clock paused at the stored seconds. */
   async openBout(boutId: string): Promise<void> {
+    if (this.#state.screen === "bout" && this.#state.boutId && this.#state.boutId !== boutId) {
+      return;
+    }
     const row = this.#state.bouts.find((bout) => bout.id === boutId);
     if (!row) {
       return;
