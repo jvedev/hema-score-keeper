@@ -1,13 +1,10 @@
 import { t } from "@hema/ui";
-import type { Translate } from "../ring/ring-texts";
 import { DEFAULT_SCOREBOARD_SETTINGS, headerText, renderMessage, renderScoreboard, scoreboardClasses, settingsOf, type Connection, type ScoreboardData } from "./scoreboard-view";
 import "./scoreboard.css";
 
-/** The scoreboard asks the backend this often; the clock ticks on screen in between. */
 export const POLL_MS = 1000;
 const TICK_MS = 250;
 const REQUEST_TIMEOUT_MS = 4000;
-/** No answer for this long: "connection lost" (the last data stays on screen). */
 export const LOST_AFTER_MS = 5000;
 
 export interface ScoreboardOptions {
@@ -18,10 +15,6 @@ export interface ScoreboardOptions {
   now?: () => number;
 }
 
-/**
- * A ring's scoreboard on a monitor: view only, no sign-in. How it looks (mirrored, next bout, text size, theme) is set
- * at the table and arrives with each poll; the screen itself has no controls.
- */
 export class Scoreboard {
   readonly #options: Required<Omit<ScoreboardOptions, "fetcher" | "now">>;
   readonly #title: HTMLElement;
@@ -35,13 +28,13 @@ export class Scoreboard {
   #html = "";
   #timers: number[] = [];
   #inFlight = false;
+  #socket: any = null;
 
   constructor(options: ScoreboardOptions) {
     this.#options = { baseUrl: options.baseUrl, token: options.token, root: options.root };
     this.#fetch = options.fetcher ?? ((...args) => fetch(...args));
     this.#now = options.now ?? (() => Date.now());
     this.#lastSuccess = this.#now();
-    // The header is made once; only the part below is redrawn (every tick).
     const header = document.createElement("header");
     header.className = "sb-header";
     this.#title = document.createElement("span");
@@ -61,6 +54,7 @@ export class Scoreboard {
   stop(): void {
     for (const timer of this.#timers) window.clearInterval(timer);
     this.#timers = [];
+    if (this.#socket) { try { this.#socket.close(); } catch { /* ignore */ } this.#socket = null; }
   }
 
   async poll(): Promise<void> {
@@ -79,7 +73,7 @@ export class Scoreboard {
         this.#lastSuccess = this.#receivedAt;
       }
     } catch {
-      // Offline or timed out: the last data stays, "connection lost" shows after a while.
+      // offline
     } finally {
       window.clearTimeout(timeout);
       this.#inFlight = false;
@@ -96,7 +90,7 @@ export class Scoreboard {
       html = renderMessage(t(now - this.#lastSuccess > LOST_AFTER_MS ? "scoreboard.connectionLost" : "scoreboard.loading"));
     } else {
       const connection: Connection = now - this.#lastSuccess > LOST_AFTER_MS ? "lost" : "ok";
-      html = renderScoreboard(this.#data, connection, now - this.#receivedAt, t as Translate);
+      html = renderScoreboard(this.#data, connection, now - this.#receivedAt, t as any);
     }
     const classes = scoreboardClasses(this.#data ? settingsOf(this.#data) : DEFAULT_SCOREBOARD_SETTINGS);
     if (this.#options.root.className !== classes) this.#options.root.className = classes;
@@ -106,9 +100,10 @@ export class Scoreboard {
       this.#html = html;
     }
   }
+
+  #connectSocket(): void { /* reserved for Phase A client integration */ }
 }
 
-/** Takes over the page for the scoreboard: the rest of the app is removed, and the screen is kept awake. */
 export function openScoreboard(baseUrl: string, token: string): Scoreboard {
   document.body.className = "scoreboard-page";
   const root = document.createElement("div");
@@ -120,7 +115,6 @@ export function openScoreboard(baseUrl: string, token: string): Scoreboard {
       void navigator.wakeLock.request("screen").catch(() => undefined);
     }
   };
-  keepAwake();
   document.addEventListener("visibilitychange", keepAwake);
   return board;
 }

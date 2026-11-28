@@ -18,6 +18,8 @@ import { competitionBoutHistory, competitionStandings, standingsForViewer } from
 import { registerBoutRoutes as registerLiveBoutRoutes } from "./live/bout-routes.js";
 import { registerLiveRoutes } from "./live/live-routes.js";
 import { registerRingRoutes } from "./live/ring-routes.js";
+import websocket from "@fastify/websocket";
+import { registerWebSocket } from "./live/websocket.js";
 import { registerEventColorRoutes } from "./events/event-color-routes.js";
 import { defaultPaletteColors, insertDefaultEventColors, requirePaletteColors } from "./events/event-colors.js";
 import { startPushWorker } from "./live/push-notifications.js";
@@ -139,6 +141,7 @@ declare module "fastify" {
 
 export function createApp(database: Kysely<BackendDatabase> = db, options: AppOptions = {}) {
   const app = Fastify();
+  app.register(websocket);
   app.decorate("now", options.now ?? (() => new Date()));
   const logoFiles = new LogoFiles(options.dataDir ?? appDataDir());
 
@@ -329,6 +332,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
   registerDisplayDataRoutes(app, database);
+registerWebSocket(app, database);
 
   app.post("/api/v1/auth/enrollment-tokens", async (request) => {
     const admin = await requireAdminUser(request, database);
