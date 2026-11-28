@@ -431,6 +431,7 @@ function renderTournamentWorkspace(
   let view = container.querySelector<TournamentWorkspaceView>("tournament-workspace-view");
   if (!view) {
     view = document.createElement("tournament-workspace-view") as TournamentWorkspaceView;
+    view.setAttribute("score-keeper-url", import.meta.env.VITE_SCORE_KEEPER_URL ?? "");
 
     view.addEventListener("planning-requested", () => navigateTo({ kind: "event-planning", eventId }));
 

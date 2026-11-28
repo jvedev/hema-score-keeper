@@ -7,7 +7,7 @@ import { bracketLayout, type BracketCell } from "./bracket-view.js";
 import "../pool-results/pool-results.js";
 import type { PoolResults } from "../pool-results/pool-results.js";
 import { parseRingRulesForm, readRingRulesForm, renderRingRulesForm, ringRulesFormValues, type RingRulesFeedback, type RingRulesFormValues } from "../../admin-forms/ring-rules-form.js";
-import { ringKeeperLink, ringScoreboardLink } from "../event-view/live-rings.js";
+import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import { matchPlayed, nextFreeOrder, poolPhaseFor, roundStatus, stageMatchRows, stagePhaseOptions } from "./stage-matches.js";
 import { createApiClient, type ApiEvent, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
 
@@ -53,6 +53,7 @@ const STAGE_FORM_FIELDS = [
 export class TournamentWorkspaceView extends BaseComponent {
   #event: ApiEvent | null = null;
   #tournamentId: string | null = null;
+  #scoreKeeperUrl: string | null = null;
   #activeTab: TournamentTab = "overview";
   #selectedStageId: string | null = null;
   #loading = false;
@@ -206,7 +207,20 @@ export class TournamentWorkspaceView extends BaseComponent {
     this.renderView();
   }
 
+  static get observedAttributes(): string[] {
+    return ["score-keeper-url"];
+  }
+
+  attributeChangedCallback(name: string, _oldValue: string, newValue: string): void {
+    if (name === "score-keeper-url") {
+      this.#scoreKeeperUrl = newValue || null;
+      if (this.isConnected) this.renderView();
+    }
+  }
+
   connectedCallback(): void {
+    const attr = this.getAttribute("score-keeper-url");
+    if (attr) this.#scoreKeeperUrl = attr;
     this.renderView();
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
     this.registerEvent(this.root, "click", (e) => this.handleClick(e));
@@ -1616,6 +1630,10 @@ export class TournamentWorkspaceView extends BaseComponent {
     return this.#event?.tournaments?.find((t) => t.id === this.#tournamentId) ?? null;
   }
 
+  #scoreKeeperBaseUrl(): string {
+    return scoreKeeperBaseUrl(this.#scoreKeeperUrl, window.location.origin);
+  }
+
   private renderView(): void {
     if (this.#loading) {
       this.render(css, `<div class="tournament-loading">${t("tournament.loading")}</div>`);
@@ -2588,7 +2606,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                               <td>${escapeHtml(ring.name)}</td>
                               <td>
                                 <div class="token-cell">
-                                  <a href="${escapeHtml(ringKeeperLink(`${window.location.origin}/score-keeper`, ring.keeperToken))}" target="_blank" rel="noopener noreferrer">${t("tournament.keeperToken")}</a>
+                                  <a href="${escapeHtml(ringKeeperLink(this.#scoreKeeperBaseUrl(), ring.keeperToken))}" target="_blank" rel="noopener noreferrer">${t("tournament.keeperToken")}</a>
                                   ${ring.activeKeeper
                                     ? `<p class="token-note">${t("tournament.currentKeeper", { name: ring.activeKeeper.userName })}</p>`
                                     : `<p class="token-note">${t("tournament.noCurrentKeeper")}</p>`}
@@ -2599,7 +2617,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                               </td>
                               <td>
                                 <div class="token-cell">
-                                  <a href="${escapeHtml(ringScoreboardLink(`${window.location.origin}/score-keeper`, ring.scoreboardToken))}" target="_blank" rel="noopener noreferrer">${t("tournament.scoreboardToken")}</a>
+                                  <a href="${escapeHtml(ringScoreboardLink(this.#scoreKeeperBaseUrl(), ring.scoreboardToken))}" target="_blank" rel="noopener noreferrer">${t("tournament.scoreboardToken")}</a>
                                   <button type="button" class="btn-secondary" data-action="rotate-scoreboard" data-ring-id="${escapeHtml(ring.id)}" ${this.#rotatingScoreboardToken === ring.id ? "disabled" : ""}>
                                     ${t("tournament.rotateScoreboard")}
                                   </button>
