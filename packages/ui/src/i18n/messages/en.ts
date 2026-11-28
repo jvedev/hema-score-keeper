@@ -662,6 +662,7 @@ export const en = {
   "tournament.removeAdminError": "Failed to remove administrator.",
   "tournament.cancelAddAdmin": "Cancel",
   "tournament.liveActivate": "Activate live tournament",
+  "tournament.liveReproject": "Refresh live bouts",
   "tournament.liveStatus": "Live status: {status}",
   "tournament.liveActive": "Live active",
   "tournament.liveInactive": "Not live yet",

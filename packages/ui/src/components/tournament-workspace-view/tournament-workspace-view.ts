@@ -430,6 +430,8 @@ export class TournamentWorkspaceView extends BaseComponent {
         if (window.confirm(t("tournament.activateLiveConfirm"))) {
           void this.activateLiveTournament();
         }
+      } else if (action === "reproject-live") {
+        void this.reprojectLiveTournament();
       } else if (action === "rotate-keeper") {
         const ringId = actionEl.dataset.ringId;
         const ringName = actionEl.closest("tr")?.querySelector("td")?.textContent ?? "";
@@ -1077,6 +1079,37 @@ export class TournamentWorkspaceView extends BaseComponent {
       }
     } finally {
       this.#activatingLive = false;
+      this.renderView();
+    }
+  }
+
+  private async reprojectLiveTournament(): Promise<void> {
+    const tournamentId = this.#tournamentId;
+    if (!tournamentId) return;
+    this.#loadingLive = true;
+    this.#liveError = null;
+    this.renderView();
+    try {
+      const api = createApiClient();
+      const status = await api.databaseLiveStatus(tournamentId);
+      if (!status?.active || !status.liveTournamentId) return;
+      const result = await api.projectDatabaseLive(status.liveTournamentId);
+      this.#liveStatus = {
+        active: true,
+        liveTournamentId: status.liveTournamentId,
+        rings: result.rings,
+        bouts: result.bouts,
+      };
+      if (this.#tournamentId === tournamentId) {
+        this.#liveRings = await api.liveRings(status.liveTournamentId);
+        this.#liveResults = await api.databaseLiveResults(tournamentId);
+      }
+    } catch (error) {
+      if (this.#tournamentId === tournamentId) {
+        this.#liveError = error instanceof Error ? error.message : t("tournament.activateLiveError");
+      }
+    } finally {
+      this.#loadingLive = false;
       this.renderView();
     }
   }
@@ -2571,7 +2604,7 @@ export class TournamentWorkspaceView extends BaseComponent {
         <div class="table-header-actions">
           <h3>${t("tournament.tabs.live")}</h3>
           ${liveStatus?.active
-            ? `<button type="button" class="btn-secondary" disabled>${t("tournament.liveActive")}</button>`
+            ? `<button type="button" class="btn-secondary" data-action="reproject-live">${t("tournament.liveReproject")}</button>`
             : `<button type="button" class="btn-primary" data-action="activate-live" ${this.#activatingLive ? "disabled" : ""}>
                 ${t("tournament.liveActivate")}
               </button>`}

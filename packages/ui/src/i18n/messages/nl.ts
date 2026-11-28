@@ -664,6 +664,7 @@ export const nl: Record<MessageKey, string> = {
   "tournament.removeAdminError": "De beheerder kon niet worden verwijderd.",
   "tournament.cancelAddAdmin": "Annuleren",
   "tournament.liveActivate": "Live toernooi activeren",
+  "tournament.liveReproject": "Live bouts vernieuwen",
   "tournament.liveStatus": "Live status: {status}",
   "tournament.liveActive": "Live actief",
   "tournament.liveInactive": "Nog niet live",
