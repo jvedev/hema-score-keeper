@@ -49,6 +49,7 @@ export class Scoreboard {
     void this.poll();
     this.#timers.push(window.setInterval(() => void this.poll(), POLL_MS));
     this.#timers.push(window.setInterval(() => this.render(), TICK_MS));
+    this.#connectSocket();
   }
 
   stop(): void {
@@ -101,7 +102,32 @@ export class Scoreboard {
     }
   }
 
-  #connectSocket(): void { /* reserved for Phase A client integration */ }
+  #connectSocket(): void {
+    try {
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = proto + "//" + window.location.host + "/ws/ring/" + encodeURIComponent(this.#options.token);
+      this.#socket = new WebSocket(wsUrl);
+      this.#socket.onmessage = (ev: any) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.type === "state") {
+            if (!this.#data) return;
+            if (msg.current) {
+              if (!this.#data.current) this.#data.current = msg.current;
+              else if (msg.current.display) this.#data.current.display = { ...this.#data.current.display, ...msg.current.display };
+            }
+            if (msg.ring && this.#data.ring) this.#data.ring = { ...this.#data.ring, ...msg.ring };
+            this.#receivedAt = this.#now();
+            this.#lastSuccess = this.#receivedAt;
+            this.render();
+          }
+        } catch { /* ignore */ }
+      };
+      this.#socket.onclose = () => { this.#socket = null; };
+    } catch { /* ignore */ }
+  }
+
+
 }
 
 export function openScoreboard(baseUrl: string, token: string): Scoreboard {
