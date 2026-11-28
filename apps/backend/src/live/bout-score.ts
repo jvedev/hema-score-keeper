@@ -2,6 +2,7 @@ export interface ScoredExchange {
   kind: "EXCHANGE" | "DEDUCTION";
   leftPoints: number;
   rightPoints: number;
+  firstScorer?: "LEFT" | "RIGHT" | null;
 }
 
 export interface BoutScore {
@@ -18,7 +19,13 @@ export function scoreOf(exchanges: readonly ScoredExchange[]): BoutScore {
   const score: BoutScore = { left: 0, right: 0, doubles: 0 };
   for (const exchange of exchanges) {
     if (exchange.kind === "EXCHANGE" && exchange.leftPoints > 0 && exchange.rightPoints > 0) {
-      score.doubles += 1;
+      if (exchange.firstScorer === "LEFT") {
+        score.left += exchange.leftPoints;
+      } else if (exchange.firstScorer === "RIGHT") {
+        score.right += exchange.rightPoints;
+      } else {
+        score.doubles += 1;
+      }
       continue;
     }
     score.left += exchange.leftPoints;

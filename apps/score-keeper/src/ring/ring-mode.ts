@@ -232,7 +232,7 @@ export class RingMode {
           scores: rules.scores,
           fighterA: { ...names.fighterA, score: bout.score.left },
           fighterB: { ...names.fighterB, score: bout.score.right },
-          allowAfterblow: false,
+          allowAfterblow: true,
           allowScoreCorrection: false,
         });
         warningView.configure({ ...names, penalties: ringPenalties(rules.penalties) });
