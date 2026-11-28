@@ -76,7 +76,7 @@ describe("score-view", () => {
         fighterB: { outcome: "score" },
       },
       type: "afterblow",
-      firstFighter: "A",
+      firstFighter: "B",
     });
 
     element.remove();

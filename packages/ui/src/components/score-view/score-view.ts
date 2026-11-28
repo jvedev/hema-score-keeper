@@ -183,11 +183,11 @@ export class ScoreView extends BaseComponent {
     }
 
     outcomes.append(
-      this.#createOutcomeButton("First", "first-a", () =>
-        this.#submit("afterblow", "A"),
-      ),
-      this.#createOutcomeButton("First", "first-b", () =>
+      this.#createOutcomeButton("Afterblow", "first-a", () =>
         this.#submit("afterblow", "B"),
+      ),
+      this.#createOutcomeButton("Afterblow", "first-b", () =>
+        this.#submit("afterblow", "A"),
       ),
       this.#createOutcomeButton("Double", "double", () =>
         this.#submit("double"),
