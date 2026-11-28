@@ -52,6 +52,7 @@ export interface RingApi extends LiveWriter {
   ringByToken(ringToken: string): Promise<RingByToken>;
   getBout(boutId: string): Promise<BoutDetail>;
   claim(ringToken: string, ringId: string, options?: { confirm?: boolean }): Promise<{ ring: LiveRing }>;
+  setRingColors?(ringToken: string, colors: { leftColor: string; rightColor: string }): Promise<{ ring: LiveRing }>;
 }
 
 /** The bout as the scoring screen opens it: the clock always starts paused, at the seconds the backend stored. */
@@ -347,6 +348,19 @@ export class RingController {
       return;
     }
     await this.#loadOnce();
+  }
+
+  /** Swaps the ring's fighter colours, so the scoreboard follows the table's swap. */
+  async swapColors(): Promise<void> {
+    const ring = this.#state.ring;
+    if (!ring || this.#state.readOnly || !this.#api.setRingColors) return;
+    const colors = { leftColor: ring.rightColor ?? "", rightColor: ring.leftColor ?? "" };
+    try {
+      const { ring: updated } = await this.#api.setRingColors(this.#token, colors);
+      this.#update({ ring: { ...this.#state.ring!, ...updated } });
+    } catch (error) {
+      // Ignored: the table keeps its local swap either way.
+    }
   }
 
   /** "Take this ring": claims it, asking first when someone else keeps it. */

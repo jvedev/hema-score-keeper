@@ -258,6 +258,7 @@ export class FightView extends BaseComponent {
   #swapColors(): void {
     this.#colorsSwapped = !this.#colorsSwapped;
     this.#applyFighterColors();
+    this.dispatchEvent(new CustomEvent("colors-swapped", { bubbles: true, composed: true }));
   }
 
   #applyFighterColors(): void {

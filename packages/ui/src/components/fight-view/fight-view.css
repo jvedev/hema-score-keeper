@@ -160,6 +160,8 @@
 #end-match-button {
   background: color-mix(in srgb, var(--warning) 18%, var(--surface-raised));
   border-color: var(--warning);
+  font-size: 14px;
+  padding: 14px 8px;
 }
 
 .button-row {

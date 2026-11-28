@@ -69,6 +69,11 @@ export class RingMode {
         this.#controller?.clockToggled();
       }
     });
+    elements.fightView.addEventListener("colors-swapped", () => {
+      if (this.#active) {
+        void this.#controller?.swapColors();
+      }
+    });
     window.addEventListener(LOCALE_CHANGE_EVENT, () => this.#rerender());
   }
 
