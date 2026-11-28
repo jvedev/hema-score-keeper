@@ -138,6 +138,7 @@ export class TournamentWorkspaceView extends BaseComponent {
   #correctingRight = "0";
   #savingCorrection = false;
   #livePollTimer: number | null = null;
+  #liveStageId: string | null = null;
 
   get event(): ApiEvent | null {
     return this.#event;
@@ -999,6 +1000,14 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (this.#activeTab !== "live" || this.#tournamentId !== tournamentId) return;
       this.#liveStatus = status;
       if (status?.active && status.liveTournamentId) {
+        const currentStageId = this.currentTournament()?.currentStageId ?? null;
+        if (this.#liveStageId !== null && this.#liveStageId !== currentStageId) {
+          void this.reprojectLiveTournament();
+          return;
+        }
+        if (this.#liveStageId === null) {
+          this.#liveStageId = currentStageId;
+        }
         this.#liveRings = await api.liveRings(status.liveTournamentId);
         this.#liveResults = await api.databaseLiveResults(tournamentId);
       } else {
@@ -1068,6 +1077,7 @@ export class TournamentWorkspaceView extends BaseComponent {
         rings: result.projection.rings,
         bouts: result.projection.bouts,
       };
+      this.#liveStageId = this.currentTournament()?.currentStageId ?? null;
       if (current() && this.#liveStatus.liveTournamentId) {
         this.#liveRings = await api.liveRings(this.#liveStatus.liveTournamentId);
         this.#liveResults = await api.databaseLiveResults(tournamentId);
@@ -1100,6 +1110,7 @@ export class TournamentWorkspaceView extends BaseComponent {
         rings: result.rings,
         bouts: result.bouts,
       };
+      this.#liveStageId = this.currentTournament()?.currentStageId ?? null;
       if (this.#tournamentId === tournamentId) {
         this.#liveRings = await api.liveRings(status.liveTournamentId);
         this.#liveResults = await api.databaseLiveResults(tournamentId);
