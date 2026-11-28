@@ -250,6 +250,19 @@ export function seedDatabase(database, backendTables) {
         null,
         2,
       );
+      const ids2 = { eliminationStage: crypto.randomUUID() };
+      insertStage.run(
+        ids2.eliminationStage,
+        ids.tournament,
+        "ELIMINATION",
+        "Elimination Phase",
+        ids.ruleset,
+        null,
+        null,
+        null,
+        4,
+        2,
+      );
       database.prepare("UPDATE Tournament SET currentStageId = ? WHERE id = ?").run(ids.poolStage, ids.tournament);
 
       insertArena.run(ids.arenaA, ids.event, "Arena A (Pool 1)", 0, "#d62828", "#2f7dfa");
@@ -332,11 +345,11 @@ export function seedDatabase(database, backendTables) {
 
       const pool2Results = [
         { iA: 0, iB: 1, completed: true, scoreA: 4, scoreB: 1, winner: 0, exchanges: [{ scoreA: 2, scoreB: 0 }, { scoreA: 4, scoreB: 1 }] },
-        { iA: 2, iB: 3, completed: false },
-        { iA: 0, iB: 2, completed: false },
-        { iA: 1, iB: 3, completed: false },
-        { iA: 0, iB: 3, completed: false },
-        { iA: 1, iB: 2, completed: false },
+        { iA: 2, iB: 3, completed: true, scoreA: 2, scoreB: 3, winner: 3, exchanges: [{ scoreA: 1, scoreB: 2 }, { scoreA: 2, scoreB: 3 }] },
+        { iA: 0, iB: 2, completed: true, scoreA: 5, scoreB: 2, winner: 0, exchanges: [{ scoreA: 3, scoreB: 1 }, { scoreA: 5, scoreB: 2 }] },
+        { iA: 1, iB: 3, completed: true, scoreA: 3, scoreB: 4, winner: 3, exchanges: [{ scoreA: 1, scoreB: 2 }, { scoreA: 3, scoreB: 4 }] },
+        { iA: 0, iB: 3, completed: true, scoreA: 4, scoreB: 2, winner: 0, exchanges: [{ scoreA: 2, scoreB: 1 }, { scoreA: 4, scoreB: 2 }] },
+        { iA: 1, iB: 2, completed: true, scoreA: 2, scoreB: 2, winner: null, exchanges: [{ scoreA: 1, scoreB: 1 }, { scoreA: 2, scoreB: 2 }] },
       ];
 
       const pool2EntryIds = entryRows.slice(4, 8).map((row) => row.id);
