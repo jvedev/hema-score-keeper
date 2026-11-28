@@ -184,11 +184,17 @@ interface HistoryEntry {
  * The live bout score rule, as the backend counts it: an exchange where both fighters score is a double and counts 0 for both;
  * a deduction is negative points for one fighter. The ruleset's own switches do not apply in ring mode.
  */
-export function liveBoutScore(exchanges: readonly { kind: "EXCHANGE" | "DEDUCTION"; leftPoints: number; rightPoints: number }[]): BoutScore {
+export function liveBoutScore(exchanges: readonly { kind: "EXCHANGE" | "DEDUCTION"; leftPoints: number; rightPoints: number; firstScorer?: "LEFT" | "RIGHT" | null }[]): BoutScore {
   const score: BoutScore = { left: 0, right: 0, doubles: 0 };
   for (const exchange of exchanges) {
     if (exchange.kind === "EXCHANGE" && exchange.leftPoints > 0 && exchange.rightPoints > 0) {
-      score.doubles += 1;
+      if (exchange.firstScorer === "LEFT") {
+        score.left += exchange.leftPoints;
+      } else if (exchange.firstScorer === "RIGHT") {
+        score.right += exchange.rightPoints;
+      } else {
+        score.doubles += 1;
+      }
       continue;
     }
     score.left += exchange.leftPoints;
