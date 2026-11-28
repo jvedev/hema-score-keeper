@@ -111,10 +111,9 @@ export class Scoreboard {
         try {
           const msg = JSON.parse(ev.data);
           if (msg && msg.type === "state") {
-            if (!this.#data) return;
-            if (msg.current) {
-              if (!this.#data.current) this.#data.current = msg.current;
-              else if (msg.current.display) this.#data.current.display = { ...this.#data.current.display, ...msg.current.display };
+            if (!this.#data || !this.#data.current) return;
+            if (msg.current && msg.current.display) {
+              this.#data.current.display = { ...this.#data.current.display, ...msg.current.display };
             }
             if (msg.ring && this.#data.ring) this.#data.ring = { ...this.#data.ring, ...msg.ring };
             this.#receivedAt = this.#now();
