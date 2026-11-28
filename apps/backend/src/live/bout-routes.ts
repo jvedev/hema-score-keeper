@@ -147,7 +147,7 @@ export async function ringBouts(db: DbExecutor, ringId: string, now: Date, sched
   const rules = await tournamentRules(db, bouts[0]!.tournamentId);
   const exchanges = await db
     .selectFrom("LiveExchange")
-    .select(["boutId", "kind", "leftPoints", "rightPoints", "round"])
+    .select(["boutId", "kind", "leftPoints", "rightPoints", "firstScorer", "round"])
     .where("boutId", "in", bouts.map((bout) => bout.id))
     .where("undoneAt", "is", null)
     .execute();
@@ -466,7 +466,7 @@ export async function boutScores(db: DbExecutor, boutIds: string[]): Promise<Map
   if (boutIds.length === 0) return scores;
   const rows = await db
     .selectFrom("LiveExchange")
-    .select(["boutId", "kind", "leftPoints", "rightPoints"])
+    .select(["boutId", "kind", "leftPoints", "rightPoints", "firstScorer"])
     .where("boutId", "in", boutIds)
     .where("undoneAt", "is", null)
     .execute();

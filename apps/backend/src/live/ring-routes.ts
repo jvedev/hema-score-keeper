@@ -206,7 +206,7 @@ async function scoreboardView(database: Kysely<BackendDatabase>, ring: Scoreboar
       ? []
       : await database
           .selectFrom("LiveExchange")
-          .select(["boutId", "kind", "leftPoints", "rightPoints", "round"])
+          .select(["boutId", "kind", "leftPoints", "rightPoints", "firstScorer", "round"])
           .where("boutId", "in", bouts.map((bout) => bout.id))
           .where("undoneAt", "is", null)
           .execute();

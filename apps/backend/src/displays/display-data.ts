@@ -105,7 +105,7 @@ function names(bout: LiveBoutRow): BoutNames {
 }
 
 async function exchangesOf(db: DbExecutor, boutId: string): Promise<RoundExchange[]> {
-  return db.selectFrom("LiveExchange").select(["kind", "leftPoints", "rightPoints", "round"]).where("boutId", "=", boutId).where("undoneAt", "is", null).execute();
+  return db.selectFrom("LiveExchange").select(["kind", "leftPoints", "rightPoints", "firstScorer", "round"]).where("boutId", "=", boutId).where("undoneAt", "is", null).execute();
 }
 
 async function rulesOfTournament(db: DbExecutor, liveTournamentId: string) {
