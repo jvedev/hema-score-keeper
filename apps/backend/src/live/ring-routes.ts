@@ -213,8 +213,7 @@ async function scoreboardView(database: Kysely<BackendDatabase>, ring: Scoreboar
   const display = (bout: (typeof bouts)[number]) => displayOf(rules, bout, exchanges.filter((exchange) => exchange.boutId === bout.id), now);
   const names = (bout: (typeof bouts)[number] | undefined) => (bout ? { label: bout.label, fighterLeft: bout.fighterLeft, fighterRight: bout.fighterRight } : null);
   const pending = bouts.filter((bout) => bout.status === "PENDING");
-  // When no bout is running (e.g. between bouts), show the next pending one as current so the scoreboard moves on.
-  const current = bouts.find((bout) => bout.status === "RUNNING") ?? pending[0];
+  const current = bouts.find((bout) => bout.status === "RUNNING");
   const poolOf = pending[0] ?? current;
   const poolNames = await poolNamesOf(database, poolOf ? [poolOf] : []);
   const hasRounds = rules.format.rounds > 1;
@@ -223,7 +222,7 @@ async function scoreboardView(database: Kysely<BackendDatabase>, ring: Scoreboar
     tournamentName: tournament.name,
     ring: { name: ring.name, leftColor: ring.leftColor, rightColor: ring.rightColor, scoreboard: scoreboardSettingsOf(ring) },
     current: current ? { ...names(current), display: display(current) } : null,
-    onDeck: names(pending.find((bout) => bout.id !== current?.id)),
+    onDeck: names(pending[0]),
     after: names(pending[1]),
     pool: poolOf
       ? {
