@@ -334,7 +334,7 @@ describe("event arenas", () => {
     (row("a-1").querySelector("[name='rightColor']") as HTMLSelectElement).value = "#d62828";
     row("a-1").requestSubmit();
     await vi.waitFor(() => expect($(".event-arena-error")).not.toBeNull());
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("/arenas") || String(call[0]).includes("/colors"))).toBe(false);
   });
 
   it("renames an arena with PATCH and sends only what changed", async () => {
@@ -350,13 +350,17 @@ describe("event arenas", () => {
 
   it("moves an arena down by swapping orders", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/arena-rings")) return json({ rings: [] });
+      if (String(url).includes("/live")) return json({ active: false, liveTournamentId: null, rings: 0, bouts: 0 });
       const id = url.split("/").pop()!;
       return json({ ...arenas.find((arena) => arena.id === id), ...JSON.parse(init!.body as string) });
     });
     vi.stubGlobal("fetch", fetchMock);
     ($("[data-action='arena-move'][data-direction='down'][data-arena-id='a-1']") as HTMLButtonElement).click();
     await vi.waitFor(() => expect($$("form[data-action='arena-save']")[0]!.dataset.arenaId).toBe("a-2"));
-    const bodies = fetchMock.mock.calls.map(([url, init]) => [String(url).split("/").pop(), JSON.parse((init as RequestInit).body as string)]);
+    const bodies = fetchMock.mock.calls
+      .filter(([url]) => String(url).includes("/arenas/"))
+      .map(([url, init]) => [String(url).split("/").pop(), JSON.parse((init as RequestInit).body as string)]);
     expect(bodies).toEqual(expect.arrayContaining([["a-2", { order: 1 }], ["a-1", { order: 2 }]]));
   });
 

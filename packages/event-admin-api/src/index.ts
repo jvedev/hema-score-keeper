@@ -589,6 +589,7 @@ export interface ApiClient {
   removeTournamentAdmin(id: string, userId: string): Promise<void>;
   databaseLiveStatus(id: string): Promise<ApiDatabaseLiveStatus>;
   databaseLiveResults(id: string): Promise<ApiDatabaseLiveResult[]>;
+  arenaRings(eventId: string): Promise<{ rings: ApiLiveRing[] }>;
   activateDatabaseLive(id: string): Promise<{ id: string; projection: { rings: number; bouts: number; removedBouts: number } }>;
   projectDatabaseLive(id: string): Promise<{ rings: number; bouts: number; removedBouts: number }>;
   correctDatabaseLiveResult(id: string, body: ApiDatabaseLiveCorrectionInput): Promise<{ revision: number }>;
@@ -839,6 +840,7 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     removeTournamentAdmin: (id, userId) =>
       requestJson<void>(baseUrl, `/tournaments/${id}/admins/${encodeURIComponent(userId)}`, { method: "DELETE" }),
     databaseLiveStatus: (id) => requestJson<ApiDatabaseLiveStatus>(baseUrl, `/tournaments/${id}/live`),
+    arenaRings: (eventId) => requestJson<{ rings: ApiLiveRing[] }>(baseUrl, `/events/${eventId}/arena-rings`),
     databaseLiveResults: async (id) =>
       (await requestJson<{ results: ApiDatabaseLiveResult[] }>(baseUrl, `/tournaments/${id}/live/results`)).results,
     activateDatabaseLive: (id) =>

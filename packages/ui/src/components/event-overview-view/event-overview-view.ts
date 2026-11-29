@@ -275,6 +275,15 @@ export class EventOverviewView extends BaseComponent {
 
   async #loadLiveRings(event: ApiEvent): Promise<void> {
     const api = createApiClient();
+    try {
+      const result = await api.arenaRings(event.id);
+      if (result?.rings) {
+        this.#liveRingsByTournament.set("event", result.rings);
+      }
+    } catch {
+      // ignore
+    }
+    // Also load per-tournament live status for activate buttons.
     for (const tournament of event.tournaments ?? []) {
       try {
         const status = await api.databaseLiveStatus(tournament.id);
@@ -287,8 +296,6 @@ export class EventOverviewView extends BaseComponent {
         if (status?.active && status.liveTournamentId) {
           const rings = await api.liveRings(status.liveTournamentId);
           this.#liveRingsByTournament.set(tournament.id, rings);
-        } else {
-          this.#liveRingsByTournament.delete(tournament.id);
         }
       } catch {
         // ignore
@@ -304,6 +311,32 @@ export class EventOverviewView extends BaseComponent {
   #renderMonitors(): string {
     const event = this.#event;
     if (!event) return "";
+    // Prefer arena-bound rings (available before activation).
+    const arenaRings = this.#liveRingsByTournament.get("event");
+    if (arenaRings && arenaRings.length > 0) {
+      return `
+        <div class="monitors-tournament">
+          <table class="entries-table">
+            <thead>
+              <tr>
+                <th>${t("tournament.entryName")}</th>
+                <th>${t("tournament.keeperToken")}</th>
+                <th>${t("tournament.scoreboardToken")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${arenaRings.map((ring: any) => `
+                <tr>
+                  <td>${escapeHtml(ring.name)}</td>
+                  <td><invite-share heading="${escapeHtml(t("tournament.keeperToken"))}" link="${escapeHtml(ringKeeperLink(this.#scoreKeeperBaseUrl(), ring.keeperToken))}"></invite-share></td>
+                  <td><invite-share heading="${escapeHtml(t("tournament.scoreboardToken"))}" link="${escapeHtml(ringScoreboardLink(this.#scoreKeeperBaseUrl(), ring.scoreboardToken))}"></invite-share></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
     return (event.tournaments ?? [])
       .map((tournament) => {
         const status = this.#liveStatusByTournament.get(tournament.id);

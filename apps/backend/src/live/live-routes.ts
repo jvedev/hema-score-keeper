@@ -2,6 +2,7 @@ import { ringRulesProblems } from "@hema/competition-domain";
 import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import { requirePathParam, type AccessUser } from "../access-user.js";
+import { randomUUID } from "node:crypto";
 import { requireUser } from "../bouts/bout-routes.js";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { ensureObject, HttpError } from "../http.js";
@@ -18,6 +19,44 @@ import { activeKeeperOf, publicRing } from "./ring-keeper.js";
 
 export function registerLiveRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
   registerPushRoutes(app, database);
+
+  // Arena-bound monitor links (keeper/scoreboard) for an Event, created on demand so they exist before live scoring is activated.
+  app.get("/api/v1/events/:id/arena-rings", async (request) => {
+    const user = await requireUser(request, database);
+    const eventId = requirePathParam(request, "id");
+    await requireEventAdmin(database, eventId, user);
+    const arenas = await database.selectFrom("Arena").selectAll().where("eventId", "=", eventId).orderBy("order").execute();
+    const existing = await database.selectFrom("LiveRing").selectAll().where("eventId", "=", eventId).execute();
+    const byArena = new Map(existing.filter((r) => r.sourceArenaId !== null).map((r) => [r.sourceArenaId!, r] as const));
+    const result: any[] = [];
+    for (const arena of arenas) {
+      let ring = byArena.get(arena.id);
+      if (!ring) {
+        const id = randomUUID();
+        await database.insertInto("LiveRing").values({
+          id,
+          eventId,
+          tournamentId: null,
+          sourceArenaId: arena.id,
+          name: arena.name,
+          order: arena.order,
+          keeperToken: newKeeperToken(),
+          activeDeviceId: null,
+          activeUserId: null,
+          activeSince: null,
+          scoreboardToken: newKeeperToken(),
+          leftColor: arena.leftColor,
+          rightColor: arena.rightColor,
+        }).execute();
+        ring = await database.selectFrom("LiveRing").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
+      } else {
+        await database.updateTable("LiveRing").set({ name: arena.name, order: arena.order }).where("id", "=", ring.id).execute();
+        ring = await database.selectFrom("LiveRing").selectAll().where("id", "=", ring.id).executeTakeFirstOrThrow();
+      }
+      result.push({ ...publicRing(ring), keeperToken: ring.keeperToken, scoreboardToken: ring.scoreboardToken, activeKeeper: await activeKeeperOf(database, ring) });
+    }
+    return { rings: result };
+  });
 
   app.post("/api/v1/tournaments/:id/live", async (request) => {
     const user = await requireUser(request, database);
