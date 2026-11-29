@@ -123,7 +123,7 @@ describe("tournament-workspace-view", () => {
 
   it("renders primary navigation tabs and switches active tab on click", () => {
     const tabs = $$(".nav-tab");
-    expect(tabs.length).toBe(6);
+    expect(tabs.length).toBe(7);
     expect(tabs.map((t) => t.dataset.tab)).toEqual([
       "overview",
       "participants",
@@ -131,6 +131,7 @@ describe("tournament-workspace-view", () => {
       "officials",
       "access",
       "live",
+      "monitors",
     ]);
 
     // Overview is active by default

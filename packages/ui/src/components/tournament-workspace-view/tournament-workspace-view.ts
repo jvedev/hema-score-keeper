@@ -16,7 +16,7 @@ function skillLevel(skills: Array<{ skillName: string; skillLevel: number }> | u
   return skills?.find((skill) => skill.skillName === skillName && skill.skillLevel > 0)?.skillLevel ?? 0;
 }
 
-export type TournamentTab = "overview" | "participants" | "stages" | "officials" | "access" | "live";
+export type TournamentTab = "overview" | "participants" | "stages" | "officials" | "access" | "live" | "monitors";
 
 interface StageFormState {
   mode: "create" | "edit";
@@ -1710,7 +1710,7 @@ export class TournamentWorkspaceView extends BaseComponent {
     const stagesCount = tournament.stages?.length ?? 0;
     const activeStage = tournament.stages?.find((s: ApiStage) => s.id === tournament.currentStageId);
 
-    const tabNames: TournamentTab[] = ["overview", "participants", "stages", "officials", "access", "live"];
+    const tabNames: TournamentTab[] = ["overview", "participants", "stages", "officials", "access", "live", "monitors"];
 
     this.render(
       css,
@@ -1796,6 +1796,8 @@ export class TournamentWorkspaceView extends BaseComponent {
       case "access":
         return this.renderAccessTab(tournament);
       case "live":
+        return this.renderLiveTab(tournament);
+      case "monitors":
         return this.renderLiveTab(tournament);
     }
   }
