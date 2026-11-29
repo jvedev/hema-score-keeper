@@ -279,6 +279,7 @@ export interface ApiEvent {
   eventName: string;
   ruleset: ApiRuleset | null;
   allFightersAreVolunteers: boolean;
+  isPublic: boolean;
   schedule?: ApiEventSchedule | null;
   tournaments: ApiTournament[];
   arenas: ApiArena[];
@@ -294,6 +295,7 @@ export interface ApiEventMutationResult {
   eventName: string;
   ruleset: ApiRuleset | null;
   allFightersAreVolunteers: boolean;
+  isPublic: boolean;
 }
 
 export interface ApiRulesetDetail extends ApiRuleset {

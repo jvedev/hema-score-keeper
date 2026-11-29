@@ -70,6 +70,7 @@ interface EventTable {
   eventName: string;
   rulesetId: string | null;
   allFightersAreVolunteers: SqliteBoolean;
+  isPublic: SqliteBoolean;
 }
 
 /** One colour of an Event's fighter palette; arena and ring colours pick from it. */

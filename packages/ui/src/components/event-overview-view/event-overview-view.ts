@@ -123,6 +123,11 @@ export class EventOverviewView extends BaseComponent {
         else if (arenaButton.dataset.action === "arena-remove") void this.removeArena(arenaId);
         return;
       }
+      const publicToggle = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".public-toggle-btn") : null;
+      if (publicToggle) {
+        void this.#togglePublic();
+        return;
+      }
       const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-color-id]") : null;
       const colorId = button?.dataset.colorId;
       if (!button || !colorId) return;
@@ -318,6 +323,20 @@ export class EventOverviewView extends BaseComponent {
       .join("");
   }
 
+  async #togglePublic(): Promise<void> {
+    const event = this.#event;
+    if (!event) return;
+    try {
+      const api = createApiClient();
+      const updated = await api.updateEvent(event.id, { isPublic: !event.isPublic });
+      this.#event = { ...event, isPublic: updated.isPublic };
+      this.renderView();
+    } catch (error) {
+      this.#error = error instanceof Error ? error.message : "Failed to update event";
+      this.renderView();
+    }
+  }
+
   private renderView(): void {
     if (this.#loading) {
       this.render(css, `<div class="event-loading">${t("events.loading")}</div>`);
@@ -361,6 +380,9 @@ export class EventOverviewView extends BaseComponent {
             </button>
             <button type="button" class="btn-secondary-action displays-link-btn">
               ${t("events.displaysLink")}
+            </button>
+            <button type="button" class="btn-secondary-action public-toggle-btn">
+              ${this.#event?.isPublic ? t("events.makePrivate") : t("events.makePublic")}
             </button>
             <button type="button" class="planning-link-btn">
               ${t("events.planningLink")}

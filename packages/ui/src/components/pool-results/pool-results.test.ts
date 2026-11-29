@@ -12,7 +12,7 @@ function poolEvent(): ApiEvent {
     id: "ev",
     eventName: "Event",
     ruleset: null,
-    allFightersAreVolunteers: false,
+    allFightersAreVolunteers: false, isPublic: false,
     arenas: [arena],
     rulesets: [],
     colors: [],

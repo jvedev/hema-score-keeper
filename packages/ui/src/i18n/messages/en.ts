@@ -580,6 +580,8 @@ export const en = {
   "events.officialsLink": "Officials",
   "events.rulesetsLink": "Rulesets",
   "events.monitorsTitle": "Monitors & devices",
+  "events.makePublic": "Make public",
+  "events.makePrivate": "Make private",
   "events.noLiveRings": "No rings configured yet.",
   "events.overview": "Overview",
   "events.tournaments": "Tournaments",

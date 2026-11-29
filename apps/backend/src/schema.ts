@@ -156,7 +156,8 @@ CREATE TABLE "Event" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "eventName" TEXT NOT NULL,
   "rulesetId" TEXT REFERENCES "Ruleset" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
-  "allFightersAreVolunteers" INTEGER NOT NULL DEFAULT 0
+  "allFightersAreVolunteers" INTEGER NOT NULL DEFAULT 0,
+  "isPublic" INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE "EventColor" (

@@ -1066,7 +1066,7 @@ function installEventViewMock() {
       id: eventId,
       eventName: "Test event",
       ruleset: null,
-      allFightersAreVolunteers: false,
+      allFightersAreVolunteers: false, isPublic: false,
       rulesets: [],
       tournaments: [
         {

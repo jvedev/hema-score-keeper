@@ -785,6 +785,7 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     eventName: row.eventName,
     ruleset: row.rulesetId ? rulesetById.get(row.rulesetId) ?? null : null,
     allFightersAreVolunteers: fromSqliteBoolean(row.allFightersAreVolunteers),
+    isPublic: fromSqliteBoolean(row.isPublic),
     schedule: schedulesByEventId.get(row.id) ?? null,
     tournaments: tournamentsByEventId.get(row.id) ?? [],
     arenas: (arenasByEventId.get(row.id) ?? []).map(toApiArena),
@@ -1009,6 +1010,7 @@ export function toEventMutationResult(event: ApiEvent): ApiEventMutationResult {
     eventName: event.eventName,
     ruleset: event.ruleset,
     allFightersAreVolunteers: event.allFightersAreVolunteers,
+    isPublic: event.isPublic,
   };
 }
 

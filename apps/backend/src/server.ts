@@ -835,6 +835,7 @@ registerWebSocket(app, database);
         allFightersAreVolunteers: body.allFightersAreVolunteers === undefined
           ? 0
           : toSqliteBoolean(requireBoolean(body.allFightersAreVolunteers, "All fighters are volunteers")),
+        isPublic: 0,
       }).execute();
       await trx.insertInto("EventAdmin").values({
         eventId: id,
@@ -938,6 +939,9 @@ registerWebSocket(app, database);
       changes.allFightersAreVolunteers = toSqliteBoolean(
         requireBoolean(body.allFightersAreVolunteers, "All fighters are volunteers"),
       );
+    }
+    if (body.isPublic !== undefined) {
+      changes.isPublic = toSqliteBoolean(requireBoolean(body.isPublic, "Public"));
     }
 
     if (Object.keys(changes).length > 0) {

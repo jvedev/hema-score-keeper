@@ -14,7 +14,7 @@ const mockEvent: ApiEvent = {
     version: 1,
     definition: null,
   },
-  allFightersAreVolunteers: false,
+  allFightersAreVolunteers: false, isPublic: false,
   tournaments: [
     {
       id: "trn-1",

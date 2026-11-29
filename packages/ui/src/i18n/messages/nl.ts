@@ -582,6 +582,8 @@ export const nl: Record<MessageKey, string> = {
   "events.officialsLink": "Officials",
   "events.rulesetsLink": "Regelsets",
   "events.monitorsTitle": "Monitors & apparaten",
+  "events.makePublic": "Openbaar maken",
+  "events.makePrivate": "Privé maken",
   "events.noLiveRings": "Nog geen rings geconfigureerd.",
   "events.overview": "Overzicht",
   "events.tournaments": "Toernooien",

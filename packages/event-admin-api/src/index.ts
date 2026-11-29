@@ -381,6 +381,7 @@ export interface ApiEvent {
   eventName: string;
   ruleset: ApiRuleset | null;
   allFightersAreVolunteers: boolean;
+  isPublic: boolean;
   schedule?: ApiEventSchedule | null;
   tournaments: ApiTournament[];
   arenas: ApiArena[];
@@ -451,6 +452,7 @@ export interface ApiEventMutationResult {
   eventName: string;
   ruleset: ApiRuleset | null;
   allFightersAreVolunteers: boolean;
+  isPublic: boolean;
 }
 
 export interface ApiEventCompetition {
@@ -491,7 +493,7 @@ export interface ApiClient {
   listEvents(): Promise<ApiEvent[]>;
   getEvent(id: string): Promise<ApiEvent>;
   createEvent(body: { eventName: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean }): Promise<ApiEventMutationResult>;
-  updateEvent(id: string, body: { eventName?: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean }): Promise<ApiEventMutationResult>;
+  updateEvent(id: string, body: { eventName?: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean; isPublic?: boolean }): Promise<ApiEventMutationResult>;
   deleteEvent(id: string): Promise<void>;
   listEventCompetitions(eventId: string): Promise<ApiEventCompetition[]>;
   /** The rating Competitions the signed-in user manages (needs a Competition- or system-admin account). */
