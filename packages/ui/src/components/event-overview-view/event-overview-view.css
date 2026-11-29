@@ -367,6 +367,44 @@ dialog::backdrop {
   gap: 1.5rem;
 }
 
+.collapsible-section {
+  background: var(--admin-surface, #f3f4f6);
+  border: 1px solid var(--admin-line, #d1d5db);
+  border-radius: var(--admin-radius, 8px);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.collapsible-section:last-child {
+  margin-bottom: 0;
+}
+
+.collapsible-section summary.section-summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: #ca8a04;
+  list-style: none;
+  padding: 0.25rem 0;
+}
+
+.collapsible-section summary.section-summary::-webkit-details-marker {
+  display: none;
+}
+
+.collapsible-section summary.section-summary::before {
+  content: "▸ ";
+  color: #ca8a04;
+}
+
+.collapsible-section[open] summary.section-summary::before {
+  content: "▾ ";
+}
+
+.collapsible-section > *:not(summary) {
+  margin-top: 1rem;
+}
+
 .event-arena-row .arena-color {
   flex: 0 1 9rem;
   min-width: 7rem;
