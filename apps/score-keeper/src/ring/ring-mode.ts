@@ -372,9 +372,9 @@ function renderRing(state: Readonly<RingModeState>, settings: string): string {
     ${renderRingColors(state)}
     ${settings}
     ${
-      state.bouts.length === 0
+      state.bouts.filter((bout) => bout.status !== "DONE").length === 0
         ? `<p class="mode-copy">${escapeHtml(t("ring.noBouts"))}</p>`
-        : `<ol class="ring-bouts">${state.bouts.map((bout) => renderBoutRow(bout, state)).join("")}</ol>`
+        : `<ol class="ring-bouts">${state.bouts.filter((bout) => bout.status !== "DONE").map((bout) => renderBoutRow(bout, state)).join("")}</ol>`
     }`;
 }
 
