@@ -265,8 +265,8 @@ export function seedDatabase(database, backendTables) {
       );
       database.prepare("UPDATE Tournament SET currentStageId = ? WHERE id = ?").run(ids.poolStage, ids.tournament);
 
-      insertArena.run(ids.arenaA, ids.event, "Arena A (Pool 1)", 0, "#d62828", "#2f7dfa");
-      insertArena.run(ids.arenaB, ids.event, "Arena B (Pool 2)", 1, "#d62828", "#2f7dfa");
+      insertArena.run(ids.arenaA, ids.event, "Arena A", 0, "#d62828", "#2f7dfa");
+      insertArena.run(ids.arenaB, ids.event, "Arena B", 1, "#d62828", "#2f7dfa");
 
       insertEventSchedule.run(ids.schedule, ids.event, 540, null);
       insertScheduleTimeSlot.run(ids.slot1, ids.schedule, 0, 60, "Ronde 1 - Pools", null, 0);
