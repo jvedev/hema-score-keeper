@@ -289,7 +289,7 @@ export class EventOverviewView extends BaseComponent {
   #renderMonitors(): string {
     const byTournament = this.#liveRingsByTournament;
     if (byTournament.size === 0) {
-      return `<p class="empty-state">${t("events.noLiveRings")}</p>`;
+      return `<p class="empty-state">${t("events.noMonitorsYet")}</p>`;
     }
     return [...byTournament.entries()]
       .map(([tournamentId, rings]) => {
