@@ -7,6 +7,7 @@ import { requireUser } from "../bouts/bout-routes.js";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { ensureObject, HttpError } from "../http.js";
 import { isEventTournamentAdmin, requireEventTournamentAdmin } from "../tournaments/access.js";
+import { requireEventAdmin } from "../events/access.js";
 import { rulesOf } from "./bout-display.js";
 import { groupBoutsByPool, poolNameIn, poolNamesOf, type PoolNames } from "./bout-pools.js";
 import { boutScores, ringBouts } from "./bout-routes.js";
@@ -15,7 +16,7 @@ import { activateDatabaseTournament, projectDatabaseTournament } from "./databas
 import { activeExchanges } from "./live-store.js";
 import { registerPushRoutes } from "./push-notifications.js";
 import { broadcastToRing } from "./websocket.js";
-import { activeKeeperOf, publicRing } from "./ring-keeper.js";
+import { activeKeeperOf, newKeeperToken, publicRing } from "./ring-keeper.js";
 
 export function registerLiveRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
   registerPushRoutes(app, database);
