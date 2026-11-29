@@ -445,12 +445,6 @@ export class EventOverviewView extends BaseComponent {
           </div>
         </header>
 
-        <div class="resources-summary">
-          <div class="resource-item">
-            <span>🏟️</span>
-            <span>${escapeHtml(arenaText)}</span>
-          </div>
-        </div>
 
         <section class="monitors-section">
           <h2>${escapeHtml(t("events.monitorsTitle"))}</h2>
