@@ -143,6 +143,12 @@ export function seedDatabase(database, backendTables) {
       { id: crypto.randomUUID(), name: "Floris de Jong", username: "Floris de Jong", seed: 6 },
       { id: crypto.randomUUID(), name: "Gijs Jansen", username: "Gijs Jansen", seed: 7 },
       { id: crypto.randomUUID(), name: "Hanna Meijer", username: "Hanna Meijer", seed: 8 },
+      { id: crypto.randomUUID(), name: "Iris de Vries", username: "Iris de Vries", seed: 9 },
+      { id: crypto.randomUUID(), name: "Jan Klaassen", username: "Jan Klaassen", seed: 10 },
+      { id: crypto.randomUUID(), name: "Koen Bakker", username: "Koen Bakker", seed: 11 },
+      { id: crypto.randomUUID(), name: "Lotte Visser", username: "Lotte Visser", seed: 12 },
+      { id: crypto.randomUUID(), name: "Maarten Smit", username: "Maarten Smit", seed: 13 },
+      { id: crypto.randomUUID(), name: "Nina de Jong", username: "Nina de Jong", seed: 14 },
     ];
     const initialAdmin = {
       id: "user-jeroen",
@@ -293,15 +299,22 @@ export function seedDatabase(database, backendTables) {
       // password "zwaard", like the competition admin above). Never use the seed in production.
       insertUser.run("user-dev-admin", ids.club, "Dev admin", "admin", hashPassword("zwaard"), null, "SYSTEM_ADMIN", "ACTIVE", 0, 0, 0, 0);
 
+      const volunteerSkills = ["JUDGE", "JURY", "TABLE", "FIGHTER", "COACH"];
       for (const user of users) {
         insertUser.run(user.id, ids.club, user.name, user.username, null, null, "USER", "ACTIVE", 0, 0, 0, 0);
-        insertSkill.run(crypto.randomUUID(), user.id, `Skill ${user.seed}`, user.seed);
+        for (const skill of volunteerSkills) {
+          insertSkill.run(crypto.randomUUID(), user.id, skill, Math.ceil(Math.random() * 5));
+        }
+      }
+      for (const adminId of [initialAdmin.id, "user-dev-admin"]) {
+        for (const skill of volunteerSkills) {
+          insertSkill.run(crypto.randomUUID(), adminId, skill, 3);
+        }
       }
 
-      for (let index = 0; index < 8; index++) {
+      for (let index = 0; index < users.length; index++) {
         const user = users[index];
-        const entryKind = index < 4 ? "BOTH" : "FIGHTER";
-        insertEntry.run(crypto.randomUUID(), ids.tournament, user.id, entryKind, index + 1);
+        insertEntry.run(crypto.randomUUID(), ids.tournament, user.id, "BOTH", index + 1);
       }
 
       const entryRows = database.prepare("SELECT id, userId FROM Entry WHERE tournamentId = ? ORDER BY seed").all(ids.tournament);
