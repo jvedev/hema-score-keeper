@@ -44,6 +44,33 @@
   align-items: center;
 }
 
+.event-status {
+  padding: 0.375rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.event-status.live {
+  background: #16a34a;
+  color: #fff;
+}
+
+.event-status.preparation {
+  background: #ea580c;
+  color: #fff;
+}
+
+.btn-primary-action {
+  background: var(--color-primary, var(--admin-primary-bg));
+  color: var(--admin-primary-text);
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .planning-link-btn {
   background: var(--color-primary, var(--admin-primary-bg));
   color: var(--admin-primary-text);

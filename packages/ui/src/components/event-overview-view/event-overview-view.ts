@@ -129,6 +129,14 @@ export class EventOverviewView extends BaseComponent {
         void this.#togglePublic();
         return;
       }
+      const startBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-tournament-btn") : null;
+      if (startBtn) {
+        if (window.confirm(t("events.startTournamentConfirm"))) {
+          const tourn = (this.#event?.tournaments ?? []).find((t) => !this.#liveStatusByTournament.get(t.id)?.active);
+          if (tourn) void this.#activateLiveForTournament(tourn.id);
+        }
+        return;
+      }
       const activateBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='activate-live-event']") : null;
       const activateTournamentId = activateBtn?.dataset.tournamentId;
       if (activateBtn && activateTournamentId) {
@@ -445,6 +453,7 @@ export class EventOverviewView extends BaseComponent {
     const attachable = this.#attachableCompetitions.filter((cmp) => cmp.eventId === null);
     const totalComponents = tournamentList.length + compList.length;
     const isLive = [...this.#liveStatusByTournament.values()].some((status) => status.active);
+    const firstNonLiveTournament = (evt.tournaments ?? []).find((t) => !this.#liveStatusByTournament.get(t.id)?.active);
 
     const arenaCount = evt.arenas?.length ?? 0;
     const arenaText =
@@ -462,6 +471,8 @@ export class EventOverviewView extends BaseComponent {
             </div>
           </div>
           <div class="header-actions">
+            <span class="event-status ${isLive ? "live" : "preparation"}">${isLive ? t("events.statusLive") : t("events.statusPreparation")}</span>
+            ${firstNonLiveTournament ? `<button type="button" class="btn-primary-action start-tournament-btn">${t("events.startTournamentNow")}</button>` : ""}
             <button type="button" class="btn-secondary-action rulesets-link-btn">
               ${t("events.rulesetsLink")}
             </button>
