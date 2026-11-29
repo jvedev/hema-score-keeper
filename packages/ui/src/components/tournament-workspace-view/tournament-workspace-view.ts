@@ -429,9 +429,7 @@ export class TournamentWorkspaceView extends BaseComponent {
           void this.removeTournamentAdmin(userId);
         }
       } else if (action === "activate-live") {
-        if (window.confirm(t("tournament.activateLiveConfirm"))) {
-          void this.activateLiveTournament();
-        }
+        void this.activateLiveTournament();
       } else if (action === "reproject-live") {
         void this.reprojectLiveTournament();
       } else if (action === "rotate-keeper") {

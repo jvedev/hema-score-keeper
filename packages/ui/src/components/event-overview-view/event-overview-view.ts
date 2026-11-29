@@ -132,9 +132,7 @@ export class EventOverviewView extends BaseComponent {
       const activateBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='activate-live-event']") : null;
       const activateTournamentId = activateBtn?.dataset.tournamentId;
       if (activateBtn && activateTournamentId) {
-        if (window.confirm(t("tournament.activateLiveConfirm"))) {
-          void this.#activateLiveForTournament(activateTournamentId);
-        }
+        void this.#activateLiveForTournament(activateTournamentId);
         return;
       }
       const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-color-id]") : null;
