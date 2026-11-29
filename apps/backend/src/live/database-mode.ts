@@ -522,7 +522,10 @@ async function reconcileBouts(
 
   for (const bout of existing) {
     if (desiredIds.has(bout.sourceMatchId)) continue;
-    await requireUnscored(executor, bout.id, bout.status, "A scheduled match was removed from live scoring.");
+    // Keep already-scored bouts (do not lose their data); only remove unscored ones.
+    if (bout.status !== "PENDING") continue;
+    const exchange = await executor.selectFrom("LiveExchange").select("id").where("boutId", "=", bout.id).executeTakeFirst();
+    if (exchange) continue;
     await executor.deleteFrom("LiveBout").where("id", "=", bout.id).execute();
     removed += 1;
   }
