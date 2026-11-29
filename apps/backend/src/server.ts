@@ -19,7 +19,8 @@ import { registerBoutRoutes as registerLiveBoutRoutes } from "./live/bout-routes
 import { registerLiveRoutes } from "./live/live-routes.js";
 import { registerRingRoutes } from "./live/ring-routes.js";
 import websocket from "@fastify/websocket";
-import { registerWebSocket } from "./live/websocket.js";
+import { registerWebSocket, broadcastToRing } from "./live/websocket.js";
+import { projectDatabaseTournament } from "./live/database-mode.js";
 import { registerEventColorRoutes } from "./events/event-color-routes.js";
 import { defaultPaletteColors, insertDefaultEventColors, requirePaletteColors } from "./events/event-colors.js";
 import { startPushWorker } from "./live/push-notifications.js";
@@ -1546,6 +1547,30 @@ registerWebSocket(app, database);
     if (Object.keys(changes).length > 0) {
       await database.updateTable("Tournament").set(changes).where("id", "=", id).execute();
     }
+
+    // When the current stage advances, re-project any active live tournament so
+    // score keepers pick up the new stage's bouts (broadcast over WebSocket).
+    if (changes.currentStageId !== undefined) {
+      const liveTournament = await database
+        .selectFrom("LiveTournament")
+        .select("id")
+        .where("sourceTournamentId", "=", id)
+        .executeTakeFirst();
+      if (liveTournament) {
+        try {
+          await database.transaction().execute(async (trx) => {
+            await projectDatabaseTournament(trx, liveTournament.id, app.now().toISOString());
+          });
+          const rings = await database.selectFrom("LiveRing").select("id").where("tournamentId", "=", liveTournament.id).execute();
+          for (const ring of rings) {
+            broadcastToRing(ring.id, JSON.stringify({ type: "reproject" }));
+          }
+        } catch {
+          // Re-projection is best-effort; the user can trigger it manually.
+        }
+      }
+    }
+
     return requireTournamentApi(database, id);
   });
 
