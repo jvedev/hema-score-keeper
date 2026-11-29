@@ -4,6 +4,16 @@ import type { BackendDatabase } from "../db.js";
 
 const rooms = new Map<string, Set<any>>();
 
+export function broadcastToRing(ringId: string, message: string): void {
+  const room = rooms.get(ringId);
+  if (!room) return;
+  for (const socket of room) {
+    if (socket.readyState === 1) {
+      try { socket.send(message); } catch { /* ignore */ }
+    }
+  }
+}
+
 async function ringIdForToken(db: Kysely<BackendDatabase>, token: string): Promise<string | null> {
   const row = await db
     .selectFrom("LiveRing")

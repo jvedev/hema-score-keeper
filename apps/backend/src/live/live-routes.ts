@@ -13,6 +13,7 @@ import { scoreOf } from "./bout-score.js";
 import { activateDatabaseTournament, projectDatabaseTournament } from "./database-mode.js";
 import { activeExchanges } from "./live-store.js";
 import { registerPushRoutes } from "./push-notifications.js";
+import { broadcastToRing } from "./websocket.js";
 import { activeKeeperOf, publicRing } from "./ring-keeper.js";
 
 export function registerLiveRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
@@ -100,10 +101,15 @@ export function registerLiveRoutes(app: FastifyInstance, database: Kysely<Backen
   app.post("/api/v1/live-tournaments/:id/project", async (request) => {
     const user = await requireUser(request, database);
     const liveTournamentId = requirePathParam(request, "id");
-    return database.transaction().execute(async (trx) => {
+    const result = await database.transaction().execute(async (trx) => {
       await requireTournamentAdmin(trx, liveTournamentId, user);
       return projectDatabaseTournament(trx, liveTournamentId, app.now().toISOString());
     });
+    const rings = await database.selectFrom("LiveRing").select("id").where("tournamentId", "=", liveTournamentId).execute();
+    for (const ring of rings) {
+      broadcastToRing(ring.id, JSON.stringify({ type: "reproject" }));
+    }
+    return result;
   });
 
   // The ring links (with their secret keeper tokens) for the tournament admins of the source tournament.

@@ -53,8 +53,6 @@ export class RingMode {
   #state: Readonly<RingModeState> | null = null;
   #active = false;
   #socket: any = null;
-  #lastScore: { left: number; right: number; doubles: number } | null = null;
-  #lastClock: { seconds: number; running: boolean } | null = null;
 
   constructor(
     private readonly baseUrl: string,
@@ -70,13 +68,11 @@ export class RingMode {
     elements.fightView.addEventListener("clock-toggled", () => {
       if (this.#active) {
         this.#controller?.clockToggled();
-        this.#lastClock = { seconds: elements.fightView.clockSeconds, running: elements.fightView.clockRunning };
-        this.#publishState();
       }
     });
     elements.fightView.addEventListener("colors-swapped", () => {
       if (this.#active) {
-        void this.#controller?.swapColors().then(() => this.#publishState());
+        void this.#controller?.swapColors();
       }
     });
     elements.fightView.addEventListener("colors-swapped", () => {
@@ -100,9 +96,8 @@ export class RingMode {
       setLocale(session.user.language);
     }
     this.#connectSocket(controller.ringToken);
+    this.#connectSocket(controller.ringToken);
     await controller.open(ringToken);
-    this.#lastScore = null;
-    this.#lastClock = null;
   }
 
   /** A score or warning from the scoring screen. */
@@ -247,8 +242,6 @@ export class RingMode {
         fightView.setMatchActive(true);
         fightView.setClock(bout.clockSeconds, bout.started);
         fightView.setScores({ fighterAScore: bout.score.left, fighterBScore: bout.score.right });
-        this.#lastScore = { left: bout.score.left, right: bout.score.right, doubles: bout.score.doubles };
-        this.#lastClock = { seconds: bout.clockSeconds, running: bout.started };
         scoreView.configure({
           scores: rules.scores,
           fighterA: { ...names.fighterA, score: bout.score.left },
@@ -259,7 +252,6 @@ export class RingMode {
         warningView.configure({ ...names, penalties: ringPenalties(rules.penalties) });
         bar.hidden = false;
         await this.host.enterFightMode();
-        this.#publishState();
       },
       show: () => {
         this.host.showFightScreen();
@@ -268,8 +260,6 @@ export class RingMode {
       setScore: (score: BoutScore) => {
         fightView.setScores({ fighterAScore: score.left, fighterBScore: score.right });
         scoreView.setScores(score.left, score.right);
-        this.#lastScore = { left: score.left, right: score.right, doubles: score.doubles };
-        this.#publishState();
       },
       setReadOnly: (readOnly: boolean) => {
         fightView.setReadOnly(readOnly);
@@ -299,40 +289,16 @@ export class RingMode {
       if (this.#socket) { try { this.#socket.close(); } catch { /* ignore */ } }
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
       this.#socket = new WebSocket(proto + "//" + window.location.host + "/ws/ring/" + encodeURIComponent(token));
+      this.#socket.onmessage = (ev: any) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.type === "reproject" && this.#active) {
+            void this.#controller?.reload();
+          }
+        } catch { /* ignore */ }
+      };
+      this.#socket.onclose = () => { this.#socket = null; };
     } catch { /* ignore */ }
-  }
-
-  #publishState(): void {
-    if (!this.#socket || this.#socket.readyState !== 1) return;
-    const controller = this.#controller;
-    const state = controller?.state;
-    if (!state || !state.boutId) return;
-    const bout = state.bouts.find(b => b.id === state.boutId);
-    const score = this.#lastScore ?? { left: 0, right: 0, doubles: 0 };
-    const clock = this.#lastClock ?? { seconds: 0, running: false };
-    const msg = {
-      type: "state",
-      current: {
-        label: bout?.label ?? "",
-        fighterLeft: bout?.fighterLeft ?? "",
-        fighterRight: bout?.fighterRight ?? "",
-        display: {
-          round: state.phase?.round ?? 1,
-          rounds: state.phase?.rounds ?? 1,
-          roundsWon: state.phase?.roundsWon ?? { left: 0, right: 0 },
-          period: state.phase?.period ?? "REGULAR",
-          extension: state.phase?.extension ?? 0,
-          score: { left: score.left, right: score.right },
-          doubles: score.doubles,
-          warnings: state.phase?.warnings ?? { left: 0, right: 0 },
-          remainingSeconds: clock.seconds,
-          running: clock.running,
-          tone: "NORMAL",
-        },
-      },
-      ring: state.ring ? { name: state.ring.name, leftColor: state.ring.leftColor, rightColor: state.ring.rightColor } : null,
-    };
-    try { this.#socket.send(JSON.stringify(msg)); } catch { /* ignore */ }
   }
 
   #rerender(): void {

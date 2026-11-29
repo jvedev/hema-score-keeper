@@ -110,6 +110,10 @@ export class Scoreboard {
       this.#socket.onmessage = (ev: any) => {
         try {
           const msg = JSON.parse(ev.data);
+          if (msg && msg.type === "reproject") {
+            void this.poll();
+            return;
+          }
           if (msg && msg.type === "state") {
             if (!this.#data || !this.#data.current) return;
             if (msg.current && msg.current.display) {
