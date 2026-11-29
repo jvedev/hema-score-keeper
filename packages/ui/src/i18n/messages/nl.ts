@@ -839,6 +839,7 @@ export const nl: Record<MessageKey, string> = {
   "tournament.saveRingSettingsError": "Kon ring instellingen niet opslaan.",
   "tournament.keeperToken": "Tafelhouder link",
   "tournament.scoreboardToken": "Scorebord link",
+  "tournament.overlayNote": "Gebruik deze link ook als OBS-overlay.",
   "tournament.currentKeeper": "Huidige tafelhouder: {name}",
   "tournament.noCurrentKeeper": "Geen actieve tafelhouder",
   "tournament.fighterLeft": "Links",

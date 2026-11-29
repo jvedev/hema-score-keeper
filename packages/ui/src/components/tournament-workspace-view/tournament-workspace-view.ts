@@ -8,6 +8,7 @@ import "../pool-results/pool-results.js";
 import type { PoolResults } from "../pool-results/pool-results.js";
 import { parseRingRulesForm, readRingRulesForm, renderRingRulesForm, ringRulesFormValues, type RingRulesFeedback, type RingRulesFormValues } from "../../admin-forms/ring-rules-form.js";
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
+import "../invite-share/invite-share.js";
 import { matchPlayed, nextFreeOrder, poolPhaseFor, roundStatus, stageMatchRows, stagePhaseOptions } from "./stage-matches.js";
 import { createApiClient, type ApiEvent, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
 
@@ -2650,7 +2651,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                               <td>${escapeHtml(ring.name)}</td>
                               <td>
                                 <div class="token-cell">
-                                  <a href="${escapeHtml(ringKeeperLink(this.#scoreKeeperBaseUrl(), ring.keeperToken))}" target="_blank" rel="noopener noreferrer">${t("tournament.keeperToken")}</a>
+                                  <invite-share heading="${escapeHtml(t("tournament.keeperToken"))}" link="${escapeHtml(ringKeeperLink(this.#scoreKeeperBaseUrl(), ring.keeperToken))}"></invite-share>
                                   ${ring.activeKeeper
                                     ? `<p class="token-note">${t("tournament.currentKeeper", { name: ring.activeKeeper.userName })}</p>`
                                     : `<p class="token-note">${t("tournament.noCurrentKeeper")}</p>`}
@@ -2661,10 +2662,11 @@ export class TournamentWorkspaceView extends BaseComponent {
                               </td>
                               <td>
                                 <div class="token-cell">
-                                  <a href="${escapeHtml(ringScoreboardLink(this.#scoreKeeperBaseUrl(), ring.scoreboardToken))}" target="_blank" rel="noopener noreferrer">${t("tournament.scoreboardToken")}</a>
+                                  <invite-share heading="${escapeHtml(t("tournament.scoreboardToken"))}" link="${escapeHtml(ringScoreboardLink(this.#scoreKeeperBaseUrl(), ring.scoreboardToken))}"></invite-share>
                                   <button type="button" class="btn-secondary" data-action="rotate-scoreboard" data-ring-id="${escapeHtml(ring.id)}" ${this.#rotatingScoreboardToken === ring.id ? "disabled" : ""}>
                                     ${t("tournament.rotateScoreboard")}
                                   </button>
+                                  <p class="token-note">${t("tournament.overlayNote")}</p>
                                 </div>
                               </td>
                               <td>

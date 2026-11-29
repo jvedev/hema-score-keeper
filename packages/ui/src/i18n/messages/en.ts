@@ -837,6 +837,7 @@ export const en = {
   "tournament.saveRingSettingsError": "Failed to save ring settings.",
   "tournament.keeperToken": "Table keeper link",
   "tournament.scoreboardToken": "Scoreboard link",
+  "tournament.overlayNote": "Use this link as the OBS overlay too.",
   "tournament.currentKeeper": "Current keeper: {name}",
   "tournament.noCurrentKeeper": "No active keeper",
   "tournament.fighterLeft": "Left",
