@@ -457,13 +457,18 @@ async function reconcileRings(
   liveTournamentId: string,
   phases: ScheduledPhaseSource[],
 ): Promise<Map<string, string>> {
+  const liveTournament = await executor.selectFrom("LiveTournament").select("sourceTournamentId").where("id", "=", liveTournamentId).executeTakeFirstOrThrow();
+  const sourceTournament = await executor.selectFrom("Tournament").select("eventId").where("id", "=", liveTournament.sourceTournamentId).executeTakeFirstOrThrow();
+  const eventId = sourceTournament.eventId;
+
   const arenas = new Map<string, ScheduledPhaseSource>();
   for (const phase of phases) {
     if (!arenas.has(phase.arenaId)) arenas.set(phase.arenaId, phase);
   }
+  // Reuse arena rings across tournaments in the same event.
   const existing = await executor.selectFrom("LiveRing")
     .selectAll()
-    .where("tournamentId", "=", liveTournamentId)
+    .where("eventId", "=", eventId)
     .execute();
   const ringByArenaId = new Map(existing
     .filter((ring) => ring.sourceArenaId !== null)
@@ -478,6 +483,7 @@ async function reconcileRings(
         .set({
           name: phase.arenaName,
           order: phase.arenaOrder,
+          tournamentId: liveTournamentId,
         })
         .where("id", "=", ring.id)
         .execute();
@@ -487,6 +493,7 @@ async function reconcileRings(
     const id = randomUUID();
     await executor.insertInto("LiveRing").values({
       id,
+      eventId,
       tournamentId: liveTournamentId,
       sourceArenaId: arenaId,
       name: phase.arenaName,

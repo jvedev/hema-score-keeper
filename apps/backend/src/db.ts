@@ -370,7 +370,8 @@ interface LiveTournamentTable {
 
 interface LiveRingTable {
   id: string;
-  tournamentId: string;
+  eventId: string;
+  tournamentId: string | null;
   sourceArenaId: Generated<string | null>;
   name: string;
   order: number;

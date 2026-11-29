@@ -532,7 +532,8 @@ CREATE INDEX "LiveTournamentFighter_userId_idx" ON "LiveTournamentFighter" ("use
 
 CREATE TABLE "LiveRing" (
   "id" TEXT NOT NULL PRIMARY KEY,
-  "tournamentId" TEXT NOT NULL REFERENCES "LiveTournament" ("id") ON DELETE CASCADE,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "tournamentId" TEXT REFERENCES "LiveTournament" ("id") ON DELETE SET NULL,
   "sourceArenaId" TEXT REFERENCES "Arena" ("id") ON DELETE SET NULL,
   "name" TEXT NOT NULL,
   "order" INTEGER NOT NULL,

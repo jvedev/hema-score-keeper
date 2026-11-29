@@ -137,7 +137,11 @@ function parseClockInput(raw: unknown): { seconds: number; running: boolean; sta
 
 /** A ring's bouts in order, each with its score (null when unscored), clock and what a scoreboard shows. */
 export async function ringBouts(db: DbExecutor, ringId: string, now: Date, scheduledPhaseIds?: string[]) {
+  const ring = await db.selectFrom("LiveRing").select("tournamentId").where("id", "=", ringId).executeTakeFirst();
   let query = db.selectFrom("LiveBout").selectAll().where("ringId", "=", ringId);
+  if (ring?.tournamentId) {
+    query = query.where("tournamentId", "=", ring.tournamentId as string);
+  }
   if (scheduledPhaseIds !== undefined) {
     if (scheduledPhaseIds.length === 0) return [];
     query = query.where("scheduledPhaseId", "in", scheduledPhaseIds);

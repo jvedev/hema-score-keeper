@@ -169,6 +169,7 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
     const ringId = requirePathParam(request, "id");
     const found = await database.selectFrom("LiveRing").select("tournamentId").where("id", "=", ringId).executeTakeFirst();
     if (!found) throw new HttpError(404, "Ring not found.");
+    if (!found.tournamentId) throw new HttpError(404, "Ring not found.");
     await requireTournamentAdmin(database, found.tournamentId, user);
     return database.transaction().execute(async (trx) => {
       const now = app.now().toISOString();
@@ -187,6 +188,7 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
 async function adminRing(database: Kysely<BackendDatabase>, ringId: string, user: SignedInUser) {
   const ring = await database.selectFrom("LiveRing").selectAll().where("id", "=", ringId).executeTakeFirst();
   if (!ring) throw new HttpError(404, "Ring not found.");
+  if (!ring.tournamentId) throw new HttpError(404, "Ring not found.");
   await requireTournamentAdmin(database, ring.tournamentId, user);
   return ring;
 }
