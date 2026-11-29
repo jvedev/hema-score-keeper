@@ -311,7 +311,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       this.#activeTab = tabBtn.dataset.tab as TournamentTab;
       if (this.#activeTab === "access") {
         void this.loadTournamentAdmins();
-      } else if (this.#activeTab === "live") {
+      } else if (this.#activeTab === "live" || this.#activeTab === "monitors") {
         void this.loadLiveData();
         this.startLivePoll();
       } else {
@@ -992,7 +992,7 @@ export class TournamentWorkspaceView extends BaseComponent {
   }
 
   private async refreshLiveData(): Promise<void> {
-    if (this.#activeTab !== "live") return;
+    if (this.#activeTab !== "live" && this.#activeTab !== "monitors") return;
     const tournamentId = this.#tournamentId;
     if (!tournamentId) return;
     try {
