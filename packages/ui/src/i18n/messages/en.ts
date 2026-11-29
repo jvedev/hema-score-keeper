@@ -580,6 +580,7 @@ export const en = {
   "events.officialsLink": "Officials",
   "events.rulesetsLink": "Rulesets",
   "events.monitorsTitle": "Monitors & devices",
+  "events.activateLive": "Activate live scoring",
   "events.noMonitorsYet": "No live scoring yet. Activate it in a tournament to get per-arena links and QR codes here.",
   "events.makePublic": "Make public",
   "events.makePrivate": "Make private",

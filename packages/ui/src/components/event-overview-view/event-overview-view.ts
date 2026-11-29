@@ -27,6 +27,7 @@ export class EventOverviewView extends BaseComponent {
     return ["score-keeper-url"];
   }
   #scoreKeeperUrl: string | null = null;
+  #liveStatusByTournament: Map<string, { active: boolean; liveTournamentId: string | null; rings: number; bouts: number }> = new Map();
   #liveRingsByTournament: Map<string, any[]> = new Map();
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
@@ -126,6 +127,14 @@ export class EventOverviewView extends BaseComponent {
       const publicToggle = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".public-toggle-btn") : null;
       if (publicToggle) {
         void this.#togglePublic();
+        return;
+      }
+      const activateBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='activate-live-event']") : null;
+      const activateTournamentId = activateBtn?.dataset.tournamentId;
+      if (activateBtn && activateTournamentId) {
+        if (window.confirm(t("tournament.activateLiveConfirm"))) {
+          void this.#activateLiveForTournament(activateTournamentId);
+        }
         return;
       }
       const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-color-id]") : null;
@@ -271,9 +280,17 @@ export class EventOverviewView extends BaseComponent {
     for (const tournament of event.tournaments ?? []) {
       try {
         const status = await api.databaseLiveStatus(tournament.id);
+        this.#liveStatusByTournament.set(tournament.id, {
+          active: !!status?.active,
+          liveTournamentId: status?.liveTournamentId ?? null,
+          rings: status?.rings ?? 0,
+          bouts: status?.bouts ?? 0,
+        });
         if (status?.active && status.liveTournamentId) {
           const rings = await api.liveRings(status.liveTournamentId);
           this.#liveRingsByTournament.set(tournament.id, rings);
+        } else {
+          this.#liveRingsByTournament.delete(tournament.id);
         }
       } catch {
         // ignore
@@ -287,18 +304,35 @@ export class EventOverviewView extends BaseComponent {
   }
 
   #renderMonitors(): string {
-    const byTournament = this.#liveRingsByTournament;
-    if (byTournament.size === 0) {
-      return `<p class="empty-state">${t("events.noMonitorsYet")}</p>`;
-    }
-    return [...byTournament.entries()]
-      .map(([tournamentId, rings]) => {
-        const tournament = this.#event?.tournaments.find((t) => t.id === tournamentId);
-        const name = tournament?.name ?? tournamentId;
-        if (!rings || rings.length === 0) return "";
+    const event = this.#event;
+    if (!event) return "";
+    return (event.tournaments ?? [])
+      .map((tournament) => {
+        const status = this.#liveStatusByTournament.get(tournament.id);
+        const rings = this.#liveRingsByTournament.get(tournament.id) ?? [];
+        if (!status?.active) {
+          return `
+            <div class="monitors-tournament">
+              <h3>${escapeHtml(tournament.name)}</h3>
+              <p class="empty-state">${t("events.noMonitorsYet")}</p>
+              <button type="button" class="btn-primary" data-action="activate-live-event" data-tournament-id="${escapeHtml(tournament.id)}">
+                ${t("events.activateLive")}
+              </button>
+            </div>
+          `;
+        }
+        if (rings.length === 0) {
+          return `
+            <div class="monitors-tournament">
+              <h3>${escapeHtml(tournament.name)}</h3>
+              <p class="empty-state">${t("events.noLiveRings")}</p>
+            </div>
+          `;
+        }
         return `
           <div class="monitors-tournament">
-            <h3>${escapeHtml(name)}</h3>
+            <h3>${escapeHtml(tournament.name)}</h3>
+            <p class="token-note">${t("tournament.liveStatus", { status: `${status.rings} ${t("tournament.liveRings")}, ${status.bouts} bouts` })}</p>
             <table class="entries-table">
               <thead>
                 <tr>
@@ -335,6 +369,27 @@ export class EventOverviewView extends BaseComponent {
       this.#error = error instanceof Error ? error.message : "Failed to update event";
       this.renderView();
     }
+  }
+
+  async #activateLiveForTournament(tournamentId: string): Promise<void> {
+    try {
+      const api = createApiClient();
+      const result = await api.activateDatabaseLive(tournamentId);
+      const status = await api.databaseLiveStatus(tournamentId);
+      this.#liveStatusByTournament.set(tournamentId, {
+        active: true,
+        liveTournamentId: result.id,
+        rings: result.projection.rings,
+        bouts: result.projection.bouts,
+      });
+      if (status?.active && status.liveTournamentId) {
+        const rings = await api.liveRings(status.liveTournamentId);
+        this.#liveRingsByTournament.set(tournamentId, rings);
+      }
+    } catch (error) {
+      this.#error = error instanceof Error ? error.message : "Failed to activate live";
+    }
+    this.renderView();
   }
 
   private renderView(): void {
