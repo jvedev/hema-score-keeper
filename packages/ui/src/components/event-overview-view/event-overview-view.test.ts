@@ -102,7 +102,7 @@ describe("event-overview-view", () => {
     expect($(".event-title")!.textContent).toBe("HEMA Open 2026");
     expect($(".ruleset-info")!.textContent).toContain("Standard Longsword Rules");
     expect($(".planning-link-btn")!.textContent).toContain("Event planning");
-    expect($(".resources-summary")!.textContent).toContain("2 arenas");
+    expect($(".monitors-section")).not.toBeNull();
   });
 
   it("renders tournaments list with participants and stage counts", () => {

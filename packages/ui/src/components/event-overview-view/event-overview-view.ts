@@ -446,10 +446,12 @@ export class EventOverviewView extends BaseComponent {
         </header>
 
 
-        <section class="monitors-section">
-          <h2>${escapeHtml(t("events.monitorsTitle"))}</h2>
-          ${this.#renderMonitors()}
-        </section>
+        <details class="collapsible-section" open>
+          <summary class="section-summary">${t("events.monitorsSection")}</summary>
+          <section class="monitors-section">
+            ${this.#renderMonitors()}
+          </section>
+        </details>
 
         ${
           totalComponents === 0
@@ -461,8 +463,10 @@ export class EventOverviewView extends BaseComponent {
             : ""
         }
 
-        <div class="components-container">
-          <section class="tournaments-section">
+        <details class="collapsible-section" open>
+          <summary class="section-summary">${t("events.programSection")} — ${tournamentList.length} ${t("events.tournaments")}, ${compList.length} ${t("events.competitions")}</summary>
+          <div class="components-container">
+            <section class="tournaments-section">
             <div class="section-header">
               <h2>${t("events.tournaments")}</h2>
               <button type="button" class="btn-secondary-action create-tournament-btn">
@@ -545,11 +549,21 @@ export class EventOverviewView extends BaseComponent {
             }
           </section>
         </div>
+        </details>
 
+        <details class="collapsible-section" open>
+          <summary class="section-summary">${t("events.arenasSection")} — ${evt.arenas?.length ?? 0} arenas</summary>
         <div class="event-settings-section">
           ${renderEventArenas({ arenas: evt.arenas ?? [], palette: evt.colors ?? [], ...this.#arenas })}
+        </div>
+        </details>
+
+        <details class="collapsible-section" open>
+          <summary class="section-summary">${t("events.colorsSection")} — ${evt.colors?.length ?? 0} colors</summary>
+        <div class="event-settings-section">
           ${renderEventColors({ palette: evt.colors ?? [], ...this.#colors })}
         </div>
+        </details>
 
         <dialog class="create-tournament-dialog">
           <form method="dialog" class="create-tournament-form">
