@@ -579,6 +579,8 @@ export const en = {
   "events.arenasLink": "Arenas",
   "events.officialsLink": "Officials",
   "events.rulesetsLink": "Rulesets",
+  "events.monitorsTitle": "Monitors & devices",
+  "events.noLiveRings": "No rings configured yet.",
   "events.overview": "Overview",
   "events.tournaments": "Tournaments",
   "events.competitions": "Rating competitions",

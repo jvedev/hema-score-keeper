@@ -3,6 +3,8 @@ import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
 import { createApiClient, type ApiArena, type ApiEvent, type ApiEventColor, type ApiEventCompetition } from "@hema/event-admin-api";
+import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
+import "../invite-share/invite-share.js";
 import {
   arenaChanges,
   arenaErrorMessage,
@@ -21,6 +23,11 @@ import {
 } from "../../admin-forms/event-colors.js";
 
 export class EventOverviewView extends BaseComponent {
+  static get observedAttributes(): string[] {
+    return ["score-keeper-url"];
+  }
+  #scoreKeeperUrl: string | null = null;
+  #liveRingsByTournament: Map<string, any[]> = new Map();
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
   #attachableCompetitions: ApiEventCompetition[] = [];
@@ -37,6 +44,8 @@ export class EventOverviewView extends BaseComponent {
 
   set event(value: ApiEvent | null) {
     this.#event = value;
+    this.#liveRingsByTournament = new Map();
+    if (value) void this.#loadLiveRings(value);
     this.renderView();
   }
 
@@ -77,7 +86,16 @@ export class EventOverviewView extends BaseComponent {
     this.renderView();
   }
 
+  attributeChangedCallback(name: string, _old: string, newValue: string): void {
+    if (name === "score-keeper-url") {
+      this.#scoreKeeperUrl = newValue || null;
+      if (this.isConnected) this.renderView();
+    }
+  }
+
   connectedCallback(): void {
+    const attr = this.getAttribute("score-keeper-url");
+    if (attr) this.#scoreKeeperUrl = attr;
     this.renderView();
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
     // The colour list's forms and buttons, delegated once (the view re-renders its contents).
@@ -243,6 +261,63 @@ export class EventOverviewView extends BaseComponent {
     return this.runColorAction(async () => createApiClient().deleteEventColor(colorId));
   }
 
+  async #loadLiveRings(event: ApiEvent): Promise<void> {
+    const api = createApiClient();
+    for (const tournament of event.tournaments ?? []) {
+      try {
+        const status = await api.databaseLiveStatus(tournament.id);
+        if (status?.active && status.liveTournamentId) {
+          const rings = await api.liveRings(status.liveTournamentId);
+          this.#liveRingsByTournament.set(tournament.id, rings);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (this.#event?.id === event.id) this.renderView();
+  }
+
+  #scoreKeeperBaseUrl(): string {
+    return scoreKeeperBaseUrl(this.#scoreKeeperUrl, window.location.origin);
+  }
+
+  #renderMonitors(): string {
+    const byTournament = this.#liveRingsByTournament;
+    if (byTournament.size === 0) {
+      return `<p class="empty-state">${t("events.noLiveRings")}</p>`;
+    }
+    return [...byTournament.entries()]
+      .map(([tournamentId, rings]) => {
+        const tournament = this.#event?.tournaments.find((t) => t.id === tournamentId);
+        const name = tournament?.name ?? tournamentId;
+        if (!rings || rings.length === 0) return "";
+        return `
+          <div class="monitors-tournament">
+            <h3>${escapeHtml(name)}</h3>
+            <table class="entries-table">
+              <thead>
+                <tr>
+                  <th>${t("tournament.entryName")}</th>
+                  <th>${t("tournament.keeperToken")}</th>
+                  <th>${t("tournament.scoreboardToken")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rings.map((ring: any) => `
+                  <tr>
+                    <td>${escapeHtml(ring.name)}</td>
+                    <td><invite-share heading="${escapeHtml(t("tournament.keeperToken"))}" link="${escapeHtml(ringKeeperLink(this.#scoreKeeperBaseUrl(), ring.keeperToken))}"></invite-share></td>
+                    <td><invite-share heading="${escapeHtml(t("tournament.scoreboardToken"))}" link="${escapeHtml(ringScoreboardLink(this.#scoreKeeperBaseUrl(), ring.scoreboardToken))}"></invite-share></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   private renderView(): void {
     if (this.#loading) {
       this.render(css, `<div class="event-loading">${t("events.loading")}</div>`);
@@ -299,6 +374,11 @@ export class EventOverviewView extends BaseComponent {
             <span>${escapeHtml(arenaText)}</span>
           </div>
         </div>
+
+        <section class="monitors-section">
+          <h2>${escapeHtml(t("events.monitorsTitle"))}</h2>
+          ${this.#renderMonitors()}
+        </section>
 
         ${
           totalComponents === 0

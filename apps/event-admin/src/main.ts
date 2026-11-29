@@ -285,6 +285,7 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
   let view = container.querySelector<EventOverviewView>("event-overview-view");
   if (!view) {
     view = document.createElement("event-overview-view") as EventOverviewView;
+    view.setAttribute("score-keeper-url", import.meta.env.VITE_SCORE_KEEPER_URL ?? "");
     container.replaceChildren(view);
 
     view.addEventListener("tournament-selected", (e: any) => {
