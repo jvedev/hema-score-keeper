@@ -107,13 +107,22 @@ export class EventOverviewView extends BaseComponent {
     // The colour list's forms and buttons, delegated once (the view re-renders its contents).
     this.registerEvent(this.root, "toggle", (event) => {
       const target = event.target as HTMLElement;
-      if (target.tagName === "DETAILS" && target.classList.contains("collapsible-section") && target.hasAttribute("open")) {
+      if (target.tagName === "DETAILS" && target.classList.contains("collapsible-section")) {
         const summary = target.querySelector("summary")?.textContent ?? "";
-        if (summary.includes("Monitors")) {
+        const isOpen = target.hasAttribute("open");
+        let name = "";
+        if (summary.includes("Program")) name = "program";
+        else if (summary.includes("Monitors")) name = "monitors";
+        else if (summary.includes("Additional displays")) name = "displays";
+        else if (summary.includes("Arenas")) name = "arenas";
+        else if (summary.includes("Colors")) name = "colors";
+        else if (summary.includes("Rulesets")) name = "rulesets";
+        if (name) this.#setSectionOpen(name, isOpen);
+        if (isOpen && summary.includes("Monitors")) {
           const evt = this.#event;
           if (evt && this.#liveRingsByTournament.size === 0) void this.#loadLiveRings(evt);
         }
-        if (summary.includes("Additional displays")) {
+        if (isOpen && summary.includes("Additional displays")) {
           const section = target.querySelector(".displays-section");
           if (section && !section.querySelector("displays-view")) {
             const view = document.createElement("displays-view");
@@ -443,6 +452,34 @@ export class EventOverviewView extends BaseComponent {
       .join("");
   }
 
+  #sectionsStorageKey(): string {
+    return `event-overview-sections:${this.#event?.id ?? ""}`;
+  }
+
+  #isSectionOpen(name: string, defaultOpen: boolean): boolean {
+    try {
+      const raw = sessionStorage.getItem(this.#sectionsStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, boolean>;
+        if (typeof parsed[name] === "boolean") return parsed[name];
+      }
+    } catch {
+      // ignore
+    }
+    return defaultOpen;
+  }
+
+  #setSectionOpen(name: string, open: boolean): void {
+    try {
+      const raw = sessionStorage.getItem(this.#sectionsStorageKey());
+      const parsed = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+      parsed[name] = open;
+      sessionStorage.setItem(this.#sectionsStorageKey(), JSON.stringify(parsed));
+    } catch {
+      // ignore
+    }
+  }
+
   async #togglePublic(): Promise<void> {
     const event = this.#event;
     if (!event) return;
@@ -530,7 +567,7 @@ export class EventOverviewView extends BaseComponent {
         </header>
 
 
-        <details class="collapsible-section" ${isLive ? "" : "open"}>
+        <details class="collapsible-section" ${this.#isSectionOpen("program", !isLive) ? "open" : ""}>
           <summary class="section-summary">${t("events.programSection")} — ${tournamentList.length} ${t("events.tournaments")}, ${compList.length} ${t("events.competitions")}</summary>
           <div class="components-container">
             <section class="tournaments-section">
@@ -618,14 +655,14 @@ export class EventOverviewView extends BaseComponent {
         </div>
         </details>
 
-        <details class="collapsible-section">
+        <details class="collapsible-section" ${this.#isSectionOpen("rulesets", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.rulesetsSection")}</summary>
           <section class="rulesets-section">
             <ruleset-view event-id="${escapeHtml(evt.id)}"></ruleset-view>
           </section>
         </details>
 
-        <details class="collapsible-section" ${isLive ? "open" : ""}>
+        <details class="collapsible-section" ${this.#isSectionOpen("monitors", isLive) ? "open" : ""}>
           <summary class="section-summary">${t("events.monitorsSection")}</summary>
           <section class="monitors-section">
             ${this.#renderMonitors()}
@@ -649,7 +686,7 @@ export class EventOverviewView extends BaseComponent {
           </div>
         ` : ""}
 
-        <details class="collapsible-section">
+        <details class="collapsible-section" ${this.#isSectionOpen("displays", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
           <section class="displays-section">
             <displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>
@@ -666,14 +703,14 @@ export class EventOverviewView extends BaseComponent {
             : ""
         }
 
-        <details class="collapsible-section">
+        <details class="collapsible-section" ${this.#isSectionOpen("arenas", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.arenasSection")} — ${evt.arenas?.length ?? 0} arenas</summary>
         <div class="event-settings-section">
           ${renderEventArenas({ arenas: evt.arenas ?? [], palette: evt.colors ?? [], ...this.#arenas })}
         </div>
         </details>
 
-        <details class="collapsible-section">
+        <details class="collapsible-section" ${this.#isSectionOpen("colors", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.colorsSection")} — ${evt.colors?.length ?? 0} colors</summary>
         <div class="event-settings-section">
           ${renderEventColors({ palette: evt.colors ?? [], ...this.#colors })}
