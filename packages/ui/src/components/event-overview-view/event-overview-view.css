@@ -45,20 +45,19 @@
 }
 
 .event-status {
-  padding: 0.375rem 0.75rem;
-  border-radius: 6px;
   font-weight: 700;
   font-size: 0.875rem;
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
 .event-status.live {
-  background: #16a34a;
-  color: #fff;
+  color: #16a34a;
 }
 
 .event-status.preparation {
-  background: #ea580c;
-  color: #fff;
+  color: #ea580c;
 }
 
 .btn-primary-action {
