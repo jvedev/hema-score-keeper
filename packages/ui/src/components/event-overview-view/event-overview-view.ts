@@ -507,32 +507,6 @@ export class EventOverviewView extends BaseComponent {
         </header>
 
 
-        <details class="collapsible-section" ${isLive || this.#liveRingsByTournament.size > 0 ? "open" : ""}>
-          <summary class="section-summary">${t("events.monitorsSection")}</summary>
-          <section class="monitors-section">
-            ${this.#renderMonitors()}
-          </section>
-        </details>
-
-        <details class="collapsible-section">
-          <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
-          <section class="displays-section">
-            ${this.#showAdditionalDisplays
-              ? `<displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>`
-              : `<button type="button" class="btn-secondary" data-action="show-displays">Show displays</button>`}
-          </section>
-        </details>
-
-        ${
-          totalComponents === 0
-            ? `
-              <div class="zero-components-notice">
-                <p>${t("events.zeroComponents")}</p>
-              </div>
-            `
-            : ""
-        }
-
         <details class="collapsible-section" ${isLive ? "" : "open"}>
           <summary class="section-summary">${t("events.programSection")} — ${tournamentList.length} ${t("events.tournaments")}, ${compList.length} ${t("events.competitions")}</summary>
           <div class="components-container">
@@ -620,6 +594,32 @@ export class EventOverviewView extends BaseComponent {
           </section>
         </div>
         </details>
+
+        <details class="collapsible-section" ${isLive || this.#liveRingsByTournament.size > 0 ? "open" : ""}>
+          <summary class="section-summary">${t("events.monitorsSection")}</summary>
+          <section class="monitors-section">
+            ${this.#renderMonitors()}
+          </section>
+        </details>
+
+        <details class="collapsible-section">
+          <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
+          <section class="displays-section">
+            ${this.#showAdditionalDisplays
+              ? `<displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>`
+              : `<button type="button" class="btn-secondary" data-action="show-displays">Show displays</button>`}
+          </section>
+        </details>
+
+        ${
+          totalComponents === 0
+            ? `
+              <div class="zero-components-notice">
+                <p>${t("events.zeroComponents")}</p>
+              </div>
+            `
+            : ""
+        }
 
         <details class="collapsible-section">
           <summary class="section-summary">${t("events.arenasSection")} — ${evt.arenas?.length ?? 0} arenas</summary>
