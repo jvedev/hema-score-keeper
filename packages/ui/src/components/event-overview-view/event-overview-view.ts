@@ -610,6 +610,7 @@ export class EventOverviewView extends BaseComponent {
         <details class="collapsible-section">
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
           <section class="displays-section">
+            <displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>
           </section>
         </details>
 

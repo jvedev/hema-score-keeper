@@ -386,7 +386,12 @@ describe("event arenas", () => {
 
   it("deletes after confirmation, and says clearly when the arena is in use", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ error: "in use", reason: "ARENA_IN_USE" }, 409)));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url).includes("/displays") || String(url).includes("/events/evt-1") && !String(url).includes("/arenas")) {
+        return json({ screens: [], logos: [], arenas: [], tournaments: [], colors: [] });
+      }
+      return json({ error: "in use", reason: "ARENA_IN_USE" }, 409);
+    }));
     ($("[data-action='arena-remove'][data-arena-id='a-1']") as HTMLButtonElement).click();
     await vi.waitFor(() => expect($(".event-arena-error")?.textContent).toContain("used by the schedule"));
     expect($$("form[data-action='arena-save']")).toHaveLength(2);
