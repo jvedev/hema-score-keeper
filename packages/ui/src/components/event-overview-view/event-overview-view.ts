@@ -111,6 +111,10 @@ export class EventOverviewView extends BaseComponent {
           const evt = this.#event;
           if (evt && this.#liveRingsByTournament.size === 0) void this.#loadLiveRings(evt);
         }
+        if (summary.includes("Additional displays")) {
+          this.#showAdditionalDisplays = true;
+          this.renderView();
+        }
       }
     });
     this.registerEvent(this.root, "submit", (event) => {
@@ -603,7 +607,7 @@ export class EventOverviewView extends BaseComponent {
           </section>
         </details>
 
-        <details class="collapsible-section">
+        <details class="collapsible-section" ${this.#showAdditionalDisplays ? "open" : ""}>
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
           <section class="displays-section">
             ${this.#showAdditionalDisplays
