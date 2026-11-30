@@ -601,7 +601,7 @@ export class EventOverviewView extends BaseComponent {
         </div>
         </details>
 
-        <details class="collapsible-section" ${isLive || this.#liveRingsByTournament.size > 0 ? "open" : ""}>
+        <details class="collapsible-section" ${isLive ? "open" : ""}>
           <summary class="section-summary">${t("events.monitorsSection")}</summary>
           <section class="monitors-section">
             ${this.#renderMonitors()}
