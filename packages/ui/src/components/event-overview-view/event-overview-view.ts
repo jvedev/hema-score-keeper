@@ -31,6 +31,8 @@ export class EventOverviewView extends BaseComponent {
   #scoreKeeperUrl: string | null = null;
   #liveStatusByTournament: Map<string, { active: boolean; liveTournamentId: string | null; rings: number; bouts: number }> = new Map();
   #liveRingsByTournament: Map<string, any[]> = new Map();
+  #startingLive = false;
+  #startLivePublic = false;
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
   #attachableCompetitions: ApiEventCompetition[] = [];
@@ -155,10 +157,31 @@ export class EventOverviewView extends BaseComponent {
 
       const startBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-tournament-btn") : null;
       if (startBtn) {
-        if (window.confirm(t("events.startTournamentConfirm"))) {
-          const tourn = (this.#event?.tournaments ?? []).find((t) => !this.#liveStatusByTournament.get(t.id)?.active);
-          if (tourn) void this.#activateLiveForTournament(tourn.id);
+        const evt = this.#event;
+        this.#startingLive = true;
+        this.#startLivePublic = evt?.isPublic ?? false;
+        this.renderView();
+        return;
+      }
+      const startOk = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-live-ok") : null;
+      if (startOk) {
+        const checkbox = this.root.querySelector<HTMLInputElement>(".start-live-public");
+        this.#startLivePublic = checkbox?.checked ?? this.#startLivePublic;
+        const tourn = (this.#event?.tournaments ?? []).find((t) => !this.#liveStatusByTournament.get(t.id)?.active);
+        if (tourn) {
+          if (this.#startLivePublic !== (this.#event?.isPublic ?? false)) {
+            void this.#togglePublic();
+          }
+          void this.#activateLiveForTournament(tourn.id);
         }
+        this.#startingLive = false;
+        this.renderView();
+        return;
+      }
+      const startCancel = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-live-cancel") : null;
+      if (startCancel) {
+        this.#startingLive = false;
+        this.renderView();
         return;
       }
       const activateBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='activate-live-event']") : null;
@@ -497,9 +520,9 @@ export class EventOverviewView extends BaseComponent {
           <div class="header-actions">
             <span class="event-status ${isLive ? "live" : "preparation"}">${isLive ? t("events.statusLive") : t("events.statusPreparation")}</span>
             ${firstNonLiveTournament ? `<button type="button" class="btn-primary-action start-tournament-btn">${t("events.startTournamentNow")}</button>` : ""}
-            <button type="button" class="btn-primary-action public-toggle-btn ${this.#event?.isPublic ? "is-private" : "is-public"}">
+            ${isLive ? `<button type="button" class="btn-primary-action public-toggle-btn ${this.#event?.isPublic ? "is-private" : "is-public"}">
               ${this.#event?.isPublic ? t("events.makePrivate") : t("events.makePublic")}
-            </button>
+            </button>` : ""}
             <button type="button" class="planning-link-btn">
               ${t("events.planningLink")}
             </button>
@@ -608,6 +631,23 @@ export class EventOverviewView extends BaseComponent {
             ${this.#renderMonitors()}
           </section>
         </details>
+
+        ${this.#startingLive ? `
+          <div class="modal-backdrop">
+            <div class="modal">
+              <h3>${escapeHtml(t("events.startTournamentNow"))}</h3>
+              <p>${escapeHtml(t("events.startTournamentConfirm"))}</p>
+              <label class="modal-checkbox">
+                <input type="checkbox" class="start-live-public" ${this.#startLivePublic ? "checked" : ""} />
+                ${escapeHtml(t("events.makePublic"))}
+              </label>
+              <div class="modal-actions">
+                <button type="button" class="btn-secondary start-live-cancel">Cancel</button>
+                <button type="button" class="btn-primary-action start-live-ok">OK</button>
+              </div>
+            </div>
+          </div>
+        ` : ""}
 
         <details class="collapsible-section">
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
