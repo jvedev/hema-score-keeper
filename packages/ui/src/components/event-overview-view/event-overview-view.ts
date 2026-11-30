@@ -497,9 +497,6 @@ export class EventOverviewView extends BaseComponent {
           <div class="header-actions">
             <span class="event-status ${isLive ? "live" : "preparation"}">${isLive ? t("events.statusLive") : t("events.statusPreparation")}</span>
             ${firstNonLiveTournament ? `<button type="button" class="btn-primary-action start-tournament-btn">${t("events.startTournamentNow")}</button>` : ""}
-            <button type="button" class="btn-secondary-action rulesets-link-btn">
-              ${t("events.rulesetsLink")}
-            </button>
             <button type="button" class="btn-secondary-action public-toggle-btn">
               ${this.#event?.isPublic ? t("events.makePrivate") : t("events.makePublic")}
             </button>
@@ -706,10 +703,6 @@ export class EventOverviewView extends BaseComponent {
   }
 
   private attachEventListeners(): void {
-    this.root.querySelector<HTMLButtonElement>(".rulesets-link-btn")?.addEventListener("click", () => {
-      if (!this.#event) return;
-      this.dispatchEvent(new CustomEvent("rulesets-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
-    });
     const planningBtn = this.root.querySelector<HTMLButtonElement>(".planning-link-btn");
     planningBtn?.addEventListener("click", () => {
       if (!this.#event) return;
