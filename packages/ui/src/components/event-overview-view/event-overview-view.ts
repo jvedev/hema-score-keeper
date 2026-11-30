@@ -30,7 +30,6 @@ export class EventOverviewView extends BaseComponent {
   #scoreKeeperUrl: string | null = null;
   #liveStatusByTournament: Map<string, { active: boolean; liveTournamentId: string | null; rings: number; bouts: number }> = new Map();
   #liveRingsByTournament: Map<string, any[]> = new Map();
-  #showAdditionalDisplays = false;
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
   #attachableCompetitions: ApiEventCompetition[] = [];
@@ -111,16 +110,16 @@ export class EventOverviewView extends BaseComponent {
           const evt = this.#event;
           if (evt && this.#liveRingsByTournament.size === 0) void this.#loadLiveRings(evt);
         }
-        if (summary.includes("Additional displays") && !this.#showAdditionalDisplays) {
-          this.#showAdditionalDisplays = true;
+        if (summary.includes("Additional displays")) {
           const section = target.querySelector(".displays-section");
-          if (section) {
+          if (section && !section.querySelector("displays-view")) {
             const view = document.createElement("displays-view");
             view.setAttribute("event-id", this.#event?.id ?? "");
             view.setAttribute("display-url", `${window.location.origin}/display`);
             section.replaceChildren(view);
           }
         }
+
       }
     });
     this.registerEvent(this.root, "submit", (event) => {
@@ -611,9 +610,6 @@ export class EventOverviewView extends BaseComponent {
         <details class="collapsible-section">
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
           <section class="displays-section">
-            ${this.#showAdditionalDisplays
-              ? `<displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>`
-              : ""}
           </section>
         </details>
 

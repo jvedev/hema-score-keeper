@@ -255,13 +255,17 @@ describe("event fighter colours", () => {
 
   it("adds a colour with POST /events/:id/colors and shows the new list", async () => {
     const added = [...palette, { id: "c-yellow", eventId: "evt-1", name: "Yellow", preset: null, hex: "#ffd400", order: 2 }];
-    const fetchMock = vi.fn().mockResolvedValue(json({ colors: added }));
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/displays")) return json({ screens: [], logos: [] });
+      if (String(url).includes("/events/evt-1") && !String(url).includes("/colors") && !String(url).includes("/arenas")) return json(mockEvent);
+      return json({ colors: added });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const form = $("form[data-action='event-color-add']") as HTMLFormElement;
     form.querySelector<HTMLInputElement>("[name='name']")!.value = "Yellow";
     form.requestSubmit();
     await vi.waitFor(() => expect($$("form[data-action='event-color-save']")).toHaveLength(3));
-    const colorCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("/colors") && !String(c[0]).includes("/order"));
+    const colorCall = (fetchMock.mock.calls as any[]).find((c: any) => String(c[0]).includes("/colors") && !String(c[0]).includes("/order"));
     expect(colorCall![0]).toContain("/events/evt-1/colors");
     expect(JSON.parse(colorCall![1]!.body as string)).toEqual({ name: "Yellow", hex: "#ffd400" });
     expect($(".event-color-notice")?.textContent).toBeTruthy();
@@ -269,11 +273,15 @@ describe("event fighter colours", () => {
   });
 
   it("moves a colour with PUT /events/:id/colors/order", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json({ colors: [palette[1], palette[0]] }));
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/displays")) return json({ screens: [], logos: [] });
+      if (String(url).includes("/events/evt-1") && !String(url).includes("/colors") && !String(url).includes("/arenas")) return json(mockEvent);
+      return json({ colors: [palette[1], palette[0]] });
+    });
     vi.stubGlobal("fetch", fetchMock);
     ($("[data-action='event-color-move'][data-direction='down'][data-color-id='c-red']") as HTMLButtonElement).click();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const orderCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("/colors/order"));
+    const orderCall = (fetchMock.mock.calls as any[]).find((c: any) => String(c[0]).includes("/colors/order"));
     expect(orderCall![0]).toContain("/events/evt-1/colors/order");
     expect(JSON.parse(orderCall![1]!.body as string)).toEqual({ colorIds: ["c-blue", "c-red"] });
   });
@@ -318,14 +326,18 @@ describe("event arenas", () => {
   });
 
   it("adds an arena after the last one with POST /arenas", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json({ id: "a-3", eventId: "evt-1", name: "Ring 3", order: 3, leftColor: "#ffd400", rightColor: "#2f7dfa" }));
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/displays")) return json({ screens: [], logos: [] });
+      if (String(url).includes("/events/evt-1") && !String(url).includes("/colors") && !String(url).includes("/arenas")) return json(mockEvent);
+      return json({ id: "a-3", eventId: "evt-1", name: "Ring 3", order: 3, leftColor: "#ffd400", rightColor: "#2f7dfa" });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const form = $("form[data-action='arena-add']") as HTMLFormElement;
     (form.querySelector("[name='name']") as HTMLInputElement).value = "Ring 3";
     (form.querySelector("[name='leftColor']") as HTMLSelectElement).value = "#ffd400";
     form.requestSubmit();
     await vi.waitFor(() => expect($$("form[data-action='arena-save']")).toHaveLength(3));
-    const arenaAddCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("/arenas") && (c[1] as RequestInit)?.method === "POST");
+    const arenaAddCall = (fetchMock.mock.calls as any[]).find((c: any) => String(c[0]).includes("/arenas") && (c[1] as RequestInit)?.method === "POST");
     expect(arenaAddCall![0]).toContain("/arenas");
     expect(JSON.parse(arenaAddCall![1]!.body as string)).toEqual({ eventId: "evt-1", name: "Ring 3", order: 3, leftColor: "#ffd400", rightColor: "#2f7dfa" });
     expect(view.event?.arenas).toHaveLength(3);
@@ -341,12 +353,16 @@ describe("event arenas", () => {
   });
 
   it("renames an arena with PATCH and sends only what changed", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json({ ...arenas[0], name: "Ring A" }));
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/displays")) return json({ screens: [], logos: [] });
+      if (String(url).includes("/events/evt-1") && !String(url).includes("/colors") && !String(url).includes("/arenas")) return json(mockEvent);
+      return json({ ...arenas[0], name: "Ring A" });
+    });
     vi.stubGlobal("fetch", fetchMock);
     (row("a-1").querySelector("[name='name']") as HTMLInputElement).value = "Ring A";
     row("a-1").requestSubmit();
     await vi.waitFor(() => expect($(".event-arena-notice")).not.toBeNull());
-    const arenaRenameCall = fetchMock.mock.calls.find((c) => String(c[0]).includes("/arenas/a-1"));
+    const arenaRenameCall = (fetchMock.mock.calls as any[]).find((c: any) => String(c[0]).includes("/arenas/a-1"));
     expect(arenaRenameCall![0]).toContain("/arenas/a-1");
     expect(arenaRenameCall![1]!.method).toBe("PATCH");
     expect(JSON.parse(arenaRenameCall![1]!.body as string)).toEqual({ name: "Ring A" });
