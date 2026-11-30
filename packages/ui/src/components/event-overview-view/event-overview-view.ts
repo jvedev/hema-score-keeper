@@ -49,6 +49,7 @@ export class EventOverviewView extends BaseComponent {
     this.#event = value;
     this.#liveRingsByTournament = new Map();
     this.#liveStatusByTournament = new Map();
+    if (value) void this.#loadLiveRings(value);
     this.renderView();
   }
 
