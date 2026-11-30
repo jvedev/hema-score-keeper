@@ -497,7 +497,7 @@ export class EventOverviewView extends BaseComponent {
           <div class="header-actions">
             <span class="event-status ${isLive ? "live" : "preparation"}">${isLive ? t("events.statusLive") : t("events.statusPreparation")}</span>
             ${firstNonLiveTournament ? `<button type="button" class="btn-primary-action start-tournament-btn">${t("events.startTournamentNow")}</button>` : ""}
-            <button type="button" class="btn-secondary-action public-toggle-btn">
+            <button type="button" class="btn-primary-action public-toggle-btn ${this.#event?.isPublic ? "is-private" : "is-public"}">
               ${this.#event?.isPublic ? t("events.makePrivate") : t("events.makePublic")}
             </button>
             <button type="button" class="planning-link-btn">

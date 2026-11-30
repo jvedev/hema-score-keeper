@@ -71,6 +71,16 @@
   cursor: pointer;
 }
 
+.public-toggle-btn.is-public {
+  background: #dc2626;
+  color: #fff;
+}
+
+.public-toggle-btn.is-private {
+  background: #16a34a;
+  color: #fff;
+}
+
 .planning-link-btn {
   background: var(--color-primary, var(--admin-primary-bg));
   color: var(--admin-primary-text);
