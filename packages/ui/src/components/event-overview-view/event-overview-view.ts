@@ -5,6 +5,7 @@ import { escapeHtml } from "../../utils/escape-html.js";
 import { createApiClient, type ApiArena, type ApiEvent, type ApiEventColor, type ApiEventCompetition } from "@hema/event-admin-api";
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import "../invite-share/invite-share.js";
+import "../displays-view/displays-view.js";
 import {
   arenaChanges,
   arenaErrorMessage,
@@ -29,6 +30,7 @@ export class EventOverviewView extends BaseComponent {
   #scoreKeeperUrl: string | null = null;
   #liveStatusByTournament: Map<string, { active: boolean; liveTournamentId: string | null; rings: number; bouts: number }> = new Map();
   #liveRingsByTournament: Map<string, any[]> = new Map();
+  #showAdditionalDisplays = false;
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
   #attachableCompetitions: ApiEventCompetition[] = [];
@@ -46,7 +48,7 @@ export class EventOverviewView extends BaseComponent {
   set event(value: ApiEvent | null) {
     this.#event = value;
     this.#liveRingsByTournament = new Map();
-    if (value) void this.#loadLiveRings(value);
+    this.#liveStatusByTournament = new Map();
     this.renderView();
   }
 
@@ -100,6 +102,16 @@ export class EventOverviewView extends BaseComponent {
     this.renderView();
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
     // The colour list's forms and buttons, delegated once (the view re-renders its contents).
+    this.registerEvent(this.root, "toggle", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.tagName === "DETAILS" && target.classList.contains("collapsible-section") && target.hasAttribute("open")) {
+        const summary = target.querySelector("summary")?.textContent ?? "";
+        if (summary.includes("Monitors")) {
+          const evt = this.#event;
+          if (evt && this.#liveRingsByTournament.size === 0) void this.#loadLiveRings(evt);
+        }
+      }
+    });
     this.registerEvent(this.root, "submit", (event) => {
       const form = event.target instanceof HTMLFormElement ? event.target : null;
       if (form?.dataset.action === "event-color-save") {
@@ -127,6 +139,12 @@ export class EventOverviewView extends BaseComponent {
       const publicToggle = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".public-toggle-btn") : null;
       if (publicToggle) {
         void this.#togglePublic();
+        return;
+      }
+      const showDisplays = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='show-displays']") : null;
+      if (showDisplays) {
+        this.#showAdditionalDisplays = true;
+        this.renderView();
         return;
       }
       const startBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-tournament-btn") : null;
@@ -489,10 +507,19 @@ export class EventOverviewView extends BaseComponent {
         </header>
 
 
-        <details class="collapsible-section" ${isLive ? "open" : ""}>
+        <details class="collapsible-section" ${isLive || this.#liveRingsByTournament.size > 0 ? "open" : ""}>
           <summary class="section-summary">${t("events.monitorsSection")}</summary>
           <section class="monitors-section">
             ${this.#renderMonitors()}
+          </section>
+        </details>
+
+        <details class="collapsible-section">
+          <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
+          <section class="displays-section">
+            ${this.#showAdditionalDisplays
+              ? `<displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>`
+              : `<button type="button" class="btn-secondary" data-action="show-displays">Show displays</button>`}
           </section>
         </details>
 

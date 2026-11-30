@@ -590,6 +590,7 @@ export const nl: Record<MessageKey, string> = {
   "events.arenasSection": "Arena's",
   "events.colorsSection": "Kleuren",
   "events.monitorsSection": "Monitors & apparaten",
+  "events.additionalDisplaysSection": "Extra schermen",
   "events.colors": "kleuren",
   "events.activateLive": "Live scoring activeren",
   "events.noMonitorsYet": "Nog geen live scoring. Activeer het in een toernooi om per-arena links en QR-codes hier te krijgen.",
