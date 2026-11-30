@@ -6,6 +6,7 @@ import { createApiClient, type ApiArena, type ApiEvent, type ApiEventColor, type
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import "../invite-share/invite-share.js";
 import "../displays-view/displays-view.js";
+import "../ruleset-view/ruleset-view.js";
 import {
   arenaChanges,
   arenaErrorMessage,
@@ -595,6 +596,13 @@ export class EventOverviewView extends BaseComponent {
             }
           </section>
         </div>
+        </details>
+
+        <details class="collapsible-section">
+          <summary class="section-summary">${t("events.rulesetsSection")}</summary>
+          <section class="rulesets-section">
+            <ruleset-view event-id="${escapeHtml(evt.id)}"></ruleset-view>
+          </section>
         </details>
 
         <details class="collapsible-section" ${isLive ? "open" : ""}>

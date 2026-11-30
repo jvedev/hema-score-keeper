@@ -588,6 +588,7 @@ export const en = {
   "events.arenasSection": "Arenas",
   "events.colorsSection": "Colors",
   "events.monitorsSection": "Monitors & devices",
+  "events.rulesetsSection": "Rulesets",
   "events.additionalDisplaysSection": "Additional displays",
   "events.colors": "colors",
   "events.activateLive": "Activate live scoring",

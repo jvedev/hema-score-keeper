@@ -590,6 +590,7 @@ export const nl: Record<MessageKey, string> = {
   "events.arenasSection": "Arena's",
   "events.colorsSection": "Kleuren",
   "events.monitorsSection": "Monitors & apparaten",
+  "events.rulesetsSection": "Regels",
   "events.additionalDisplaysSection": "Extra schermen",
   "events.colors": "kleuren",
   "events.activateLive": "Live scoring activeren",
