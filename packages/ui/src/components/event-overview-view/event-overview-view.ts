@@ -111,9 +111,15 @@ export class EventOverviewView extends BaseComponent {
           const evt = this.#event;
           if (evt && this.#liveRingsByTournament.size === 0) void this.#loadLiveRings(evt);
         }
-        if (summary.includes("Additional displays")) {
+        if (summary.includes("Additional displays") && !this.#showAdditionalDisplays) {
           this.#showAdditionalDisplays = true;
-          this.renderView();
+          const section = target.querySelector(".displays-section");
+          if (section) {
+            const view = document.createElement("displays-view");
+            view.setAttribute("event-id", this.#event?.id ?? "");
+            view.setAttribute("display-url", `${window.location.origin}/display`);
+            section.replaceChildren(view);
+          }
         }
       }
     });
@@ -146,12 +152,7 @@ export class EventOverviewView extends BaseComponent {
         void this.#togglePublic();
         return;
       }
-      const showDisplays = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='show-displays']") : null;
-      if (showDisplays) {
-        this.#showAdditionalDisplays = true;
-        this.renderView();
-        return;
-      }
+
       const startBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-tournament-btn") : null;
       if (startBtn) {
         if (window.confirm(t("events.startTournamentConfirm"))) {
@@ -607,12 +608,12 @@ export class EventOverviewView extends BaseComponent {
           </section>
         </details>
 
-        <details class="collapsible-section" ${this.#showAdditionalDisplays ? "open" : ""}>
+        <details class="collapsible-section">
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>
           <section class="displays-section">
             ${this.#showAdditionalDisplays
               ? `<displays-view event-id="${escapeHtml(evt.id)}" display-url="${escapeHtml(`${window.location.origin}/display`)}"></displays-view>`
-              : `<button type="button" class="btn-secondary" data-action="show-displays">Show displays</button>`}
+              : ""}
           </section>
         </details>
 
