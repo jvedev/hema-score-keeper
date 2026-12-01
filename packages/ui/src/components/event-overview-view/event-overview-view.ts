@@ -104,7 +104,8 @@ export class EventOverviewView extends BaseComponent {
     if (attr) this.#scoreKeeperUrl = attr;
     this.renderView();
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
-    // The colour list's forms and buttons, delegated once (the view re-renders its contents).
+    // Sections are re-created on every render, so remember the user's choice by click.
+    // (`toggle` does not bubble and a listener on the shadow root never saw it.)
     this.registerEvent(this.root, "click", (event) => {
       const summary = event.target instanceof Element ? event.target.closest("summary") : null;
       const section = summary?.parentElement;
