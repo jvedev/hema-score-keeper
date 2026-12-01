@@ -558,7 +558,7 @@ export class EventOverviewView extends BaseComponent {
         </header>
 
 
-        <details class="collapsible-section" data-section="program" ${this.#isSectionOpen("program", !isLive) ? "open" : ""}>
+        <details class="collapsible-section" data-section="program" ${this.#isSectionOpen("program", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.programSection")} — ${tournamentList.length} ${t("events.tournaments")}, ${compList.length} ${t("events.competitions")}</summary>
           <div class="components-container">
             <section class="tournaments-section">
@@ -653,7 +653,7 @@ export class EventOverviewView extends BaseComponent {
           </section>
         </details>
 
-        <details class="collapsible-section" data-section="monitors" ${this.#isSectionOpen("monitors", isLive) ? "open" : ""}>
+        <details class="collapsible-section" data-section="monitors" ${this.#isSectionOpen("monitors", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.monitorsSection")}</summary>
           <section class="monitors-section">
             ${this.#renderMonitors()}
