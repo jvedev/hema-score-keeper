@@ -106,8 +106,8 @@ export class EventOverviewView extends BaseComponent {
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
     // The colour list's forms and buttons, delegated once (the view re-renders its contents).
     this.registerEvent(this.root, "toggle", (event) => {
-      const target = event.target as HTMLElement;
-      if (target.tagName === "DETAILS" && target.classList.contains("collapsible-section")) {
+      const target = (event.target as HTMLElement)?.closest?.("details.collapsible-section") as HTMLElement | null;
+      if (!target) return;
         const summary = target.querySelector("summary")?.textContent ?? "";
         const isOpen = target.hasAttribute("open");
         const name = target.dataset.section ?? "";
@@ -125,8 +125,6 @@ export class EventOverviewView extends BaseComponent {
             section.replaceChildren(view);
           }
         }
-
-      }
     });
     this.registerEvent(this.root, "submit", (event) => {
       const form = event.target instanceof HTMLFormElement ? event.target : null;
