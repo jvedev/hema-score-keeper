@@ -94,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   view.remove();
+  sessionStorage.clear();
   setLocale("en");
 });
 
@@ -206,6 +207,19 @@ describe("event-overview-view", () => {
     attachRadio.dispatchEvent(new Event("change"));
     expect($(".no-attachable-competitions")!.textContent).toContain("no standalone competitions");
     expect(($(".competition-submit-btn") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("remembers the sections the user opened for this event", () => {
+    sessionStorage.clear();
+    const program = $('details[data-section="program"]') as HTMLDetailsElement;
+    expect(program.open).toBe(false);
+
+    program.querySelector("summary")!.click();
+    expect(sessionStorage.getItem("event-overview-sections:evt-1")).toContain('"program":true');
+
+    // A re-render keeps the user's choice instead of falling back to the default.
+    view.event = { ...mockEvent };
+    expect(($('details[data-section="program"]') as HTMLDetailsElement).open).toBe(true);
   });
 
   it("renders in Dutch", () => {

@@ -105,26 +105,15 @@ export class EventOverviewView extends BaseComponent {
     this.renderView();
     this.registerEvent(window, LOCALE_CHANGE_EVENT, () => this.renderView());
     // The colour list's forms and buttons, delegated once (the view re-renders its contents).
-    this.registerEvent(this.root, "toggle", (event) => {
-      const target = (event.target as HTMLElement)?.closest?.("details.collapsible-section") as HTMLElement | null;
-      if (!target) return;
-        const summary = target.querySelector("summary")?.textContent ?? "";
-        const isOpen = target.hasAttribute("open");
-        const name = target.dataset.section ?? "";
-        if (name) this.#setSectionOpen(name, isOpen);
-        if (isOpen && summary.includes("Monitors")) {
-          const evt = this.#event;
-          if (evt && this.#liveRingsByTournament.size === 0) void this.#loadLiveRings(evt);
-        }
-        if (isOpen && summary.includes("Additional displays")) {
-          const section = target.querySelector(".displays-section");
-          if (section && !section.querySelector("displays-view")) {
-            const view = document.createElement("displays-view");
-            view.setAttribute("event-id", this.#event?.id ?? "");
-            view.setAttribute("display-url", `${window.location.origin}/display`);
-            section.replaceChildren(view);
-          }
-        }
+    this.registerEvent(this.root, "click", (event) => {
+      const summary = event.target instanceof Element ? event.target.closest("summary") : null;
+      const section = summary?.parentElement;
+      if (summary && section instanceof HTMLDetailsElement && section.classList.contains("collapsible-section")) {
+        // The native toggle happens after this click, so persist the state it is about to get.
+        const name = section.dataset.section ?? "";
+        if (name) this.#setSectionOpen(name, !section.open);
+        return;
+      }
     });
     this.registerEvent(this.root, "submit", (event) => {
       const form = event.target instanceof HTMLFormElement ? event.target : null;
