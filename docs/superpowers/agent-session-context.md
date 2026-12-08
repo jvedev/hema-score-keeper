@@ -131,7 +131,24 @@ As work proceeds, record:
 
 Before any work, inspect `git status`; preserve unrelated user changes. In particular, a modified local database may be user data and must not be overwritten or committed without explicit permission.
 
-## Current resume point (2026-12-05, bracket ring placement implemented):
+## Current resume point (2026-12-08, event lifecycle designed):
+
+The user approved a new design for how Events are managed: spec
+[`specs/2026-12-08-event-lifecycle-design.md`](specs/2026-12-08-event-lifecycle-design.md)
+(date, venue and explicit status DRAFT → PLANNED → CHECK_IN → LIVE → FINISHED → ARCHIVED; the Event
+is the only live switch; event participant with Event-level volunteering; per-Event skill
+assessment that participants cannot see; check-in desk with gear check; final ranking; public
+event page). Four implementation phases are listed in its section 5. The bracket ring placement
+below is committed (`e447fa3`) and the OpenAPI spec too (`bb974d4`); the bracket placement still
+awaits the user's browser acceptance on the score-keeper (:5180).
+**Next:** user's browser acceptance of the bracket placement, then write the plan for phase 1
+(Event lifecycle) and agree it with the user before implementing.
+
+Temporary tooling (2026-12-08): Matt Pocock's skills are installed locally in `.agents/skills/`
+with symlinks in `.claude/skills/`, excluded from git via `.git/info/exclude`; the repo's own
+rules in `AGENTS.md` keep precedence (specs and plans stay in `docs/superpowers/`).
+
+## Previous resume point (2026-12-05, bracket ring placement implemented):
 
 The user reported that in the elimination phase the score-keeper showed no bouts. Cause (verified in
 the dev database): the 4 elimination matches existed and the stage had scheduled phases, but no

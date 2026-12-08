@@ -14,6 +14,7 @@ Put shared rules in this file, not in the tool-specific files, so all agents beh
 - Do not commit or push unless the user explicitly asks for it.
 - Before any work, inspect `git status` and preserve unrelated working-tree changes. A modified local database may be user data; never overwrite or commit it without explicit permission.
 - After making code changes, run `npm run dev:restart` so the running dev services pick up the new build.
+- Write everything in the repository in English: code, identifiers, comments, commit messages and documentation (user-facing UI text goes through the i18n catalogs).
 - Ask for permission before installing npm packages.
 - On Windows, run scripts and checks with Bash (Git Bash), `cmd.exe`, Node.js, or Python; do not use PowerShell or PowerShell scripts.
 - Do not run broad service stop/kill scripts without checking their exact effects first.
