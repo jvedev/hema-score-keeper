@@ -62,10 +62,16 @@ Transitions:
 - Setting the Event to LIVE makes all its tournaments live. Tournaments have no live switch of
   their own any more; which tournament fights on which ring and when follows from the planning.
 - Competitions stay independent of the Event status.
-- Going LIVE is always allowed after a **pre-flight checklist** listing what is missing (e.g.
-  "Tournament Women's sabre: not scheduled", "no ring device claimed on Arena B"); the admin
-  confirms explicitly. The only hard requirement: at least one scheduled phase in the Event.
-  A tournament without planning simply has nothing to fight yet.
+- Going LIVE is always allowed after a **pre-flight checklist**; the admin confirms explicitly.
+  The only hard requirement: at least one scheduled phase in the Event. A tournament without
+  planning simply has nothing to fight yet. Checklist warnings (amended 2026-12-08):
+  - tournaments without fighters;
+  - **every stage of every tournament scheduled**: each stage has at least one scheduled phase on
+    an arena;
+  - **officials per scheduled phase**: every scheduled phase (pools, elimination and finals) meets
+    the Event's **minimum per role**, an Event setting with defaults Judge 1, Jury 0, Table 1,
+    Facilitator 0 (e.g. "Longsword pool 2, Arena B 10:00: 0 of 1 Table");
+  - **everyone checked in**: added together with the check-in desk (section 5, phase 4).
 
 ### 3.4 Editing rules per status
 
@@ -88,6 +94,50 @@ Transitions:
 - **Check-in desk** (per Event): may check people in and fill in check-in data; nothing else.
 - **Gear checker** (per Event): may record gear checks only.
 - Every check records who did it and when.
+
+### 3.5a Tournament structure (added 2026-12-08)
+
+- The **ruleset is about the bouts only** (scoring, time, point or exchange limits, extension and
+  sudden death, cards). Tournament structure is stored separately.
+- The four bracket settings **move from the ruleset to the ELIMINATION stage**, next to
+  `eliminationParticipantCount`: **seeding**, **pairing**, **bronze match** and **separate final
+  stages**. Pool sizes stay on the POOL stage.
+- Each stage gets a "Structure" block in the tournament workspace where these settings are shown
+  and editable while nothing in that stage has been fought.
+- **Creating a tournament** chooses a structure; all chosen stages are created at once so they can
+  be scheduled immediately:
+  - *Pools → Elimination → Finals* (default): POOL, ELIMINATION, and BRONZE_FINAL + FINAL as
+    separate stages;
+  - *Pools → Elimination*: POOL, ELIMINATION (final and bronze inside the elimination stage);
+  - *Pools only*;
+  - *Elimination only* (with or without separate finals).
+  Other structures (two pool rounds, a separate semi-final stage) are added by hand afterwards;
+  stages can be added or removed while nothing has been fought.
+- Creation dialog fields and defaults: structure *Pools → Elimination → Finals*; number to the
+  elimination **16** (or "everyone"); seeding by pool result; pairing keeps pool-mates apart as long
+  as possible; bronze match **yes**; finals as separate stages **yes**. Within an Event the dialog
+  is prefilled with the choices of the previously created tournament.
+- *Elimination only*: fighters with an entry seed are placed on their seeded position; the others
+  fill the remaining positions by a **stored random draw** (regenerating gives the same bracket
+  while nothing has been fought); byes go to the top seeds when the count is not a power of 2.
+
+### 3.5b Event-day app (added 2026-12-08)
+
+- Preparation and the day itself are separated. **Preparation** stays in the Event admin (laptop),
+  later organised as tabs at the top (to be brainstormed in a later phase).
+- **The day itself** gets one new **phone-first app** (installable PWA) with sections per role and
+  Event status:
+  - check-in desk (check-in desk role), gear check (gear checker role);
+  - **ring mode** for whoever is assigned to a ring (Table, Judge, Jury) and for admins: the
+    current score-keeper becomes a module of this app; after claiming a ring the app locks into
+    full-screen ring mode that is only left deliberately; the scoring code loads only when a ring
+    is opened; the old score-keeper URL redirects so existing QR codes and ring links keep working;
+  - for Event admins: day overview per ring (current and next bout, bouts left, ahead/behind the
+    planning), Event status actions (open check-in, go live with checklist, finish, reopen),
+    check-in progress (fighters and volunteers present, who is missing per pool), **activating
+    time slots** (moving the current slot), and small interventions: withdraw a no-show, replace an
+    official, move a bout to another ring, correct a result.
+- Large planning changes, rulesets and tournament structure stay in the Event admin.
 
 ### 3.6 Event participant
 
@@ -151,16 +201,25 @@ Transitions:
 
 ## 5. Implementation phases
 
+0. **Tournament structure** (section 3.5a): bracket settings move from the ruleset to the
+   ELIMINATION stage, structure choice and defaults at tournament creation, Structure block per
+   stage, elimination-only seeding with a stored draw.
 1. **Event lifecycle**: date, venue, status and transitions (including back-steps and reopen),
-   Event as the only live switch (remove per-tournament live), pre-flight checklist, editing rules
-   per status, Event-admin rights fix.
+   Event as the only live switch (remove per-tournament live), pre-flight checklist (all stages
+   scheduled, minimum officials per role), editing rules per status, Event-admin rights fix.
 2. **Event participant and volunteers**: event participant with registration status, Event-level
    volunteering, role preferences per Event, two skill levels with per-Event assessment and
    suggestions, planner assigns volunteers Event-wide.
-3. **Check-in desk**: check-in desk and gear checker roles, desk screen, gear check, checked-in-only
-   auto-assignment, not-checked-in indicators in the planner, manual no-show withdrawal.
-4. **Results and public**: final ranking per tournament, public event page with map link,
+3. **Event-day app** (section 3.5b): app shell with role-based sections, score-keeper as locked
+   ring mode with redirect from the old URL, day overview, status actions, activating time slots,
+   small interventions.
+4. **Check-in desk**, built in the event-day app: check-in desk and gear checker roles, gear check,
+   checked-in-only auto-assignment, not-checked-in indicators in the planner, manual no-show
+   withdrawal, "everyone checked in" in the go-live checklist.
+5. **Results and public**: final ranking per tournament, public event page with map link,
    Glicko-2 export.
+
+Later: brainstorm on the Event admin (laptop) with tabs at the top, plus the items in section 4.
 
 Each phase gets its own plan in `docs/superpowers/plans/` and is agreed before implementation.
 Schema changes follow `AGENTS.md`: edit `apps/backend/src/schema.ts` and reset the dev database.
@@ -172,4 +231,5 @@ Schema changes follow `AGENTS.md`: edit `apps/backend/src/schema.ts` and reset t
 - `docs/superpowers/plans/2026-11-07-unified-event-admin-ux*.md`: still assume spreadsheet mode and
   a `/stages/:stageId` route.
 - `docs/superpowers/specs/2026-10-25-tournament-mode-design.md`: per-tournament live activation is
-  replaced by section 3.3 of this spec.
+  replaced by section 3.3 of this spec; its bracket settings in the ruleset (section 11) move to
+  the ELIMINATION stage (section 3.5a).

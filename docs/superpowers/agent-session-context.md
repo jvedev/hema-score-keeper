@@ -141,8 +141,16 @@ assessment that participants cannot see; check-in desk with gear check; final ra
 event page). Four implementation phases are listed in its section 5. The bracket ring placement
 below is committed (`e447fa3`) and the OpenAPI spec too (`bb974d4`); the bracket placement still
 awaits the user's browser acceptance on the score-keeper (:5180).
-**Next:** user's browser acceptance of the bracket placement, then write the plan for phase 1
-(Event lifecycle) and agree it with the user before implementing.
+The spec was extended the same day with tournament structure (section 3.5a: structure chosen at
+creation, bracket settings move from the ruleset to the ELIMINATION stage), an event-day app
+(section 3.5b: phone-first, role-based, score-keeper becomes its locked ring mode) and a wider
+go-live checklist (all stages scheduled, minimum officials per role). Phase order is now 0
+tournament structure, 1 event lifecycle, 2 event participant, 3 event-day app, 4 check-in desk,
+5 results and public. Plans: [`plans/2026-12-08-tournament-structure.md`](plans/2026-12-08-tournament-structure.md)
+(phase 0) and [`plans/2026-12-08-event-lifecycle-phase-1.md`](plans/2026-12-08-event-lifecycle-phase-1.md)
+(phase 1), both awaiting the user's review.
+**Next:** user's browser acceptance of the bracket placement; user reviews the phase 0 plan and
+chooses an execution approach; implement phase 0, then phase 1.
 
 Temporary tooling (2026-12-08): Matt Pocock's skills are installed locally in `.agents/skills/`
 with symlinks in `.claude/skills/`, excluded from git via `.git/info/exclude`; the repo's own
