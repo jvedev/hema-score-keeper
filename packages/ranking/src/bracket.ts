@@ -120,9 +120,15 @@ const standardPoolsApart: PairingRule = (seeds) => {
 export const SEEDING_RULES: Readonly<Record<string, SeedingRule>> = { "by-pool-place": byPoolPlace };
 export const PAIRING_RULES: Readonly<Record<string, PairingRule>> = { standard, "standard-pools-apart": standardPoolsApart };
 
+/** How a bracket is seeded: from the pool results, or from the entries' seeds plus a stored draw. */
+export type SeedingRuleName = "by-pool-place" | "by-entry-seed";
+export type PairingRuleName = "standard" | "standard-pools-apart";
+
+const SEEDING_RULE_NAMES: readonly string[] = ["by-pool-place", "by-entry-seed"];
+
 export interface BracketSettings {
-  seeding: string;
-  pairing: string;
+  seeding: SeedingRuleName;
+  pairing: PairingRuleName;
   bronzeMatch: boolean;
   separateFinalStages: boolean;
 }
@@ -134,19 +140,57 @@ export const DEFAULT_BRACKET_SETTINGS: Readonly<BracketSettings> = {
   separateFinalStages: false,
 };
 
-/** The bracket settings of a ruleset definition (its optional `bracket` object), with defaults for what is missing. */
+/**
+ * The bracket settings of a ruleset definition (its optional `bracket` object), with defaults for what is missing.
+ * @deprecated Bracket settings move to the elimination stage; removed once the backend reads them from there.
+ */
 export function bracketSettings(definition: unknown): BracketSettings {
   const bracket = definition && typeof definition === "object" ? (definition as { bracket?: unknown }).bracket : undefined;
   const value = bracket && typeof bracket === "object" ? (bracket as Partial<Record<keyof BracketSettings, unknown>>) : {};
   const settings: BracketSettings = {
-    seeding: typeof value.seeding === "string" ? value.seeding : DEFAULT_BRACKET_SETTINGS.seeding,
-    pairing: typeof value.pairing === "string" ? value.pairing : DEFAULT_BRACKET_SETTINGS.pairing,
+    seeding: (typeof value.seeding === "string" ? value.seeding : DEFAULT_BRACKET_SETTINGS.seeding) as SeedingRuleName,
+    pairing: (typeof value.pairing === "string" ? value.pairing : DEFAULT_BRACKET_SETTINGS.pairing) as PairingRuleName,
     bronzeMatch: typeof value.bronzeMatch === "boolean" ? value.bronzeMatch : DEFAULT_BRACKET_SETTINGS.bronzeMatch,
     separateFinalStages: typeof value.separateFinalStages === "boolean" ? value.separateFinalStages : DEFAULT_BRACKET_SETTINGS.separateFinalStages,
   };
   if (!SEEDING_RULES[settings.seeding]) throw new Error(`Unknown seeding rule "${settings.seeding}".`);
   if (!PAIRING_RULES[settings.pairing]) throw new Error(`Unknown pairing rule "${settings.pairing}".`);
   return settings;
+}
+
+/** Checks bracket settings: known rule names, and entry-seed brackets pair the standard way (there are no pools). */
+export function validateBracketSettings(input: BracketSettings): BracketSettings {
+  if (!SEEDING_RULE_NAMES.includes(input.seeding)) throw new Error(`Unknown seeding rule "${input.seeding}".`);
+  if (!PAIRING_RULES[input.pairing]) throw new Error(`Unknown pairing rule "${input.pairing}".`);
+  if (input.seeding === "by-entry-seed" && input.pairing !== "standard") throw new Error("Entry-seed brackets use standard pairing.");
+  return input;
+}
+
+/**
+ * Seeds for a bracket without pools: entries with a seed first (ascending, gaps closed), then the unseeded ones
+ * in the order of the stored draw. Entries missing from the draw are not included; extend the draw first.
+ */
+export function seedsByEntrySeed(entries: readonly { entryId: string; seed: number | null }[], drawOrder: readonly string[]): Seed[] {
+  const seeded = entries.filter((entry) => entry.seed !== null).sort((left, right) => left.seed! - right.seed!);
+  const unseeded = new Set(entries.filter((entry) => entry.seed === null).map((entry) => entry.entryId));
+  const ordered = [...seeded.map((entry) => entry.entryId), ...drawOrder.filter((id) => unseeded.has(id))];
+  return ordered.map((entryId, index) => ({ seed: index + 1, entryId, poolNumber: 0, place: 0 }));
+}
+
+/**
+ * The stored draw for the current unseeded entries: the existing order for those still present, then the new ones
+ * shuffled (Fisher–Yates with `random`).
+ */
+export function extendDraw(existing: readonly string[], unseededIds: readonly string[], random: () => number): string[] {
+  const present = new Set(unseededIds);
+  const kept = existing.filter((id) => present.has(id));
+  const keptSet = new Set(kept);
+  const added = unseededIds.filter((id) => !keptSet.has(id));
+  for (let index = added.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [added[index], added[swap]] = [added[swap]!, added[index]!];
+  }
+  return [...kept, ...added];
 }
 
 export interface BracketMatchPlan {

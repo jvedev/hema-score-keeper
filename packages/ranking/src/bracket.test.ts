@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   bracketSettings,
+  extendDraw,
+  seedsByEntrySeed,
+  validateBracketSettings,
   bracketSize,
   DEFAULT_BRACKET_SETTINGS,
   nextBracketSlot,
@@ -147,5 +150,73 @@ describe("bracket settings", () => {
       separateFinalStages: true,
     });
     expect(() => bracketSettings({ bracket: { seeding: "random" } })).toThrow('Unknown seeding rule "random".');
+  });
+});
+
+describe("validateBracketSettings", () => {
+  it("accepts the defaults and every valid combination", () => {
+    expect(validateBracketSettings(DEFAULT_BRACKET_SETTINGS)).toEqual(DEFAULT_BRACKET_SETTINGS);
+    const entrySeed = { seeding: "by-entry-seed", pairing: "standard", bronzeMatch: false, separateFinalStages: true } as const;
+    expect(validateBracketSettings(entrySeed)).toEqual(entrySeed);
+    expect(validateBracketSettings({ ...DEFAULT_BRACKET_SETTINGS, pairing: "standard" }).pairing).toBe("standard");
+  });
+
+  it("refuses unknown rules and entry-seed brackets that keep pools apart", () => {
+    expect(() => validateBracketSettings({ ...DEFAULT_BRACKET_SETTINGS, seeding: "random" as never })).toThrow('Unknown seeding rule "random".');
+    expect(() => validateBracketSettings({ ...DEFAULT_BRACKET_SETTINGS, pairing: "swiss" as never })).toThrow('Unknown pairing rule "swiss".');
+    expect(() => validateBracketSettings({ ...DEFAULT_BRACKET_SETTINGS, seeding: "by-entry-seed" })).toThrow(
+      "Entry-seed brackets use standard pairing.",
+    );
+  });
+});
+
+describe("seedsByEntrySeed", () => {
+  it("puts seeded entries first by seed, then the others in draw order", () => {
+    const seeds = seedsByEntrySeed(
+      [
+        { entryId: "a", seed: 2 },
+        { entryId: "b", seed: null },
+        { entryId: "c", seed: 1 },
+        { entryId: "d", seed: null },
+      ],
+      ["d", "b"],
+    );
+    expect(seeds).toEqual([
+      { seed: 1, entryId: "c", poolNumber: 0, place: 0 },
+      { seed: 2, entryId: "a", poolNumber: 0, place: 0 },
+      { seed: 3, entryId: "d", poolNumber: 0, place: 0 },
+      { seed: 4, entryId: "b", poolNumber: 0, place: 0 },
+    ]);
+  });
+
+  it("closes gaps in the seed numbers", () => {
+    const seeds = seedsByEntrySeed(
+      [
+        { entryId: "x", seed: 5 },
+        { entryId: "y", seed: 1 },
+        { entryId: "z", seed: null },
+      ],
+      ["z"],
+    );
+    expect(seeds.map((seed) => [seed.entryId, seed.seed])).toEqual([
+      ["y", 1],
+      ["x", 2],
+      ["z", 3],
+    ]);
+  });
+});
+
+describe("extendDraw", () => {
+  it("keeps the existing order, drops entries that left and appends new ones", () => {
+    const draw = extendDraw(["x", "y"], ["y", "z", "w"], () => 0);
+    expect(draw[0]).toBe("y");
+    expect([...draw].sort()).toEqual(["w", "y", "z"]);
+  });
+
+  it("shuffles a fresh draw with the given random source", () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const draw = extendDraw([], ids, () => 0);
+    expect([...draw].sort()).toEqual(ids);
+    expect(draw).not.toEqual(ids);
   });
 });
