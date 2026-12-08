@@ -265,7 +265,7 @@ describe("filling an elimination bracket", () => {
       await setup({ bracketCount: 4 });
       await fill();
       const db = ctx.database;
-      // Pools are done; keep them out of live scoring so only the bracket's final is projected.
+      // Pools are done; keep them out of live scoring so only the bracket's bouts are projected.
       await db.updateTable("Match").set({ arenaId: null }).where("roundId", "=", "pool-round").execute();
       await db.insertInto("EventSchedule").values({ id: "sch", eventId: "ev", startTimeMinutes: 540, currentTimeSlotId: null } as never).execute();
       await db.insertInto("ScheduleTimeSlot").values({ id: "slot", scheduleId: "sch", order: 0, durationMinutes: 60, label: "Finals", color: null, isBreak: 0 } as never).execute();
@@ -277,9 +277,22 @@ describe("filling an elimination bracket", () => {
       const liveBefore = await db.selectFrom("LiveBout").select(["fighterLeft", "fighterRight", "sourceScheduleSignature"]).where("sourceMatchId", "=", final.id).executeTakeFirstOrThrow();
       expect(liveBefore).toMatchObject({ fighterLeft: "", fighterRight: "" });
 
-      // Semi-final 1 is seed 1 against seed 4 (f1 - f6); its winner goes to the final's side A.
+      // The semi-finals are placed on the ring automatically (section 11.1), so semi 1 is fought
+      // through live scoring; Event-admin completion would refuse while it is on a ring.
       const semi = await at(0, 0);
-      expect((await complete(semi.id, semi.entryAId!)).statusCode).toBe(200);
+      const semiBout = await db.selectFrom("LiveBout").selectAll().where("sourceMatchId", "=", semi.id).executeTakeFirstOrThrow();
+      const ring = await db.selectFrom("LiveRing").select("keeperToken").where("id", "=", semiBout.ringId).executeTakeFirstOrThrow();
+      const ringHeaders = { ...bearer(admin), "x-ring-token": ring.keeperToken, "x-device-id": "device-semi" };
+      const claim = await ctx.app.inject({ method: "POST", url: `/api/v1/live-rings/by-token/${ring.keeperToken}/claim`, headers: bearer(admin), payload: { deviceId: "device-semi" } });
+      expect(claim.statusCode).toBe(200);
+      const exchange = await ctx.app.inject({
+        method: "POST",
+        url: `/api/v1/live-bouts/${semiBout.id}/exchanges`,
+        headers: ringHeaders,
+        payload: { clientExchangeId: "x1", leftPoints: 3, rightPoints: 0, kind: "EXCHANGE" },
+      });
+      expect(exchange.statusCode).toBe(200);
+      expect((await ctx.app.inject({ method: "POST", url: `/api/v1/live-bouts/${semiBout.id}/finish`, headers: ringHeaders })).statusCode).toBe(200);
       const liveAfter = await db.selectFrom("LiveBout").select(["fighterLeft", "fighterLeftId", "sourceScheduleSignature"]).where("sourceMatchId", "=", final.id).executeTakeFirstOrThrow();
       expect(liveAfter.fighterLeft).toBe("Fighter 1");
       expect(liveAfter.fighterLeftId).not.toBeNull();

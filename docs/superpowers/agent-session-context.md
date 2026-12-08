@@ -131,7 +131,25 @@ As work proceeds, record:
 
 Before any work, inspect `git status`; preserve unrelated user changes. In particular, a modified local database may be user data and must not be overwritten or committed without explicit permission.
 
-## Current resume point
+## Current resume point (2026-12-05, bracket ring placement implemented):
+
+The user reported that in the elimination phase the score-keeper showed no bouts. Cause (verified in
+the dev database): the 4 elimination matches existed and the stage had scheduled phases, but no
+`ScheduledMatch` rows — bracket matches are only projected once explicitly placed. The user approved
+a design change (**spec
+[`specs/2026-10-25-tournament-mode-design.md`](specs/2026-10-25-tournament-mode-design.md) section
+11.1**) and it is **implemented and verified** (plan:
+[`plans/2026-12-05-bracket-auto-ring-placement.md`](plans/2026-12-05-bracket-auto-ring-placement.md),
+uncommitted): a bracket match with both fighters known is auto-placed round-robin over its stage's
+scheduled phases at bracket generation, at advancement, and as a catch-up during the live projection
+(manual placement always wins); Final/Bronze-final stages are pre-created from the ruleset's
+separate-final-stages setting so their time slots are plannable before the bracket. One correction
+during implementation: no projection guard — a manually placed match with unknown fighters stays a
+waiting bout (existing behaviour, tested). Backend suite 466 passed; the 4 remaining failures
+(live-store ×2, live-bouts, display-data) are pre-existing (verified via stash). Dev services
+restarted and the live tournament re-projected: the two semi-finals now show on Arena A and B.
+**Next:** user's browser acceptance on the score-keeper (:5180); nothing further in this phase;
+nothing committed (user commits).
 
 **User manual (2026-11-21):** an HTML user manual (per app, per role, complete; search, print, on-device "Ask the manual") lives in `docs/manual/` and is served at `/manual/` by the backend. Status, gaps and next steps: `docs/superpowers/plans/2026-11-21-user-manual.md`; how to build and retake screenshots: `docs/manual/README.md`. Keep it current when app behaviour changes (edit the topic, run `node docs/manual/build.mjs`).
 
@@ -278,5 +296,12 @@ at `/events/:eventId/planning`. Plan: `docs/superpowers/plans/2026-11-18-phase-4
   - Stage management: create/delete stages, edit stage properties
   - Match management: create/delete matches, edit match details
   - Full stage advancement workflow
+
+## Session handoff (2026-12-05, backend OpenAPI spec generated):
+
+- Generated `apps/backend/openapi.json` (OpenAPI 3.0.3): the whole backend HTTP surface — 129 paths / 165 operations / 139 schemas, verified against a route extraction from the source (all 162 registered routes present, plus the three 410 Gone legacy bout routes, and the `/ws/ring/{token}` WebSocket documented as a GET).
+- Auth in the spec: `bearerAuth` (JWT access token) and `ringToken` (`X-Ring-Token` header). Shared response types come from `api-types.ts` (`Api*` schemas); all errors share the central `Error` schema.
+- Regeneration: per-file partials + merge script live in the git-ignored `.superpowers/openapi-parts/` (`merge.mjs`; partials are throwaway, the tracked deliverable is `apps/backend/openapi.json`). If routes change, update the spec by hand or rerun the same split-and-merge approach.
+- Not committed (user commits).
 
 This handoff was created on 2026-10-28. If the repository's plans or commit history have moved on, trust the newer repository evidence and update this file rather than following stale status here.

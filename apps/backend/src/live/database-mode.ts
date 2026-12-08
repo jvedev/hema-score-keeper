@@ -127,6 +127,7 @@ export async function projectDatabaseTournament(
 
   const matches = await loadSourceMatches(executor, sourceTournamentId);
   await ensurePoolMatchOrders(executor, sourceTournamentId, matches, phases);
+  await placeUnscheduledBracketMatches(executor, sourceTournamentId);
   const scheduledMatches = await executor
     .selectFrom("ScheduledMatch")
     .selectAll()
@@ -140,6 +141,8 @@ export async function projectDatabaseTournament(
     const scheduled = scheduledByMatchId.get(match.matchId);
     if (match.stageType === "POOL" && match.arenaId === null) continue;
     if (match.stageType !== "POOL" && !scheduled) continue;
+    // A scheduled bracket match whose fighters are not known yet stays a waiting bout (empty names);
+    // auto-placement (below) only assigns rings once both fighters are known.
     if (!scheduled) {
       throw new HttpError(409, `Pool match "${match.matchId}" has no generated ring order.`);
     }
@@ -244,8 +247,98 @@ async function loadScheduledPhases(executor: DbExecutor, tournamentId: string): 
     .execute();
 }
 
-async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Promise<MatchSource[]> {
-  return executor
+/**
+ * Bracket matches become visible on the rings without manual planning (spec 2026-10-25, section 11.1):
+ * a bracket match with both fighters known and no scheduled placement is placed in the next free order
+ * of a scheduled phase of its own stage, chosen round-robin over that stage's phases by bracket order
+ * (bracket round, then position, MAIN matches before the round's BRONZE match). A match that already has
+ * a placement (manual or earlier automation) is never touched. A no-op when the stage has no scheduled
+ * phases or a fighter is still unknown.
+ */
+export async function placeUnscheduledBracketMatches(executor: DbExecutor, tournamentId: string): Promise<void> {
+  const bracketMatches = await loadBracketMatches(executor, tournamentId);
+  if (bracketMatches.length === 0) return;
+  const scheduled = await executor
+    .selectFrom("ScheduledMatch")
+    .selectAll()
+    .where(
+      "matchId",
+      "in",
+      bracketMatches.map((match) => match.id),
+    )
+    .execute();
+  const scheduledMatchIds = new Set(scheduled.map((row) => row.matchId));
+  for (let index = 0; index < bracketMatches.length; index += 1) {
+    await placeBracketMatch(executor, tournamentId, bracketMatches, index, scheduledMatchIds);
+  }
+}
+
+/**
+ * Single-match variant used by bracket advancement: places one bracket match as soon as both of its
+ * fighters are known, so the waiting live bout can pick the placement up in the same transaction.
+ */
+export async function autoPlaceBracketMatch(executor: DbExecutor, tournamentId: string, matchId: string): Promise<void> {
+  const bracketMatches = await loadBracketMatches(executor, tournamentId);
+  const index = bracketMatches.findIndex((match) => match.id === matchId);
+  if (index === -1) return;
+  const scheduled = await executor.selectFrom("ScheduledMatch").selectAll().where("matchId", "=", matchId).executeTakeFirst();
+  await placeBracketMatch(executor, tournamentId, bracketMatches, index, new Set(scheduled ? [matchId] : []));
+}
+
+interface BracketMatchSource {
+  id: string;
+  stageId: string;
+  entryAId: string | null;
+  entryBId: string | null;
+}
+
+async function loadBracketMatches(executor: DbExecutor, tournamentId: string): Promise<BracketMatchSource[]> {
+  const rows = await executor
+    .selectFrom("Match")
+    .innerJoin("Round", "Round.id", "Match.roundId")
+    .innerJoin("Stage", "Stage.id", "Round.stageId")
+    .select([
+      "Match.id as id",
+      "Stage.id as stageId",
+      "Match.entryAId as entryAId",
+      "Match.entryBId as entryBId",
+      "Match.bracketRound as bracketRound",
+      "Match.bracketPosition as bracketPosition",
+      "Match.bracketKind as bracketKind",
+    ])
+    .where("Stage.tournamentId", "=", tournamentId)
+    .where("Match.bracketKind", "is not", null)
+    .execute();
+  return rows.sort(
+    (left, right) =>
+      (left.bracketRound ?? 0) - (right.bracketRound ?? 0)
+      || (left.bracketKind === "BRONZE" ? 1 : 0) - (right.bracketKind === "BRONZE" ? 1 : 0)
+      || (left.bracketPosition ?? 0) - (right.bracketPosition ?? 0),
+  );
+}
+
+async function placeBracketMatch(
+  executor: DbExecutor,
+  tournamentId: string,
+  bracketMatches: BracketMatchSource[],
+  index: number,
+  alreadyScheduled: Set<string>,
+): Promise<void> {
+  const match = bracketMatches[index]!;
+  if (alreadyScheduled.has(match.id)) return;
+  if (match.entryAId === null || match.entryBId === null) return;
+  const phases = (await loadScheduledPhases(executor, tournamentId)).filter((phase) => phase.stageId === match.stageId);
+  if (phases.length === 0) return;
+  const phase = phases[index % phases.length]!;
+  const used = new Set(
+    (await executor.selectFrom("ScheduledMatch").select("order").where("scheduledPhaseId", "=", phase.id).execute()).map((row) => row.order),
+  );
+  let order = 1;
+  while (used.has(order)) order += 1;
+  await executor.insertInto("ScheduledMatch").values({ matchId: match.id, scheduledPhaseId: phase.id, order }).execute();
+}
+
+async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Promise<MatchSource[]> {  return executor
     .selectFrom("Match")
     .innerJoin("Round", "Round.id", "Match.roundId")
     .innerJoin("Stage", "Stage.id", "Round.stageId")

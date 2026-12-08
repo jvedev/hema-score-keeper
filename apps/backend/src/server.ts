@@ -32,7 +32,7 @@ import { competitionAccessFilter, competitionAdminRole, requireCompetitionAccess
 import { registerCompetitionAdminRoutes } from "./competitions/admin-routes.js";
 import { registerBoardRoutes } from "./competitions/board-routes.js";
 import { registerEventLinkRoutes } from "./competitions/event-link-routes.js";
-import { registerBracketRoutes } from "./tournaments/bracket-routes.js";
+import { ensureFinalStages, registerBracketRoutes } from "./tournaments/bracket-routes.js";
 import { advanceBracket } from "./tournaments/bracket-advance.js";
 import { registerParticipantRoutes } from "./competitions/participant-routes.js";
 import { appDataDir } from "./app-root.js";
@@ -1404,6 +1404,9 @@ registerWebSocket(app, database);
       ]).execute();
 
       await trx.updateTable("Tournament").set({ currentStageId: poolStageId }).where("id", "=", tournamentId).execute();
+      // Separate Final / Bronze final stages (per the tournament's ruleset) exist from the start, so their
+      // time slots can be planned in the Event planner before the bracket is generated.
+      await ensureFinalStages(trx, tournamentId);
     });
     return requireTournamentApi(database, tournamentId);
   });
@@ -1550,6 +1553,11 @@ registerWebSocket(app, database);
 
     if (Object.keys(changes).length > 0) {
       await database.updateTable("Tournament").set(changes).where("id", "=", id).execute();
+    }
+
+    // A ruleset change can switch separate final stages on (or the ruleset to one that asks for them).
+    if (changes.rulesetId !== undefined) {
+      await database.transaction().execute((trx) => ensureFinalStages(trx, id));
     }
 
     // When the current stage advances, re-project any active live tournament so
@@ -1840,6 +1848,9 @@ registerWebSocket(app, database);
         : null,
       timeBetweenMatchesMinutes,
     }).execute();
+    if (type === "ELIMINATION") {
+      await database.transaction().execute((trx) => ensureFinalStages(trx, tournamentId));
+    }
     return requireStageApi(database, id);
   });
 

@@ -1,7 +1,7 @@
 import { nextBracketSlot } from "@hema/ranking";
 import type { DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
-import { refreshLiveBoutForMatch } from "../live/database-mode.js";
+import { autoPlaceBracketMatch, refreshLiveBoutForMatch } from "../live/database-mode.js";
 
 /**
  * Moves the result of a bracket match on: its winner into the next round, and for a semi-final its loser into
@@ -46,16 +46,17 @@ export async function advanceBracket(executor: DbExecutor, matchId: string): Pro
   const next = nextBracketSlot(size, match.bracketRound, match.bracketPosition);
   if (next) {
     const target = bracket.find((item) => item.bracketKind === "MAIN" && item.bracketRound === next.round && item.bracketPosition === next.position);
-    if (target) await placeInSlot(executor, target, next.side, winner);
+    if (target) await placeInSlot(executor, match.tournamentId, target, next.side, winner);
   }
   if (match.bracketRound === lastRound - 1) {
     const bronze = bracket.find((item) => item.bracketKind === "BRONZE");
-    if (bronze) await placeInSlot(executor, bronze, match.bracketPosition % 2 === 0 ? "A" : "B", loser);
+    if (bronze) await placeInSlot(executor, match.tournamentId, bronze, match.bracketPosition % 2 === 0 ? "A" : "B", loser);
   }
 }
 
 async function placeInSlot(
   executor: DbExecutor,
+  tournamentId: string,
   target: { id: string; entryAId: string | null; entryBId: string | null },
   side: "A" | "B",
   entryId: string | null,
@@ -70,7 +71,9 @@ async function placeInSlot(
     .set(side === "A" ? { entryAId: entryId } : { entryBId: entryId })
     .where("id", "=", target.id)
     .execute();
-  // A waiting live bout for that match shows the new fighter right away.
+  // The match may now have both fighters: give it a ring placement so a waiting live bout
+  // (refreshed right after) can show the new fighter there.
+  await autoPlaceBracketMatch(executor, tournamentId, target.id);
   await refreshLiveBoutForMatch(executor, target.id, new Date().toISOString());
 }
 

@@ -221,3 +221,61 @@ winners themselves; the earlier exclusion ("the sheet works it out") no longer a
 - **Advancing:** automatic. When a bracket match result is saved or corrected, the winner is placed
   in the next match (and semi-final losers in the bronze match). A correction re-places them while
   the next match has not started; otherwise it is refused with a clear message.
+
+### 11.1 Automatic ring placement for bracket matches (approved, 2026-12-05)
+
+Problem found in the dev database (2026-12-05): after the pools, the elimination bracket is generated
+and advanced automatically, but bracket matches still need a manual `ScheduledMatch` placement per
+match before the live projection includes them (`database-mode.ts`: a non-pool match without a
+scheduled placement is skipped). With the elimination phases scheduled but no matches placed, the
+score-keeper shows no bouts at all in the elimination phase. Asking a ring volunteer to open
+Event-admin and plan each bracket match by hand mid-tournament is not acceptable.
+
+**Decision (proposed):** a bracket match becomes visible on the rings automatically; manual
+placement stays available and always wins.
+
+- **Rule:** whenever a bracket match has both fighters and no `ScheduledMatch` row yet, the backend
+  places it automatically in the next free order of a scheduled phase of its own stage. This happens
+  at the two moments fighters become known: bracket generation (`POST /stages/:id/bracket`, first
+  round with direct seeds) and fighter placement by advancement (`advanceBracket`, same transaction
+  as the result write).
+- **Distribution:** candidate phases of the stage are ordered by time-slot order, then arena order;
+  matches are taken in bracket order (bracket round, then position, bronze match after the round's
+  main matches) and assigned round-robin across the stage's phases. So two semi-finals spread over
+  Arena A and Arena B; with one phase everything runs in sequence there.
+- **Waiting bouts unchanged:** a bracket match that was placed (manually, or automatically once both
+  fighters are known) is projected like any scheduled bout; while its fighters are not yet known it
+  shows as a waiting bout with empty names, exactly as before. Auto-placement simply never places a
+  match before both of its fighters are known. Pool behaviour is unchanged.
+- **Consequence for scoring:** once a bracket match is on a ring, it is fought through the
+  score-keeper — Event-admin's match completion refuses while a live bout exists, as for pools. An
+  admin who wants to fight a bracket match off-ring can un-schedule it; it stays off the rings until
+  the next live projection (activation, stage advance, or the reproject button) places it again.
+- **Manual override:** the existing plan form (match → phase + order) keeps working and is never
+  undone by automation: only a bracket match without a `ScheduledMatch` row is auto-placed, and a
+  placed match is never auto-moved. Un-scheduling a bracket match is still possible; it then becomes
+  invisible on the rings again until re-placed or re-advanced.
+- **No phase scheduled:** if the bracket's stage has no scheduled phase, matches stay unplaced and
+  nothing is projected (same as today); live activation already requires at least one scheduled phase.
+- **Late stage phases:** if a scheduled phase for the stage is added later, already-placed matches do
+  not move; only not-yet-placed matches use the new phases.
+
+Resolved open points (user, 2026-12-05):
+1. **Distribution:** round-robin across the stage's scheduled phases, confirmed. Placement is
+   deterministic per bracket order: rank the tournament's bracket matches by bracket round, then
+   position (MAIN matches before the round's BRONZE match), then place match *i* on phase
+   *i mod phase count* of its stage.
+2. **Bronze vs final:** follows the planned phases. With the "separate final stages" ruleset setting
+   the bronze match and final are their own stages with their own phases and are placed there; in
+   the default single-Elimination-stage layout round-robin may run bronze and final in parallel on
+   different rings, which the user accepts (manual re-planning stays possible).
+3. **Planning the final's time slot in advance (user, 2026-12-05):** the Final and Bronze final
+   stages must exist before the bracket is generated, so their time slots can be planned in the
+   Event planner like pools and elimination. The backend pre-creates them from the tournament's
+   effective bracket settings (ruleset chain: tournament → event → defaults) when a tournament is
+   created, when an Elimination stage is added, and when a tournament's ruleset changes;
+   `fillBracket` keeps its existing ensure logic and reuses the pre-created stages. Pre-created
+   stages have no name, so the UI shows its localized stage-type label. Switching the ruleset
+   setting off later does not delete the stages; an unused stage can be removed on the Stages tab.
+
+Implementation plan: `plans/2026-12-05-bracket-auto-ring-placement.md`.

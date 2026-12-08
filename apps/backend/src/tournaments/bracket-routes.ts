@@ -17,6 +17,7 @@ import type { BackendDatabase, DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
 import { compareStageRows, generateId, requireEventRow, requireStageApi, requireStageRow, requireTournamentRow } from "../read-model.js";
 import { requireEventTournamentAdmin } from "./access.js";
+import { placeUnscheduledBracketMatches } from "../live/database-mode.js";
 
 /**
  * Elimination brackets. `POST /api/v1/stages/:id/bracket` fills an elimination stage from the finished pool
@@ -151,9 +152,12 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
       })
       .execute();
   }
+  // First-round matches with both fighters (direct seeds) get their ring placement right away;
+  // the rest is placed by advancement, and later by the live projection's catch-up.
+  await placeUnscheduledBracketMatches(executor, tournament.id);
 }
 
-async function bracketSettingsFor(executor: DbExecutor, rulesetId: string | null): Promise<BracketSettings> {
+export async function bracketSettingsFor(executor: DbExecutor, rulesetId: string | null): Promise<BracketSettings> {
   const ruleset = rulesetId ? await executor.selectFrom("Ruleset").select("definition").where("id", "=", rulesetId).executeTakeFirst() : undefined;
   let definition: unknown = null;
   try {
@@ -184,4 +188,30 @@ async function requireBracketUntouched(executor: DbExecutor, stageIds: string[])
   if (withResult || exchange || live) {
     throw new HttpError(409, "This bracket has started: a match has a result or is on a ring. It can no longer be filled again.");
   }
+}
+
+/**
+ * Makes sure the Final (and Bronze final) stages exist when the tournament's effective bracket settings
+ * ask for separate final stages, so their time slots can be planned in the Event planner before the
+ * bracket is generated. Reuses existing stages and adds missing ones with no name, so the UI shows its
+ * localized stage-type label. A no-op when the setting is off; switching it off later never deletes
+ * stages (an unused stage can be removed on the Stages tab).
+ */
+export async function ensureFinalStages(executor: DbExecutor, tournamentId: string): Promise<void> {
+  const tournament = await executor.selectFrom("Tournament").selectAll().where("id", "=", tournamentId).executeTakeFirst();
+  if (!tournament) return;
+  const event = await executor.selectFrom("Event").selectAll().where("id", "=", tournament.eventId).executeTakeFirst();
+  if (!event) return;
+  const settings = await bracketSettingsFor(executor, tournament.rulesetId ?? event.rulesetId);
+  if (!settings.separateFinalStages) return;
+  const stages = await executor.selectFrom("Stage").select(["type"]).where("tournamentId", "=", tournamentId).execute();
+  const types = new Set(stages.map((stage) => stage.type));
+  const additions: Array<{ id: string; tournamentId: string; type: "FINAL" | "BRONZE_FINAL"; name: string | null; rulesetId: string | null; minPoolSize: null; maxPoolSize: null; preferredPoolSize: null; eliminationParticipantCount: null; timeBetweenMatchesMinutes: number }> = [];
+  if (!types.has("FINAL")) {
+    additions.push({ id: generateId(), tournamentId, type: "FINAL", name: null, rulesetId: null, minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, eliminationParticipantCount: null, timeBetweenMatchesMinutes: 2 });
+  }
+  if (settings.bronzeMatch && !types.has("BRONZE_FINAL")) {
+    additions.push({ id: generateId(), tournamentId, type: "BRONZE_FINAL", name: null, rulesetId: null, minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, eliminationParticipantCount: null, timeBetweenMatchesMinutes: 2 });
+  }
+  if (additions.length > 0) await executor.insertInto("Stage").values(additions as never).execute();
 }
