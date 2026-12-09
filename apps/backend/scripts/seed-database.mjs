@@ -55,7 +55,7 @@ export function seedDatabase(database, backendTables) {
     "INSERT INTO Skill (id, userId, skillName, skillLevel) VALUES (?, ?, ?, ?)",
   );
   const insertEvent = database.prepare(
-    "INSERT INTO Event (id, eventName, rulesetId, allFightersAreVolunteers) VALUES (?, ?, ?, ?)",
+    "INSERT INTO Event (id, eventName, rulesetId, allFightersAreVolunteers, status, date, venueName, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   );
   const insertEventColor = database.prepare(
     'INSERT INTO EventColor (id, eventId, name, preset, hex, "order") VALUES (?, ?, ?, ?, ?, ?)',
@@ -233,7 +233,7 @@ export function seedDatabase(database, backendTables) {
       clearDatabase();
 
       insertClub.run(ids.club, "Legacy Club", "legacy-club");
-      insertEvent.run(ids.event, "HEMA Championship 2026", null, 1);
+      insertEvent.run(ids.event, "HEMA Championship 2026", null, 1, "PLANNED", "2026-12-19", "Sporthal De Brug", "Brugweg 12, Utrecht");
       // The default palette of a new Event (see DEFAULT_EVENT_COLORS in src/events/event-colors.ts).
       insertEventColor.run(crypto.randomUUID(), ids.event, null, "RED", "#d62828", 0);
       insertEventColor.run(crypto.randomUUID(), ids.event, null, "BLUE", "#2f7dfa", 1);

@@ -382,7 +382,34 @@ export interface ApiEventColor {
   order: number;
 }
 
-export interface ApiEvent {
+export type EventStatus = "DRAFT" | "PLANNED" | "CHECK_IN" | "LIVE" | "FINISHED" | "ARCHIVED";
+
+/** Minimum number of officials per role on every scheduled phase (go-live checklist). */
+export interface ApiMinimumOfficials {
+  JUDGE: number;
+  JURY: number;
+  TABLE: number;
+  FACILITATOR: number;
+}
+
+/** The Event's lifecycle and place (spec 2026-12-08 section 3.1). */
+export interface ApiEventLifecycleFields {
+  status: EventStatus;
+  /** ISO date `YYYY-MM-DD`. */
+  date: string | null;
+  venueName: string | null;
+  address: string | null;
+  minimumOfficials: ApiMinimumOfficials;
+}
+
+/** Date, venue and address as a create or update body accepts them (`null` clears a field). */
+export interface ApiEventPlaceInput {
+  date?: string | null;
+  venueName?: string | null;
+  address?: string | null;
+}
+
+export interface ApiEvent extends ApiEventLifecycleFields {
   id: string;
   eventName: string;
   ruleset: ApiRuleset | null;
@@ -453,7 +480,7 @@ export interface ApiDisplayScreenUpdate {
   rules?: Record<string, { type: "VIEW" | "COLLECTION"; id: string }>;
 }
 
-export interface ApiEventMutationResult {
+export interface ApiEventMutationResult extends ApiEventLifecycleFields {
   id: string;
   eventName: string;
   ruleset: ApiRuleset | null;
@@ -496,10 +523,13 @@ export interface ApiClient {
   createSkill(body: { userId: string; skillName: string; skillLevel: number }): Promise<ApiSkill>;
   updateSkill(id: string, body: { skillName?: string; skillLevel?: number }): Promise<ApiSkill>;
   deleteSkill(id: string): Promise<void>;
-  listEvents(): Promise<ApiEvent[]>;
+  listEvents(options?: { includeArchived?: boolean }): Promise<ApiEvent[]>;
   getEvent(id: string): Promise<ApiEvent>;
-  createEvent(body: { eventName: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean }): Promise<ApiEventMutationResult>;
-  updateEvent(id: string, body: { eventName?: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean; isPublic?: boolean }): Promise<ApiEventMutationResult>;
+  createEvent(body: { eventName: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean } & ApiEventPlaceInput): Promise<ApiEventMutationResult>;
+  updateEvent(
+    id: string,
+    body: { eventName?: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean; isPublic?: boolean; minimumOfficials?: Partial<ApiMinimumOfficials> } & ApiEventPlaceInput,
+  ): Promise<ApiEventMutationResult>;
   deleteEvent(id: string): Promise<void>;
   listEventCompetitions(eventId: string): Promise<ApiEventCompetition[]>;
   /** The rating Competitions the signed-in user manages (needs a Competition- or system-admin account). */
@@ -759,7 +789,7 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     createSkill: (body) => requestJson<ApiSkill>(baseUrl, "/skills", { method: "POST", body }),
     updateSkill: (id, body) => requestJson<ApiSkill>(baseUrl, `/skills/${id}`, { method: "PATCH", body }),
     deleteSkill: (id) => requestJson<void>(baseUrl, `/skills/${id}`, { method: "DELETE" }),
-    listEvents: () => requestJson<ApiEvent[]>(baseUrl, "/events"),
+    listEvents: (options) => requestJson<ApiEvent[]>(baseUrl, options?.includeArchived ? "/events?includeArchived=true" : "/events"),
     getEvent: (id) => requestJson<ApiEvent>(baseUrl, `/events/${id}`),
     createEvent: (body) => requestJson<ApiEventMutationResult>(baseUrl, "/events", {
       method: "POST",

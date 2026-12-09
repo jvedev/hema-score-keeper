@@ -66,12 +66,26 @@ interface SkillTable {
   skillLevel: number;
 }
 
+export type EventStatus = "DRAFT" | "PLANNED" | "CHECK_IN" | "LIVE" | "FINISHED" | "ARCHIVED";
+
 interface EventTable {
   id: string;
   eventName: string;
   rulesetId: string | null;
   allFightersAreVolunteers: SqliteBoolean;
   isPublic: SqliteBoolean;
+  status: Generated<EventStatus>;
+  /** ISO date `YYYY-MM-DD`. */
+  date: Generated<string | null>;
+  venueName: Generated<string | null>;
+  address: Generated<string | null>;
+  reopenedAt: Generated<string | null>;
+  reopenedByUserId: Generated<string | null>;
+  reopenReason: Generated<string | null>;
+  minJudges: Generated<number>;
+  minJury: Generated<number>;
+  minTable: Generated<number>;
+  minFacilitators: Generated<number>;
 }
 
 /** One colour of an Event's fighter palette; arena and ring colours pick from it. */

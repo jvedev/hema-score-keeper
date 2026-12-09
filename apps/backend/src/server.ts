@@ -805,10 +805,25 @@ registerWebSocket(app, database);
     reply.status(204).send();
   });
 
-  app.get("/api/v1/events", async () => {
+  app.get("/api/v1/events", async (request) => {
+    const viewer = await resolveAccessUser(request, database);
+    const query = (request.query ?? {}) as Record<string, unknown>;
+    const includeArchived = query.includeArchived === "true";
     return database.transaction().execute(async (trx) => {
       await syncAllPlannerArtifacts(trx);
-      return loadEvents(trx);
+      const events = await loadEvents(trx);
+      // Management list (spec 3.1, plan decision 5): drafts only for their admins, archived only when asked for.
+      const adminOf = new Set(
+        viewer
+          ? (await trx.selectFrom("EventAdmin").select("eventId").where("userId", "=", viewer.id).execute()).map((row) => row.eventId)
+          : [],
+      );
+      const systemAdmin = viewer?.role === "SYSTEM_ADMIN";
+      return events.filter((event) => {
+        if (event.status === "DRAFT") return systemAdmin || adminOf.has(event.id);
+        if (event.status === "ARCHIVED") return includeArchived;
+        return true;
+      });
     });
   });
 
@@ -837,6 +852,7 @@ registerWebSocket(app, database);
           ? 0
           : toSqliteBoolean(requireBoolean(body.allFightersAreVolunteers, "All fighters are volunteers")),
         isPublic: 0,
+        ...parseEventPlace(body, { forCreate: true }),
       }).execute();
       await trx.insertInto("EventAdmin").values({
         eventId: id,
@@ -926,7 +942,22 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     await requireEventAdmin(database, id, user);
     const body = ensureObject(request.body, "Event");
-    const changes: Partial<BackendDatabase["Event"]> = {};
+    const changes: Updateable<BackendDatabase["Event"]> = {};
+    if (body.status !== undefined) {
+      throw new HttpError(400, "The status changes through POST /api/v1/events/:id/transitions.");
+    }
+    const current = await database.selectFrom("Event").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
+    const place = parseEventPlace(body, { forCreate: false });
+    Object.assign(changes, place);
+    if (current.status !== "DRAFT") {
+      const next = { date: current.date, venueName: current.venueName, address: current.address, ...place };
+      if (!next.date || !next.venueName || !next.address) {
+        throw new HttpError(409, "A published event keeps its date, venue and address.", undefined, { reason: "PLACE_AND_DATE_REQUIRED" });
+      }
+    }
+    if (body.minimumOfficials !== undefined) {
+      Object.assign(changes, parseMinimumOfficials(body.minimumOfficials));
+    }
 
     if (body.eventName !== undefined) {
       changes.eventName = requireString(body.eventName, "Event name");
@@ -2412,6 +2443,54 @@ function validateStagePoolRange(minPoolSize: number, maxPoolSize: number, prefer
   if (preferredPoolSize < minPoolSize || preferredPoolSize > maxPoolSize) {
     throw new HttpError(400, "Preferred pool size must be between the minimum and maximum pool size.");
   }
+}
+
+/** Date, venue and address from a create or update body; `null` or "" clears a field. */
+function parseEventPlace(body: Record<string, unknown>, options: { forCreate: boolean }): {
+  date?: string | null;
+  venueName?: string | null;
+  address?: string | null;
+} {
+  const text = (value: unknown, label: string): string | null => {
+    if (value === null) return null;
+    if (typeof value !== "string") throw new HttpError(400, `${label} must be text.`);
+    return value.trim() || null;
+  };
+  const place: { date?: string | null; venueName?: string | null; address?: string | null } = {};
+  if (body.date !== undefined) {
+    const date = text(body.date, "Date");
+    if (date !== null && !isCalendarDate(date)) throw new HttpError(400, "Date must be a real date as YYYY-MM-DD.");
+    place.date = date;
+  }
+  if (body.venueName !== undefined) place.venueName = text(body.venueName, "Venue name");
+  if (body.address !== undefined) place.address = text(body.address, "Address");
+  if (options.forCreate) {
+    return { date: place.date ?? null, venueName: place.venueName ?? null, address: place.address ?? null };
+  }
+  return place;
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+const OFFICIAL_MINIMUM_COLUMNS = { JUDGE: "minJudges", JURY: "minJury", TABLE: "minTable", FACILITATOR: "minFacilitators" } as const;
+
+/** A partial `{ JUDGE?, JURY?, TABLE?, FACILITATOR? }` of non-negative integers, as Event columns. */
+function parseMinimumOfficials(value: unknown): Partial<Record<(typeof OFFICIAL_MINIMUM_COLUMNS)[keyof typeof OFFICIAL_MINIMUM_COLUMNS], number>> {
+  const input = ensureObject(value, "Minimum officials");
+  const columns: Partial<Record<(typeof OFFICIAL_MINIMUM_COLUMNS)[keyof typeof OFFICIAL_MINIMUM_COLUMNS], number>> = {};
+  for (const [role, count] of Object.entries(input)) {
+    const column = OFFICIAL_MINIMUM_COLUMNS[role as keyof typeof OFFICIAL_MINIMUM_COLUMNS];
+    if (!column) throw new HttpError(400, `Unknown official role "${role}".`);
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+      throw new HttpError(400, `Minimum ${role} must be a whole number of at least 0.`);
+    }
+    columns[column] = count;
+  }
+  return columns;
 }
 
 const TOURNAMENT_STRUCTURES = ["POOLS_ELIMINATION_FINALS", "POOLS_ELIMINATION", "POOLS_ONLY", "ELIMINATION_ONLY"] as const;

@@ -14,7 +14,7 @@ const mockEvent: ApiEvent = {
     version: 1,
     definition: null,
   },
-  allFightersAreVolunteers: false, isPublic: false,
+  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 },
   tournaments: [
     {
       id: "trn-1",

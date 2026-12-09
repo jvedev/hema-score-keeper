@@ -266,7 +266,27 @@ export interface ApiEventCompetition {
   visibility: string;
 }
 
-export interface ApiEvent {
+export type EventStatus = "DRAFT" | "PLANNED" | "CHECK_IN" | "LIVE" | "FINISHED" | "ARCHIVED";
+
+/** Minimum number of officials per role on every scheduled phase (go-live checklist). */
+export interface ApiMinimumOfficials {
+  JUDGE: number;
+  JURY: number;
+  TABLE: number;
+  FACILITATOR: number;
+}
+
+/** The Event's lifecycle and place (spec 2026-12-08 section 3.1). */
+export interface ApiEventLifecycleFields {
+  status: EventStatus;
+  /** ISO date `YYYY-MM-DD`. */
+  date: string | null;
+  venueName: string | null;
+  address: string | null;
+  minimumOfficials: ApiMinimumOfficials;
+}
+
+export interface ApiEvent extends ApiEventLifecycleFields {
   id: string;
   eventName: string;
   ruleset: ApiRuleset | null;
@@ -282,7 +302,7 @@ export interface ApiEvent {
   competitions: ApiEventCompetition[];
 }
 
-export interface ApiEventMutationResult {
+export interface ApiEventMutationResult extends ApiEventLifecycleFields {
   id: string;
   eventName: string;
   ruleset: ApiRuleset | null;

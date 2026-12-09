@@ -28,7 +28,7 @@ describe("Event administrators", () => {
   it("loads an individual event with the same details as the event list", async () => {
     const created = await ctx.app.inject({ method: "POST", url: "/api/v1/events", headers: bearer(creator), payload: { eventName: "Browser event" } });
     const id = created.json().id as string;
-    const list = await ctx.app.inject({ method: "GET", url: "/api/v1/events" });
+    const list = await ctx.app.inject({ method: "GET", url: "/api/v1/events", headers: bearer(creator) });
     const response = await ctx.app.inject({ method: "GET", url: `/api/v1/events/${id}` });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual(list.json().find((event: { id: string }) => event.id === id));
