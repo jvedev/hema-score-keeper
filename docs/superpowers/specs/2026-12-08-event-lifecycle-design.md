@@ -31,6 +31,8 @@ optional gear check, a final ranking per tournament, and a public event page.
 
 - An Event has one **date** (one-day events only; multi-day is a later phase), a **venue name** and
   an **address**, both free text. The public page turns the address into a map link.
+  Publishing an Event (DRAFT → PLANNED) requires all three: date, venue name and address
+  (user decision 2026-12-09); from PLANNED on they cannot be cleared.
 - An Event has an explicit **status**; nothing about it is derived from its tournaments.
 
 ### 3.2 Lifecycle
@@ -69,7 +71,7 @@ Transitions:
   - **every stage of every tournament scheduled**: each stage has at least one scheduled phase on
     an arena;
   - **officials per scheduled phase**: every scheduled phase (pools, elimination and finals) meets
-    the Event's **minimum per role**, an Event setting with defaults Judge 1, Jury 0, Table 1,
+    the Event's **minimum per role**, an Event setting with defaults Judge 1, Jury 1, Table 1,
     Facilitator 0 (e.g. "Longsword pool 2, Arena B 10:00: 0 of 1 Table");
   - **everyone checked in**: added together with the check-in desk (section 5, phase 4).
 

@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Everything in the repository is English (code, identifiers, comments, commits, docs); UI text goes through `t()` with keys in both `packages/ui/src/i18n/messages/en.ts` and `nl.ts` (`i18n.test.ts` enforces equal key sets and non-empty Dutch).
-- Schema change: edit `apps/backend/src/schema.ts` and `BackendDatabase` in `apps/backend/src/db.ts`, bump `SCHEMA_VERSION` from 8 to 9, then `npm run backend:db:reset` (stop the backend first, see the `dev-services` skill). No migrations or repair code.
+- Schema change: edit `apps/backend/src/schema.ts` and `BackendDatabase` in `apps/backend/src/db.ts`, bump `SCHEMA_VERSION` from 9 to 10 (phase 0 used 9), then `npm run backend:db:reset` (stop the backend first, see the `dev-services` skill). No migrations or repair code.
 - Status values exactly: `DRAFT`, `PLANNED`, `CHECK_IN`, `LIVE`, `FINISHED`, `ARCHIVED`. New events start as `DRAFT`.
 - Refusals use `throw new HttpError(409, message, details?, { reason: "<CODE>" })`; reason codes in this plan are part of the API.
 - Competitions are not affected by the Event status (no guard on `competitions/*` routes).
@@ -23,7 +23,7 @@
 
 ## Decisions made in this plan (not in the spec; confirm during review)
 
-1. "Place" = `venueName` + `address`. `PUBLISH` (DRAFT → PLANNED) requires `date` and `venueName`; `address` stays optional (the map link simply does not appear without it). Once PLANNED or later, `date` and `venueName` cannot be cleared.
+1. "Place" = `venueName` + `address`. `PUBLISH` (DRAFT → PLANNED) requires `date`, `venueName` **and** `address` (user decision 2026-12-09). Once PLANNED or later, none of the three can be cleared.
 2. The pre-flight checklist (spec 3.3, amended): tournaments without fighters, stages without a scheduled phase, and scheduled phases below the Event's minimum per role. No ring-device item: rings are created on demand. "Everyone checked in" comes with the check-in desk (phase 4). Hard requirement: at least one scheduled phase in the Event.
 3. GO_LIVE creates live scoring for **every** tournament of the Event, including ones without planning (they get an empty projection). A tournament created while the Event is LIVE is activated on creation.
 4. LIVE → CHECK_IN removes the Event's `LiveTournament` rows (their `LiveBout`s cascade; `LiveRing.tournamentId` becomes NULL, so ring links and tokens survive).
@@ -58,12 +58,12 @@
 - [ ] **Step 1: Write failing tests** in `event-lifecycle.test.ts` using `createTestContext`, `insertUser`, `bearer`:
   - `creates an event as DRAFT with optional date and venue`: POST `{eventName:"Spring Open", date:"2027-04-10", venueName:"Sporthal De Brug", address:"Brugweg 12, Utrecht"}` → 200, body `status === "DRAFT"`, fields echoed.
   - `rejects a malformed date`: `date:"10-04-2027"` → 400.
-  - `refuses to clear date or venue once PLANNED`: set status to `PLANNED` in the DB, PATCH `{date:null}` → 409 reason `PLACE_AND_DATE_REQUIRED`.
-  - `stores minimum officials per role`: new event → `{JUDGE:1, JURY:0, TABLE:1, FACILITATOR:0}`; PATCH `{minimumOfficials:{JURY:2}}` → JURY 2, others unchanged; `-1` → 400.
+  - `refuses to clear date, venue or address once PLANNED`: set status to `PLANNED` in the DB, PATCH `{date:null}`, `{venueName:null}` and `{address:""}` → each 409 reason `PLACE_AND_DATE_REQUIRED`; `PUBLISH` without an address → 409 `PLACE_AND_DATE_REQUIRED`.
+  - `stores minimum officials per role`: new event → `{JUDGE:1, JURY:1, TABLE:1, FACILITATOR:0}`; PATCH `{minimumOfficials:{JURY:2}}` → JURY 2, others unchanged; `-1` → 400.
   - `refuses status in PATCH`: PATCH `{status:"LIVE"}` → 400 (mirrors competitions admin-routes :90).
   - `hides DRAFT events from non-admins and ARCHIVED by default`: one DRAFT, one PLANNED, one ARCHIVED event; anonymous GET /api/v1/events returns only the PLANNED one; the DRAFT event's admin also sees the DRAFT one; `?includeArchived=true` adds the ARCHIVED one.
 - [ ] **Step 2: Run** `npm run test --workspace @hema/backend -- test/event-lifecycle.test.ts` → FAIL.
-- [ ] **Step 3: Implement.** Schema: add to `Event` `"status" TEXT NOT NULL DEFAULT 'DRAFT' CHECK ("status" IN ('DRAFT','PLANNED','CHECK_IN','LIVE','FINISHED','ARCHIVED'))`, `"date" TEXT`, `"venueName" TEXT`, `"address" TEXT`, `"reopenedAt" TEXT`, `"reopenedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL`, `"reopenReason" TEXT`, `"minJudges" INTEGER NOT NULL DEFAULT 1`, `"minJury" INTEGER NOT NULL DEFAULT 0`, `"minTable" INTEGER NOT NULL DEFAULT 1`, `"minFacilitators" INTEGER NOT NULL DEFAULT 0` (each `CHECK (... >= 0)`); bump `SCHEMA_VERSION` to 9; mirror in `EventTable`. Date validation: `/^\d{4}-\d{2}-\d{2}$/` plus a real calendar date. Empty strings for venue/address are stored as NULL.
+- [ ] **Step 3: Implement.** Schema: add to `Event` `"status" TEXT NOT NULL DEFAULT 'DRAFT' CHECK ("status" IN ('DRAFT','PLANNED','CHECK_IN','LIVE','FINISHED','ARCHIVED'))`, `"date" TEXT`, `"venueName" TEXT`, `"address" TEXT`, `"reopenedAt" TEXT`, `"reopenedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL`, `"reopenReason" TEXT`, `"minJudges" INTEGER NOT NULL DEFAULT 1`, `"minJury" INTEGER NOT NULL DEFAULT 1`, `"minTable" INTEGER NOT NULL DEFAULT 1`, `"minFacilitators" INTEGER NOT NULL DEFAULT 0` (each `CHECK (... >= 0)`); bump `SCHEMA_VERSION` to 10; mirror in `EventTable`. Date validation: `/^\d{4}-\d{2}-\d{2}$/` plus a real calendar date. Empty strings for venue/address are stored as NULL.
 - [ ] **Step 4: Run** the test file → PASS; then `npm run test --workspace @hema/backend` (only the 4 known pre-existing failures may remain: live-store ×2, live-bouts, display-data) and `npm run typecheck`.
 - [ ] **Step 5: Reset the dev database** (`npm run backend:db:reset` with the backend stopped) and commit: `feat(backend): add event date, venue and lifecycle status`.
 
@@ -110,7 +110,7 @@ Transition table (values from spec 3.2):
 
 | From | Action | To | Condition (reason when it fails) |
 |---|---|---|---|
-| DRAFT | PUBLISH | PLANNED | `hasDateAndVenue` (`PLACE_AND_DATE_REQUIRED`) |
+| DRAFT | PUBLISH | PLANNED | `hasDateAndVenue` = date, venue name and address all set (`PLACE_AND_DATE_REQUIRED`) |
 | PLANNED | UNPUBLISH | DRAFT | — |
 | PLANNED | OPEN_CHECK_IN | CHECK_IN | — |
 | CHECK_IN | CLOSE_CHECK_IN | PLANNED | — |
@@ -216,6 +216,7 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
 - Modify: `docs/manual/` topics about starting live scoring and the event page (then `node docs/manual/build.mjs`)
 - Modify: `docs/superpowers/specs/2026-12-08-event-lifecycle-design.md` (Status: phase 1 implemented)
 - Modify: `docs/superpowers/specs/2026-10-25-tournament-mode-design.md` (note that per-tournament activation is replaced by the event lifecycle spec 3.3)
+- Modify: `apps/backend/openapi.json` (hand-maintained: `ApiEvent` fields, event create/update, `GET /events?includeArchived`, transitions and go-live checklist routes, removed `POST /tournaments/:id/live`)
 - Modify: `docs/superpowers/agent-session-context.md` (resume point)
 - Modify: this plan's Status / next
 
@@ -229,4 +230,7 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
 
 - 2026-12-08: plan written, awaiting the user's review. Not started.
 - 2026-12-08: amended for the go-live checklist (all stages scheduled, minimum officials per role) and the dependency on phase 0.
-- Next: implement phase 0 first; then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
+- 2026-12-09: phase 0 is done. Review with the user started: minimum officials default to JUDGE 1, JURY 1, TABLE 1,
+  FACILITATOR 0; decision 1 → date, venue name and address are all required to publish. Schema version is 10
+  (phase 0 used 9); Task 8 also updates `openapi.json`. Remaining review: decisions 2–6.
+- Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
