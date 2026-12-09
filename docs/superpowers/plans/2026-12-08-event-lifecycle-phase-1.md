@@ -233,7 +233,11 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
 - 2026-12-09: phase 0 is done. Review with the user started: minimum officials default to JUDGE 1, JURY 1, TABLE 1,
   FACILITATOR 0; decision 1 → date, venue name and address are all required to publish. Schema version is 10
   (phase 0 used 9); Task 8 also updates `openapi.json`. Decision 2 confirmed: the checklist only warns (the admin confirms
-  explicitly); only "no scheduled phase at all" blocks GO_LIVE. New request: the Event gets a start and end time
-  (open question: how they relate to the planner's `EventSchedule.startTimeMinutes`). Remaining review: that
-  question, then decisions 3–6.
+  explicitly); only "no scheduled phase at all" blocks GO_LIVE. New request: the Event gets a start and end time.
+  Decided: one source — the Event's start time *is* the planner's start (`EventSchedule.startTimeMinutes` moves to /
+  is driven by the Event); the end time is the planned closing time and the go-live checklist warns when the time
+  slots run past it. Also requested: every schedule starts with a default **check-in** time slot (from the Event's
+  start time) to which volunteers can be assigned, in particular check-in desk and gear checker volunteers.
+  Open question: does that slot and its volunteer assignment land in phase 1, or partly with the check-in desk
+  (phase 4, where those roles get their rights)? Remaining review after that: decisions 3–6.
 - Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
