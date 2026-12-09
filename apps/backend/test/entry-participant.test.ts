@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { bearer, createTestContext, insertEntry, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /**
  * Scoped participant details for `PATCH /api/v1/entries/:id/participant`.
@@ -43,13 +43,7 @@ describe("Entry participant details", () => {
       addedByUserId: admin.id,
       createdAt: "2026-11-19T10:00:00.000Z",
     }).execute();
-    await ctx.database.insertInto("Entry").values({
-      id: "entry-1",
-      tournamentId: "t1",
-      userId: fighter.id,
-      kind: "FIGHTER",
-      seed: null,
-    }).execute();
+    await insertEntry(ctx.database, { id: "entry-1", tournamentId: "t1", userId: fighter.id });
     await ctx.database.insertInto("Skill").values([
       { id: "skill-judge", userId: fighter.id, skillName: "JUDGE", skillLevel: 3 },
       { id: "skill-other", userId: fighter.id, skillName: "FIRST_AID", skillLevel: 2 },
@@ -178,7 +172,7 @@ describe("Entry participant details", () => {
     ]));
   });
 
-  it("updates the entry kind, seed and tournament in the same save", async () => {
+  it("updates the entry seed and tournament in the same save", async () => {
     await ctx.database.insertInto("Tournament").values({
       id: "t2",
       eventId: "event",
@@ -196,16 +190,16 @@ describe("Entry participant details", () => {
       createdAt: "2026-11-19T10:00:00.000Z",
     }).execute();
     const response = await patchParticipant(admin, {
-      kind: "BOTH",
       seed: 4,
       tournamentId: "t2",
     });
     expect(response.statusCode).toBe(200);
     const row = await ctx.database.selectFrom("Entry")
-      .select(["tournamentId", "kind", "seed"])
+      .select(["tournamentId", "seed"])
       .where("id", "=", "entry-1")
       .executeTakeFirstOrThrow();
-    expect(row).toEqual({ tournamentId: "t2", kind: "BOTH", seed: 4 });
+    expect(row).toEqual({ tournamentId: "t2", seed: 4 });
+    expect((await patchParticipant(admin, { kind: "BOTH" })).statusCode).toBe(400);
   });
 
   it("refuses an unsafe move in the same save without changing person details", async () => {

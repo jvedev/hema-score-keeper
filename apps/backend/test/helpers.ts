@@ -13,6 +13,7 @@ import type { AccountRole } from "../src/api-types.js";
 import { signAccessToken } from "../src/auth.js";
 import { initializeDatabase, type BackendDatabase } from "../src/db.js";
 import { seedDemoCompetitionsIfEmpty } from "../src/competition-bootstrap.js";
+import { ensureEventParticipant } from "../src/events/event-participants.js";
 import { createApp } from "../src/server.js";
 
 export interface TestContext {
@@ -197,4 +198,22 @@ export async function goLive(
 /** The live tournament of a source tournament, after `goLive`. */
 export async function liveTournamentIdOf(ctx: TestContext, sourceTournamentId: string): Promise<string> {
   return (await ctx.database.selectFrom("LiveTournament").select("id").where("sourceTournamentId", "=", sourceTournamentId).executeTakeFirstOrThrow()).id;
+}
+
+/**
+ * Inserts a tournament entry the way `POST /api/v1/entries` stores it: under the person's event participant in the
+ * tournament's Event, which is created when missing. Returns the entry id.
+ */
+export async function insertEntry(
+  database: Kysely<BackendDatabase>,
+  input: { id?: string; tournamentId: string; userId: string; seed?: number | null },
+): Promise<string> {
+  const tournament = await database.selectFrom("Tournament").select("eventId").where("id", "=", input.tournamentId).executeTakeFirstOrThrow();
+  const participant = await ensureEventParticipant(database, tournament.eventId, input.userId, "2026-11-08T10:00:00.000Z");
+  const id = input.id ?? `entry-${input.tournamentId}-${input.userId}`;
+  await database
+    .insertInto("Entry")
+    .values({ id, tournamentId: input.tournamentId, userId: input.userId, eventParticipantId: participant.id, seed: input.seed ?? null })
+    .execute();
+  return id;
 }

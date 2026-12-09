@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { bearer, createTestContext, insertEntry, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /**
  * Safe tournament reassignment for `PATCH /api/v1/entries/:id`.
@@ -43,10 +43,8 @@ describe("Entry tournament reassignment", () => {
         createdAt: "2026-11-19T10:00:00.000Z",
       }).execute();
     }
-    await ctx.database.insertInto("Entry").values([
-      { id: "entry-1", tournamentId: "t1", userId: fighter.id, kind: "FIGHTER", seed: null },
-      { id: "entry-2", tournamentId: "t2", userId: outsider.id, kind: "FIGHTER", seed: null },
-    ]).execute();
+    await insertEntry(ctx.database, { id: "entry-1", tournamentId: "t1", userId: fighter.id });
+    await insertEntry(ctx.database, { id: "entry-2", tournamentId: "t2", userId: outsider.id });
   });
 
   afterEach(async () => {
@@ -63,9 +61,9 @@ describe("Entry tournament reassignment", () => {
     return { statusCode: response.statusCode, json: () => response.json() };
   }
 
-  async function entryRow(id: string): Promise<{ tournamentId: string; kind: string; seed: number | null } | undefined> {
+  async function entryRow(id: string): Promise<{ tournamentId: string; seed: number | null } | undefined> {
     return await ctx.database.selectFrom("Entry")
-      .select(["tournamentId", "kind", "seed"])
+      .select(["tournamentId", "seed"])
       .where("id", "=", id)
       .executeTakeFirst();
   }
@@ -76,16 +74,21 @@ describe("Entry tournament reassignment", () => {
     expect(await entryRow("entry-1")).toMatchObject({ tournamentId: "t2" });
   });
 
-  it("keeps kind and seed updates working without a move", async () => {
-    const response = await patchEntry(admin, { kind: "BOTH", seed: 3 });
+  it("keeps seed updates working without a move", async () => {
+    const response = await patchEntry(admin, { seed: 3 });
     expect(response.statusCode).toBe(200);
-    expect(await entryRow("entry-1")).toMatchObject({ tournamentId: "t1", kind: "BOTH", seed: 3 });
+    expect(await entryRow("entry-1")).toMatchObject({ tournamentId: "t1", seed: 3 });
+  });
+
+  it("refuses a kind: volunteering is set on the event participant", async () => {
+    const response = await patchEntry(admin, { kind: "BOTH" });
+    expect(response.statusCode).toBe(400);
   });
 
   it("applies a move with other field updates transactionally", async () => {
-    const response = await patchEntry(admin, { tournamentId: "t2", kind: "VOLUNTEER", seed: 7 });
+    const response = await patchEntry(admin, { tournamentId: "t2", seed: 7 });
     expect(response.statusCode).toBe(200);
-    expect(await entryRow("entry-1")).toMatchObject({ tournamentId: "t2", kind: "VOLUNTEER", seed: 7 });
+    expect(await entryRow("entry-1")).toMatchObject({ tournamentId: "t2", seed: 7 });
   });
 
   it("rejects a move without rights to the destination tournament and leaves data unchanged", async () => {
@@ -108,13 +111,7 @@ describe("Entry tournament reassignment", () => {
   });
 
   it("rejects a move when the participant already has an entry in the destination", async () => {
-    await ctx.database.insertInto("Entry").values({
-      id: "entry-3",
-      tournamentId: "t2",
-      userId: fighter.id,
-      kind: "FIGHTER",
-      seed: null,
-    }).execute();
+    await insertEntry(ctx.database, { id: "entry-3", tournamentId: "t2", userId: fighter.id });
     const response = await patchEntry(admin, { tournamentId: "t2" });
     expect(response.statusCode).toBe(409);
     expect(await entryRow("entry-1")).toMatchObject({ tournamentId: "t1" });

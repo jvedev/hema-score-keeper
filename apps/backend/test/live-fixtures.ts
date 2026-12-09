@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { insertDefaultEventColors } from "../src/events/event-colors.js";
-import { liveTournamentIdOf, goLive, bearer, type TestContext, type TestUser } from "./helpers.js";
+import { liveTournamentIdOf, goLive, insertEntry, bearer, type TestContext, type TestUser } from "./helpers.js";
 
 /** One ring of the fixture; it becomes an Event-admin Arena with one scheduled phase. */
 export interface LiveFixtureRing {
@@ -117,7 +117,7 @@ async function seedSource(ctx: TestContext, input: LiveFixtureInput): Promise<vo
 
   const fighters = new Map(input.bouts.flatMap((bout) => [bout.left, bout.right]).map((user) => [user.id, user] as const));
   for (const [index, fighter] of [...fighters.values()].entries()) {
-    await database.insertInto("Entry").values({ id: entryIdOf(fighter), tournamentId: TOURNAMENT_ID, userId: fighter.id, kind: "FIGHTER", seed: index + 1 }).execute();
+    await insertEntry(database, { id: entryIdOf(fighter), tournamentId: TOURNAMENT_ID, userId: fighter.id, seed: index + 1 });
   }
 
   const orderByRing = new Map<string, number>();

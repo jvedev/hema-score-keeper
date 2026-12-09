@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -27,6 +27,7 @@ export const BACKEND_TABLES = [
   "Arena",
   "Tournament",
   "TournamentAdmin",
+  "EventParticipant",
   "Entry",
   "Stage",
   "StageArena",
@@ -254,15 +255,36 @@ CREATE TABLE "TournamentAdmin" (
 );
 CREATE INDEX "TournamentAdmin_userId_idx" ON "TournamentAdmin" ("userId");
 
+-- A person taking part in an Event (spec 2026-12-08 section 3.6): registration status, Event-level volunteering and
+-- role preferences (copied from the User when added, then editable per Event). Tournament entries hang under it.
+CREATE TABLE "EventParticipant" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "status" TEXT NOT NULL DEFAULT 'CONFIRMED' CHECK ("status" IN ('REGISTERED', 'CONFIRMED', 'WITHDRAWN')),
+  "isVolunteer" INTEGER NOT NULL DEFAULT 0,
+  "judgeVolunteer" INTEGER NOT NULL DEFAULT 0,
+  "juryVolunteer" INTEGER NOT NULL DEFAULT 0,
+  "tableVolunteer" INTEGER NOT NULL DEFAULT 0,
+  "otherVolunteer" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TEXT NOT NULL,
+  "withdrawnAt" TEXT,
+  "withdrawnByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL
+);
+CREATE UNIQUE INDEX "EventParticipant_eventId_userId_key" ON "EventParticipant" ("eventId", "userId");
+CREATE INDEX "EventParticipant_userId_idx" ON "EventParticipant" ("userId");
+
+-- "Fights in this tournament". Its userId always equals its event participant's userId.
 CREATE TABLE "Entry" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "tournamentId" TEXT NOT NULL REFERENCES "Tournament" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-  "kind" TEXT NOT NULL DEFAULT 'FIGHTER',
+  "eventParticipantId" TEXT NOT NULL REFERENCES "EventParticipant" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "seed" INTEGER
 );
 CREATE UNIQUE INDEX "Entry_tournamentId_userId_key" ON "Entry" ("tournamentId", "userId");
 CREATE INDEX "Entry_userId_idx" ON "Entry" ("userId");
+CREATE INDEX "Entry_eventParticipantId_idx" ON "Entry" ("eventParticipantId");
 
 CREATE TABLE "Stage" (
   "id" TEXT NOT NULL PRIMARY KEY,
@@ -341,7 +363,9 @@ CREATE TABLE "Match" (
   -- and whether it is a main-bracket or the bronze match. Null for pool matches.
   "bracketRound" INTEGER,
   "bracketPosition" INTEGER,
-  "bracketKind" TEXT CHECK ("bracketKind" IN ('MAIN', 'BRONZE'))
+  "bracketKind" TEXT CHECK ("bracketKind" IN ('MAIN', 'BRONZE')),
+  -- The entry that withdrew from this match (its opponent advances); null when nobody withdrew.
+  "withdrawnEntryId" TEXT REFERENCES "Entry" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE INDEX "Match_roundId_idx" ON "Match" ("roundId");
 CREATE INDEX "Match_arenaId_idx" ON "Match" ("arenaId");

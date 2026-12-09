@@ -1,8 +1,9 @@
 import { pathToFileURL } from "node:url";
 import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
+import { ensureEventParticipant, requireParticipantNotWithdrawn } from "./events/event-participants.js";
 import Fastify from "fastify";
 import type { Kysely, Updateable } from "kysely";
-import type { ApiRulesetDefinition, EntryKind, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
+import type { ApiRulesetDefinition, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
 import { db, type BackendDatabase, type DbExecutor, toSqliteBoolean } from "./db.js";
 import {
   createAuthTokenPair,
@@ -1354,23 +1355,34 @@ registerWebSocket(app, database);
     const userId = requireString(body.userId, "User ID");
     const role = parseScheduleRole(body.role);
     const user = await requireUserRow(database, userId);
-    const allowedKinds: EntryKind[] = role === "FIGHTER"
-      ? ["FIGHTER", "BOTH"]
-      : ["VOLUNTEER", "BOTH"];
-    const eligible = await database.selectFrom("Entry")
-      .innerJoin("Tournament", "Tournament.id", "Entry.tournamentId")
-      .select(["Entry.id as id", "Entry.tournamentId as tournamentId"])
-      .where("Entry.userId", "=", userId)
-      .where("Tournament.eventId", "=", arena.eventId)
-      .where("Entry.kind", "in", allowedKinds)
-      .executeTakeFirst();
-    if (!eligible) {
-      throw new HttpError(400, role === "FIGHTER"
-        ? `${user.username} is not registered as a fighter for this event.`
-        : `${user.username} is not a volunteer for this event.`);
-    }
-    if (role === "FIGHTER" && eligible.tournamentId !== tournament.id) {
-      throw new HttpError(400, `${user.username} is not registered for this tournament.`);
+    // Fighters: an entry in this tournament whose event participant has not withdrawn. Officials: a volunteer of
+    // the Event (volunteering is Event-level, spec 2026-12-08 section 3.6) who has not withdrawn.
+    if (role === "FIGHTER") {
+      const fighterEntries = await database.selectFrom("Entry")
+        .innerJoin("Tournament", "Tournament.id", "Entry.tournamentId")
+        .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
+        .select(["Entry.tournamentId as tournamentId"])
+        .where("Entry.userId", "=", userId)
+        .where("Tournament.eventId", "=", arena.eventId)
+        .where("EventParticipant.status", "!=", "WITHDRAWN")
+        .execute();
+      if (fighterEntries.length === 0) {
+        throw new HttpError(400, `${user.username} is not registered as a fighter for this event.`);
+      }
+      if (!fighterEntries.some((entry) => entry.tournamentId === tournament.id)) {
+        throw new HttpError(400, `${user.username} is not registered for this tournament.`);
+      }
+    } else {
+      const volunteer = await database.selectFrom("EventParticipant")
+        .select("id")
+        .where("eventId", "=", arena.eventId)
+        .where("userId", "=", userId)
+        .where("isVolunteer", "=", 1)
+        .where("status", "!=", "WITHDRAWN")
+        .executeTakeFirst();
+      if (!volunteer) {
+        throw new HttpError(400, `${user.username} is not a volunteer for this event.`);
+      }
     }
 
     const conflict = await database.selectFrom("ScheduledAssignment")
@@ -1766,22 +1778,24 @@ registerWebSocket(app, database);
     const body = ensureObject(request.body, "Entry");
     const tournamentId = requireString(body.tournamentId, "Tournament ID");
     const userId = requireString(body.userId, "User ID");
-    const requestedKind = body.kind === undefined ? undefined : parseEntryKind(body.kind);
+    rejectEntryKind(body);
     const seed = body.seed === undefined && body.rating === undefined ? undefined : requirePositiveInteger(body.seed !== undefined ? body.seed : body.rating, "Seed");
     const tournament = await requireTournamentRow(database, tournamentId);
     await requireEventTournamentAdmin(database, tournamentId, user);
     await requireTournamentWritable(database, tournamentId);
-    const event = await requireEventRow(database, tournament.eventId);
     await requireUserRow(database, userId);
-    const kind = requestedKind === "FIGHTER" && event.allFightersAreVolunteers === 1 ? "BOTH" : requestedKind;
     const id = generateId();
-    await database.insertInto("Entry").values({
-      id,
-      tournamentId,
-      userId,
-      kind: kind ?? "FIGHTER",
-      seed: seed ?? null,
-    }).execute();
+    await database.transaction().execute(async (trx) => {
+      const participant = await ensureEventParticipant(trx, tournament.eventId, userId, app.now().toISOString());
+      requireParticipantNotWithdrawn(participant);
+      await trx.insertInto("Entry").values({
+        id,
+        tournamentId,
+        userId,
+        eventParticipantId: participant.id,
+        seed: seed ?? null,
+      }).execute();
+    });
     return requireEntryApi(database, id);
   });
 
@@ -1792,12 +1806,14 @@ registerWebSocket(app, database);
     await requireEventTournamentAdmin(database, existing.tournamentId, user);
     await requireTournamentWritable(database, existing.tournamentId);
     const body = ensureObject(request.body, "Entry");
+    rejectEntryKind(body);
     // Moving a fighter who has fought to another tournament or another person would rewrite what was fought.
     if ((body.tournamentId !== undefined && body.tournamentId !== existing.tournamentId) || (body.userId !== undefined && body.userId !== existing.userId)) {
       await requireMatchesNotStarted(database, await matchIdsOfEntry(database, id));
     }
     const changes: Partial<BackendDatabase["Entry"]> = {};
     let targetTournamentId = existing.tournamentId;
+    let targetUserId = existing.userId;
 
     if (body.tournamentId !== undefined) {
       const destinationId = requireString(body.tournamentId, "Tournament ID");
@@ -1812,10 +1828,8 @@ registerWebSocket(app, database);
     if (body.userId !== undefined) {
       const userId = requireString(body.userId, "User ID");
       await requireUserRow(database, userId);
+      targetUserId = userId;
       changes.userId = userId;
-    }
-    if (body.kind !== undefined) {
-      changes.kind = parseEntryKind(body.kind);
     }
     if (body.seed !== undefined) {
       changes.seed = body.seed === null ? null : requirePositiveInteger(body.seed, "Seed");
@@ -1826,6 +1840,8 @@ registerWebSocket(app, database);
         if (targetTournamentId !== existing.tournamentId) {
           await assertEntryCanBeReassigned(trx, existing, targetTournamentId);
         }
+        const participantId = await entryParticipantFor(trx, existing, targetTournamentId, targetUserId, app.now().toISOString());
+        if (participantId !== existing.eventParticipantId) changes.eventParticipantId = participantId;
         await trx.updateTable("Entry").set(changes).where("id", "=", id).execute();
       });
     }
@@ -1839,6 +1855,7 @@ registerWebSocket(app, database);
     await requireEventTournamentAdmin(database, entry.tournamentId, user);
     await requireTournamentWritable(database, entry.tournamentId);
     const body = ensureObject(request.body, "Participant");
+    rejectEntryKind(body);
 
     const userChanges: Updateable<BackendDatabase["User"]> = {};
     if (body.username !== undefined) {
@@ -1869,9 +1886,6 @@ registerWebSocket(app, database);
       targetTournamentId = destinationId;
       entryChanges.tournamentId = destinationId;
     }
-    if (body.kind !== undefined) {
-      entryChanges.kind = parseEntryKind(body.kind);
-    }
     if (body.seed !== undefined || body.rating !== undefined) {
       const seedValue = body.seed !== undefined ? body.seed : body.rating;
       entryChanges.seed = seedValue === null ? null : requirePositiveInteger(seedValue, "Seed");
@@ -1887,6 +1901,10 @@ registerWebSocket(app, database);
         }
         if (skillChanges !== null) {
           await applyParticipantSkills(trx, entry.userId, skillChanges);
+        }
+        if (targetTournamentId !== entry.tournamentId) {
+          const participantId = await entryParticipantFor(trx, entry, targetTournamentId, entry.userId, app.now().toISOString());
+          if (participantId !== entry.eventParticipantId) entryChanges.eventParticipantId = participantId;
         }
         if (Object.keys(entryChanges).length > 0) {
           await trx.updateTable("Entry").set(entryChanges).where("id", "=", id).execute();
@@ -2136,8 +2154,9 @@ registerWebSocket(app, database);
     if (entry.tournamentId !== stage.tournamentId) {
       throw new HttpError(400, "Official must belong to the same tournament as the stage.");
     }
-    if (entry.kind === "FIGHTER") {
-      throw new HttpError(400, "Only official or both-role entries can be assigned as stage officials.");
+    const participant = await database.selectFrom("EventParticipant").select(["isVolunteer", "status"]).where("id", "=", entry.eventParticipantId).executeTakeFirstOrThrow();
+    if (participant.isVolunteer !== 1 || participant.status === "WITHDRAWN") {
+      throw new HttpError(400, "Only volunteers of this event can be assigned as stage officials.");
     }
     const id = generateId();
     await database.insertInto("StageOfficial").values({
@@ -2392,12 +2411,31 @@ function parseStageType(value: unknown): StageType {
   return type as StageType;
 }
 
-function parseEntryKind(value: unknown): EntryKind {
-  const kind = requireString(value, "Entry kind");
-  if (!["FIGHTER", "VOLUNTEER", "BOTH"].includes(kind)) {
-    throw new HttpError(400, "Entry kind must be FIGHTER, VOLUNTEER, or BOTH.");
+/** Entries only mean "fights in this tournament"; volunteering is set on the event participant (spec 2026-12-08 section 3.6). */
+function rejectEntryKind(body: Record<string, unknown>): void {
+  if (body.kind !== undefined) {
+    throw new HttpError(400, "Entries have no kind; volunteering is set on the event participant.");
   }
-  return kind as EntryKind;
+}
+
+/**
+ * The event participant an entry must hang under once it belongs to `targetUserId` in `targetTournamentId`: its
+ * current one when neither the person nor the Event changes, otherwise that person's participant in the target
+ * Event (created when missing; refused when withdrawn).
+ */
+async function entryParticipantFor(
+  executor: DbExecutor,
+  entry: { tournamentId: string; userId: string; eventParticipantId: string },
+  targetTournamentId: string,
+  targetUserId: string,
+  now: string,
+): Promise<string> {
+  const source = await requireTournamentRow(executor, entry.tournamentId);
+  const targetEventId = targetTournamentId === entry.tournamentId ? source.eventId : (await requireTournamentRow(executor, targetTournamentId)).eventId;
+  if (targetUserId === entry.userId && targetEventId === source.eventId) return entry.eventParticipantId;
+  const participant = await ensureEventParticipant(executor, targetEventId, targetUserId, now);
+  requireParticipantNotWithdrawn(participant);
+  return participant.id;
 }
 
 /**

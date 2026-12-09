@@ -163,7 +163,7 @@ describe("Event-admin tournament administrators", () => {
       const entries = await ctx.app.inject({ method: "GET", url: `/api/v1/tournaments/${tournamentId}/admins`, headers: bearer(eventAdmin) });
       expect(entries.statusCode, entries.body).toBe(200);
       const added = await ctx.app.inject({
-        method: "POST", url: "/api/v1/entries", headers: bearer(eventAdmin), payload: { tournamentId, userId: fighter.id, kind: "FIGHTER" },
+        method: "POST", url: "/api/v1/entries", headers: bearer(eventAdmin), payload: { tournamentId, userId: fighter.id },
       });
       expect(added.statusCode, added.body).toBe(200);
       const stage = (await ctx.database.selectFrom("Stage").select("id").where("tournamentId", "=", tournamentId).where("type", "=", "POOL").executeTakeFirstOrThrow()).id;

@@ -36,7 +36,7 @@ describe.each(["FINISHED", "ARCHIVED"] as const)("a %s event is read-only", (sta
     ["add time slot", () => ({ method: "POST", url: `/api/v1/events/${EVENT_ID}/schedule/slots`, payload: { durationMinutes: 30, label: "Late" } })],
     ["add scheduled phase", () => ({ method: "POST", url: "/api/v1/scheduled-phases", payload: { stageId: "fixture-stage", arenaId: "arena-a", timeSlotId: "fixture-slot" } })],
     ["add tournament", () => ({ method: "POST", url: "/api/v1/tournaments", payload: { eventId: EVENT_ID, name: "Late entry" } })],
-    ["add entry", () => ({ method: "POST", url: "/api/v1/entries", payload: { tournamentId: live.sourceTournamentId, userId: other.id, kind: "FIGHTER" } })],
+    ["add entry", () => ({ method: "POST", url: "/api/v1/entries", payload: { tournamentId: live.sourceTournamentId, userId: other.id } })],
     ["edit stage", () => ({ method: "PATCH", url: "/api/v1/stages/fixture-stage", payload: { name: "Renamed" } })],
     ["generate bracket", () => ({ method: "POST", url: "/api/v1/stages/fixture-stage/bracket", payload: {} })],
     ["add arena", () => ({ method: "POST", url: "/api/v1/arenas", payload: { eventId: EVENT_ID, name: "Ring Z", order: 9 } })],

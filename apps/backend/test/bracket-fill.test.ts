@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { goLive, insertEntry, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /**
  * Two pools of four (pool A on arena a1, pool B on a2); in each pool the lower-numbered fighter wins every
@@ -56,7 +56,7 @@ describe("filling an elimination bracket", () => {
       .execute();
     for (let index = 1; index <= 8; index += 1) {
       await insertUser(db, { id: `u${index}`, role: "USER", name: `Fighter ${index}` });
-      await db.insertInto("Entry").values({ id: `f${index}`, tournamentId: "t", userId: `u${index}`, kind: "FIGHTER", seed: null } as never).execute();
+      await insertEntry(db, { id: `f${index}`, tournamentId: "t", userId: `u${index}` });
     }
     await db.insertInto("Round").values({ id: "pool-round", stageId: "pools", roundNumber: 0 }).execute();
     let matchNumber = 0;
@@ -353,7 +353,7 @@ describe("filling an elimination bracket", () => {
 
     async function addFighter(id: string, seed: number | null) {
       await insertUser(ctx.database, { id: `u-${id}`, role: "USER", name: `Fighter ${id}` });
-      await ctx.database.insertInto("Entry").values({ id, tournamentId: "t", userId: `u-${id}`, kind: "FIGHTER", seed } as never).execute();
+      await insertEntry(ctx.database, { id, tournamentId: "t", userId: `u-${id}`, seed });
     }
 
     const storedDraw = async () =>

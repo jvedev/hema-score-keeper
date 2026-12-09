@@ -29,13 +29,11 @@ interface MatchSource {
   entryAId: string | null;
   entryAUserId: string | null;
   entryAName: string | null;
-  entryAKind: string | null;
   entryASeed: number | null;
   entryATournamentId: string | null;
   entryBId: string | null;
   entryBUserId: string | null;
   entryBName: string | null;
-  entryBKind: string | null;
   entryBSeed: number | null;
   entryBTournamentId: string | null;
   /** 1 when the match already has a score, winner or exchanges (entered in Event-admin, or a projected live result). */
@@ -360,13 +358,11 @@ async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Pr
       "EntryA.id as entryAId",
       "EntryA.userId as entryAUserId",
       "UserA.name as entryAName",
-      "EntryA.kind as entryAKind",
       "EntryA.seed as entryASeed",
       "EntryA.tournamentId as entryATournamentId",
       "EntryB.id as entryBId",
       "EntryB.userId as entryBUserId",
       "UserB.name as entryBName",
-      "EntryB.kind as entryBKind",
       "EntryB.seed as entryBSeed",
       "EntryB.tournamentId as entryBTournamentId",
       sql<number>`(CASE WHEN "Match"."scoreA" IS NOT NULL OR "Match"."scoreB" IS NOT NULL OR "Match"."winnerEntryId" IS NOT NULL
@@ -488,16 +484,13 @@ function compareSeededEntries(left: { id: string; seed: number | null }, right: 
 }
 
 function validateMatchEntries(match: MatchSource, tournamentId: string): void {
-  for (const [side, entryId, entryUserId, entryName, kind, entryTournamentId] of [
-    ["left", match.entryAId, match.entryAUserId, match.entryAName, match.entryAKind, match.entryATournamentId],
-    ["right", match.entryBId, match.entryBUserId, match.entryBName, match.entryBKind, match.entryBTournamentId],
+  for (const [side, entryId, entryUserId, entryName, entryTournamentId] of [
+    ["left", match.entryAId, match.entryAUserId, match.entryAName, match.entryATournamentId],
+    ["right", match.entryBId, match.entryBUserId, match.entryBName, match.entryBTournamentId],
   ] as const) {
     if (entryId === null) continue;
     if (entryTournamentId !== tournamentId || entryUserId === null || entryName === null) {
       throw new HttpError(409, `Match "${match.matchId}" has an invalid ${side} fighter reference.`);
-    }
-    if (kind !== "FIGHTER" && kind !== "BOTH") {
-      throw new HttpError(409, `Match "${match.matchId}" references a non-fighter entry.`);
     }
   }
 }

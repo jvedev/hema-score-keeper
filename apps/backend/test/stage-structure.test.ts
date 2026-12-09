@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { bearer, createTestContext, insertEntry, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /**
  * Spec 2026-12-08 section 3.5a: the four bracket settings (seeding, pairing, bronze match, separate final
@@ -44,9 +44,7 @@ describe("stage structure", () => {
   }
 
   async function fightOneMatch(stageId: string) {
-    await ctx.database.insertInto("Entry").values([
-      { id: "e1", tournamentId: "t", userId: admin.id, kind: "FIGHTER", seed: null },
-    ] as never).execute();
+    await insertEntry(ctx.database, { id: "e1", tournamentId: "t", userId: admin.id });
     await ctx.database.insertInto("Round").values({ id: "r", stageId, roundNumber: 0 }).execute();
     await ctx.database
       .insertInto("Match")

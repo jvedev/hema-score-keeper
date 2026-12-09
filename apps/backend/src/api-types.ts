@@ -1,6 +1,6 @@
 import type { EventAction } from "./events/event-lifecycle.js";
 export type StageType = "POOL" | "ELIMINATION" | "SEMI_FINAL" | "BRONZE_FINAL" | "FINAL";
-export type EntryKind = "FIGHTER" | "VOLUNTEER" | "BOTH";
+export type RegistrationStatus = "REGISTERED" | "CONFIRMED" | "WITHDRAWN";
 export type StageOfficialRole = "JUDGE" | "JURY" | "TABLE";
 export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR" | "FIGHTER";
 export type AccessVisibility = "PUBLIC" | "CLUB_ONLY";
@@ -108,7 +108,11 @@ export interface ApiEntry {
   id: string;
   tournamentId: string;
   userId: string;
-  kind: EntryKind;
+  eventParticipantId: string;
+  /** The event participant's registration status. */
+  participantStatus: RegistrationStatus;
+  /** Whether the event participant volunteers at this Event (volunteering is Event-level). */
+  isVolunteer: boolean;
   seed: number | null;
   user: ApiUser;
 }

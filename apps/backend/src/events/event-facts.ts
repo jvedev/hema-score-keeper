@@ -120,9 +120,10 @@ export async function loadGoLiveChecklist(executor: DbExecutor, eventId: string)
   const tournamentIds = tournaments.map((tournament) => tournament.id);
   const fighterEntries = tournamentIds.length === 0 ? [] : await executor
     .selectFrom("Entry")
-    .select("tournamentId")
-    .where("tournamentId", "in", tournamentIds)
-    .where("kind", "in", ["FIGHTER", "BOTH"])
+    .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
+    .select("Entry.tournamentId as tournamentId")
+    .where("Entry.tournamentId", "in", tournamentIds)
+    .where("EventParticipant.status", "!=", "WITHDRAWN")
     .execute();
   const withFighters = new Set(fighterEntries.map((entry) => entry.tournamentId));
 

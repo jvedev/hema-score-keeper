@@ -61,9 +61,9 @@ describe("Event-admin journey: from a new Event to a finished bracket", () => {
     await ok("PATCH", `/api/v1/stages/${bracketStage.id}`, { eliminationParticipantCount: 4, separateFinalStages: false });
 
     // Eight fighters (seeds 1–8); an outsider may not add entries.
-    expect((await call("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighters[0]!.id, kind: "FIGHTER" }, outsider)).status).toBe(403);
+    expect((await call("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighters[0]!.id }, outsider)).status).toBe(403);
     for (const [index, fighter] of fighters.entries()) {
-      await ok("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighter.id, kind: "FIGHTER", seed: index + 1 });
+      await ok("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighter.id, seed: index + 1 });
     }
 
     // Schedule the pools on both rings in one time slot and assign the fighters as the planner does (odd seeds on
@@ -141,17 +141,17 @@ describe("Event-admin journey: from a new Event to a finished bracket", () => {
     const kept = await ok("GET", `/api/v1/competitions/${competition.id}`);
     expect(kept).toMatchObject({ name: "Spring Ladder", eventId: null, eventName: null });
   });
-  it("stores a fighter as fighter and volunteer when the Event says all fighters are volunteers", async () => {
-    // The manual's Feder Cup showed "16 fighters · 16 volunteers" for fighters entered as FIGHTER: that is this rule
-    // (the seeded Event has "All fighters are volunteers" on), not a miscount in the tournament overview.
+  it("makes a fighter an Event volunteer when the Event says all fighters are volunteers", async () => {
+    // The manual's Feder Cup showed "16 fighters · 16 volunteers" for fighters only entered as fighters: that is this
+    // rule (the seeded Event has "All fighters are volunteers" on), not a miscount in the tournament overview.
     const event = await ok("POST", "/api/v1/events", { eventName: "Volunteer day", allFightersAreVolunteers: true });
     const tournament = await ok("POST", "/api/v1/tournaments", { eventId: event.id, name: "Open" });
-    const entry = await ok("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighters[0]!.id, kind: "FIGHTER" });
-    expect(entry.kind).toBe("BOTH");
+    const entry = await ok("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighters[0]!.id });
+    expect(entry.isVolunteer).toBe(true);
 
     const plain = await ok("POST", "/api/v1/events", { eventName: "Fighters only" });
     const plainTournament = await ok("POST", "/api/v1/tournaments", { eventId: plain.id, name: "Open" });
-    const plainEntry = await ok("POST", "/api/v1/entries", { tournamentId: plainTournament.id, userId: fighters[1]!.id, kind: "FIGHTER" });
-    expect(plainEntry.kind).toBe("FIGHTER");
+    const plainEntry = await ok("POST", "/api/v1/entries", { tournamentId: plainTournament.id, userId: fighters[1]!.id });
+    expect(plainEntry.isVolunteer).toBe(false);
   });
 });

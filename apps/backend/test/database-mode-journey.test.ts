@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { goLive, insertEntry, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 describe("database-mode scoring journey", () => {
   let ctx: TestContext;
@@ -54,10 +54,8 @@ describe("database-mode scoring journey", () => {
       expect.objectContaining({ userId: organizer.id }),
     ]);
 
-    await ctx.database.insertInto("Entry").values([
-      { id: "journey-entry-left", tournamentId, userId: leftFighter.id, kind: "FIGHTER", seed: 1 },
-      { id: "journey-entry-right", tournamentId, userId: rightFighter.id, kind: "FIGHTER", seed: 2 },
-    ]).execute();
+    await insertEntry(ctx.database, { id: "journey-entry-left", tournamentId, userId: leftFighter.id, seed: 1 });
+    await insertEntry(ctx.database, { id: "journey-entry-right", tournamentId, userId: rightFighter.id, seed: 2 });
     await ctx.database.insertInto("Round").values({
       id: "journey-round",
       stageId,

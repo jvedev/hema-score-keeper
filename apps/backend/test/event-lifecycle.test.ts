@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { bearer, createTestContext, insertEntry, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /** Spec 2026-12-08 sections 3.1–3.5: Event fields, status and lifecycle. */
 describe("event fields and status", () => {
@@ -207,7 +207,7 @@ describe("event lifecycle transitions", () => {
       phaseId = (phase.json() as { id: string }).id;
       for (const id of ["f1", "f2"]) {
         await insertUser(ctx.database, { id, role: "USER" });
-        await ctx.database.insertInto("Entry").values({ id: `entry-${id}`, tournamentId: t1, userId: id, kind: "FIGHTER", seed: null }).execute();
+        await insertEntry(ctx.database, { id: `entry-${id}`, tournamentId: t1, userId: id });
       }
       await ctx.database.insertInto("Round").values({ id: "round-1", stageId: poolStageId, roundNumber: 1 }).execute();
       await ctx.database.insertInto("Match").values({

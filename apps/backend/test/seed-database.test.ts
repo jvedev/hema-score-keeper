@@ -28,4 +28,24 @@ describe("development seed", () => {
       database.close();
     }
   });
+
+  it("puts every seeded fighter under a volunteering event participant of the same person", () => {
+    const database = openNativeDatabase(":memory:");
+    try {
+      seedDatabase(database, BACKEND_TABLES);
+      const entries = database.prepare(`
+        SELECT Entry.userId AS entryUserId, EventParticipant.userId AS participantUserId, EventParticipant.isVolunteer AS isVolunteer,
+          EventParticipant.status AS status, Tournament.eventId AS tournamentEventId, EventParticipant.eventId AS participantEventId
+        FROM Entry
+        JOIN EventParticipant ON EventParticipant.id = Entry.eventParticipantId
+        JOIN Tournament ON Tournament.id = Entry.tournamentId
+      `).all() as { entryUserId: string; participantUserId: string; isVolunteer: number; status: string; tournamentEventId: string; participantEventId: string }[];
+      expect(entries.length).toBeGreaterThan(0);
+      for (const entry of entries) {
+        expect(entry).toMatchObject({ participantUserId: entry.entryUserId, participantEventId: entry.tournamentEventId, isVolunteer: 1, status: "CONFIRMED" });
+      }
+    } finally {
+      database.close();
+    }
+  });
 });

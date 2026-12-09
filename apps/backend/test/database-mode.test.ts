@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "kysely";
-import { liveTournamentIdOf, goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { liveTournamentIdOf, goLive, insertEntry, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 describe("database-mode tournament activation and projection", () => {
   let ctx: TestContext;
@@ -80,10 +80,8 @@ describe("database-mode tournament activation and projection", () => {
       { id: "final-phase", stageId: "final-stage", arenaId: "ring-one", timeSlotId: "slot-one" },
       { id: "other-ring-phase", stageId: "pool-stage", arenaId: "ring-two", timeSlotId: "slot-two" },
     ]).execute();
-    await ctx.database.insertInto("Entry").values([
-      { id: "entry-a", tournamentId: "source-tournament", userId: admin.id, kind: "FIGHTER", seed: 1 },
-      { id: "entry-b", tournamentId: "source-tournament", userId: other.id, kind: "FIGHTER", seed: 2 },
-    ]).execute();
+    await insertEntry(ctx.database, { id: "entry-a", tournamentId: "source-tournament", userId: admin.id, seed: 1 });
+    await insertEntry(ctx.database, { id: "entry-b", tournamentId: "source-tournament", userId: other.id, seed: 2 });
     await ctx.database.insertInto("Round").values([
       { id: "pool-round", stageId: "pool-stage", roundNumber: 1 },
       { id: "final-round", stageId: "final-stage", roundNumber: 1 },
@@ -309,13 +307,7 @@ describe("database-mode tournament activation and projection", () => {
       order: 1,
       color: "#5B8CFF",
     }).execute();
-    await ctx.database.insertInto("Entry").values({
-      id: "foreign-entry",
-      tournamentId: "other-tournament",
-      userId: other.id,
-      kind: "FIGHTER",
-      seed: 1,
-    }).execute();
+    await insertEntry(ctx.database, { id: "foreign-entry", tournamentId: "other-tournament", userId: other.id, seed: 1 });
     await ctx.database.updateTable("Match").set({ entryBId: "foreign-entry" }).where("id", "=", "pool-match-a").execute();
 
     const response = await activate();

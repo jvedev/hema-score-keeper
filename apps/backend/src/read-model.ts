@@ -21,7 +21,6 @@ import type {
   ApiStageOfficial,
   ApiTournament,
   ApiUser,
-  EntryKind,
   ScheduleRole,
   StageType,
 } from "./api-types.js";
@@ -447,11 +446,13 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     ? []
     : await executor
       .selectFrom("Entry")
-      .selectAll()
-      .where("tournamentId", "in", tournamentIds)
-      .orderBy("tournamentId")
-      .orderBy("seed")
-      .orderBy("id")
+      .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
+      .selectAll("Entry")
+      .select(["EventParticipant.status as participantStatus", "EventParticipant.isVolunteer as isVolunteer"])
+      .where("Entry.tournamentId", "in", tournamentIds)
+      .orderBy("Entry.tournamentId")
+      .orderBy("Entry.seed")
+      .orderBy("Entry.id")
       .execute();
 
   const stageArenaRows = stageIds.length === 0
@@ -539,7 +540,9 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
       id: row.id,
       tournamentId: row.tournamentId,
       userId: row.userId,
-      kind: row.kind,
+      eventParticipantId: row.eventParticipantId,
+      participantStatus: row.participantStatus,
+      isVolunteer: row.isVolunteer === 1,
       seed: row.seed,
       user,
     };

@@ -69,8 +69,11 @@ export function seedDatabase(database, backendTables) {
   const insertTournament = database.prepare(
     'INSERT INTO Tournament (id, eventId, name, rulesetId, currentStageId, "order", color) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
+  const insertEventParticipant = database.prepare(
+    "INSERT INTO EventParticipant (id, eventId, userId, status, isVolunteer, judgeVolunteer, juryVolunteer, tableVolunteer, otherVolunteer, createdAt) VALUES (?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?)",
+  );
   const insertEntry = database.prepare(
-    "INSERT INTO Entry (id, tournamentId, userId, kind, seed) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO Entry (id, tournamentId, userId, eventParticipantId, seed) VALUES (?, ?, ?, ?, ?)",
   );
   const insertArena = database.prepare(
     'INSERT INTO Arena (id, eventId, name, "order", leftColor, rightColor) VALUES (?, ?, ?, ?, ?, ?)',
@@ -313,9 +316,13 @@ export function seedDatabase(database, backendTables) {
         }
       }
 
+      // One event participant per seeded person: each fights in the tournament and volunteers at the Event.
+      const createdAt = new Date().toISOString();
       for (let index = 0; index < users.length; index++) {
         const user = users[index];
-        insertEntry.run(crypto.randomUUID(), ids.tournament, user.id, "BOTH", index + 1);
+        const participantId = crypto.randomUUID();
+        insertEventParticipant.run(participantId, ids.event, user.id, 1, 0, 0, 0, 0, createdAt);
+        insertEntry.run(crypto.randomUUID(), ids.tournament, user.id, participantId, index + 1);
       }
 
       const entryRows = database.prepare("SELECT id, userId FROM Entry WHERE tournamentId = ? ORDER BY seed").all(ids.tournament);

@@ -90,9 +90,10 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
   if (settings.seeding === "by-entry-seed") {
     const fighters = await executor
       .selectFrom("Entry")
-      .select(["id", "seed"])
-      .where("tournamentId", "=", tournament.id)
-      .where("kind", "in", ["FIGHTER", "BOTH"])
+      .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
+      .select(["Entry.id as id", "Entry.seed as seed"])
+      .where("Entry.tournamentId", "=", tournament.id)
+      .where("EventParticipant.status", "!=", "WITHDRAWN")
       .execute();
     const unseeded = fighters.filter((entry) => entry.seed === null).map((entry) => entry.id);
     const draw = extendDraw(stage.drawOrderJson ? (JSON.parse(stage.drawOrderJson) as string[]) : [], unseeded, Math.random);

@@ -1,7 +1,7 @@
 import type { PairingRuleName, SeedingRuleName } from "@hema/ranking";
 import type BetterSqlite3 from "better-sqlite3";
 import { Kysely, SqliteDialect, type Generated, type Transaction } from "kysely";
-import type { EntryKind, EventColorPreset, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
+import type { EventColorPreset, RegistrationStatus, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
 import { DEFAULT_DATABASE_URL, openNativeDatabase, prepareNativeDatabase } from "./native-database.js";
 
 export { resolveDatabasePath } from "./native-database.js";
@@ -146,11 +146,27 @@ interface TournamentAdminTable {
   createdAt: string;
 }
 
+interface EventParticipantTable {
+  id: string;
+  eventId: string;
+  userId: string;
+  status: Generated<RegistrationStatus>;
+  isVolunteer: Generated<SqliteBoolean>;
+  judgeVolunteer: Generated<SqliteBoolean>;
+  juryVolunteer: Generated<SqliteBoolean>;
+  tableVolunteer: Generated<SqliteBoolean>;
+  otherVolunteer: Generated<SqliteBoolean>;
+  createdAt: string;
+  withdrawnAt: Generated<string | null>;
+  withdrawnByUserId: Generated<string | null>;
+}
+
 interface EntryTable {
   id: string;
   tournamentId: string;
+  /** Always the userId of the entry's event participant. */
   userId: string;
-  kind: EntryKind;
+  eventParticipantId: string;
   seed: number | null;
 }
 
@@ -229,6 +245,7 @@ interface MatchTable {
   bracketRound: Generated<number | null>;
   bracketPosition: Generated<number | null>;
   bracketKind: Generated<"MAIN" | "BRONZE" | null>;
+  withdrawnEntryId: Generated<string | null>;
 }
 
 interface ScheduledMatchTable {
@@ -599,6 +616,7 @@ export interface BackendDatabase {
   ScheduleTimeSlot: ScheduleTimeSlotTable;
   Tournament: TournamentTable;
   TournamentAdmin: TournamentAdminTable;
+  EventParticipant: EventParticipantTable;
   Entry: EntryTable;
   Arena: ArenaTable;
   Stage: StageTable;
