@@ -50,6 +50,7 @@ const KNOWN_REFUSALS = [
   "EVENT_READ_ONLY",
   "ALREADY_FOUGHT",
   "CHECK_IN_SLOT",
+  "EVENT_LIVE",
 ] as const;
 
 /** The server's refusal in words: by its reason code when there is one, else its message. */

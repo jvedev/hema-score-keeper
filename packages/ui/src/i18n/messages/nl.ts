@@ -986,6 +986,7 @@ export const nl: Record<MessageKey, string> = {
   "events.refusal.EVENT_READ_ONLY": "Dit event is afgerond en alleen-lezen. Heropen het om iets te wijzigen.",
   "events.refusal.ALREADY_FOUGHT": "Hier is al een partij gevochten, dus dit kan niet meer veranderen.",
   "events.refusal.CHECK_IN_SLOT": "Het check-in-tijdslot blijft eerst en bevat geen fases.",
+  "events.refusal.EVENT_LIVE": "Een toernooi kan niet naar of uit een live evenement worden verplaatst.",
   "events.date": "Datum",
   "events.venueName": "Locatie",
   "events.address": "Adres",

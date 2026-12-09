@@ -79,6 +79,26 @@ export async function matchIdsOfPhase(executor: DbExecutor, scheduledPhaseId: st
   return rows.map((row) => row.matchId);
 }
 
+export async function matchIdsOfTournament(executor: DbExecutor, tournamentId: string): Promise<string[]> {
+  const rows = await executor.selectFrom("Match")
+    .innerJoin("Round", "Round.id", "Match.roundId")
+    .innerJoin("Stage", "Stage.id", "Round.stageId")
+    .select("Match.id as id")
+    .where("Stage.tournamentId", "=", tournamentId)
+    .execute();
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Refuses (409 EVENT_LIVE) moving a tournament into or out of a LIVE Event: live scoring is switched per Event
+ * (spec 2026-12-08 section 3.3), so a tournament may not change Events while either one is live.
+ */
+export function requireNotLiveForMove(sourceStatus: string, targetStatus: string): void {
+  if (sourceStatus === "LIVE" || targetStatus === "LIVE") {
+    throw new HttpError(409, "A tournament cannot move into or out of a live event.", undefined, { reason: "EVENT_LIVE" });
+  }
+}
+
 export async function matchIdsOfStage(executor: DbExecutor, stageId: string): Promise<string[]> {
   const rows = await executor.selectFrom("Match").innerJoin("Round", "Round.id", "Match.roundId").select("Match.id as id").where("Round.stageId", "=", stageId).execute();
   return rows.map((row) => row.id);

@@ -299,3 +299,10 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   errors. Rulings are in the SDD ledger and the final report. **Next:** whole-branch review (fresh reviewer), then with
   the user's permission `npm run backend:db:reset` (schema 10) + `npm run dev:restart` and the browser check of Task 7
   step 5 (overview status/actions/dialogs, Details save, events list badge and Show archived, planner check-in slot).
+- 2026-12-09: whole-branch review done (fresh reviewer): no Critical; the five Review Focus items hold. Fixed (tests
+  RED→GREEN in `test/event-live-editing.test.ts`): moving a tournament/entry/stage into a FINISHED or ARCHIVED Event
+  (`EVENT_READ_ONLY`), moving a tournament into or out of a LIVE Event (new 409 `EVENT_LIVE`), deleting a tournament
+  with fought matches and changing a fought stage beyond name/timing (`ALREADY_FOUGHT`). Deferred: a DRAFT Event is
+  still readable by id via `GET /events/:id` (phase 5, public page); minors in the final report. Backend: only the 4
+  known failures; UI 514/514. **Next:** the user's permission for `npm run backend:db:reset` (schema 10) +
+  `npm run dev:restart`, then the Task 7 step 5 browser check.

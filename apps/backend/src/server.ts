@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, requireEventWritable, requireMatchesNotStarted, requireTournamentWritable } from "./events/event-guards.js";
+import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
 import Fastify from "fastify";
 import type { Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, EntryKind, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
@@ -1598,10 +1598,13 @@ registerWebSocket(app, database);
 
     if (body.eventId !== undefined) {
       const eventId = requireString(body.eventId, "Event ID");
-      await requireEventRow(database, eventId);
+      const targetEvent = await requireEventRow(database, eventId);
       if (eventId !== currentTournament.eventId) {
         await requireEventAdmin(database, currentTournament.eventId, user);
         await requireEventAdmin(database, eventId, user);
+        await requireEventWritable(database, eventId);
+        const sourceEvent = await requireEventRow(database, currentTournament.eventId);
+        requireNotLiveForMove(sourceEvent.status, targetEvent.status);
       }
       changes.eventId = eventId;
     }
@@ -1677,6 +1680,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     await requireEventTournamentAdmin(database, id, user);
     await requireTournamentWritable(database, id);
+    await requireMatchesNotStarted(database, await matchIdsOfTournament(database, id));
     await database.deleteFrom("Tournament").where("id", "=", id).execute();
     reply.status(204).send();
   });
@@ -1800,6 +1804,7 @@ registerWebSocket(app, database);
       if (destinationId !== existing.tournamentId) {
         await requireTournamentRow(database, destinationId);
         await requireEventTournamentAdmin(database, destinationId, user);
+        await requireTournamentWritable(database, destinationId);
       }
       targetTournamentId = destinationId;
       changes.tournamentId = destinationId;
@@ -1970,6 +1975,9 @@ registerWebSocket(app, database);
     const nextTournamentId = body.tournamentId === undefined ? currentStage.tournamentId : requireString(body.tournamentId, "Tournament ID");
     const nextTournament = await requireTournamentRow(database, nextTournamentId);
     await requireEventTournamentAdmin(database, nextTournamentId, user);
+    if (nextTournamentId !== currentStage.tournamentId) {
+      await requireTournamentWritable(database, nextTournamentId);
+    }
     const changes: Updateable<BackendDatabase["Stage"]> = {};
 
     if (body.tournamentId !== undefined) {
@@ -2048,6 +2056,10 @@ registerWebSocket(app, database);
       await requireRulesetForEvent(database, nextRulesetId, nextTournament.eventId, "Stage ruleset");
     }
 
+    // After the bracket checks, so their more specific STAGE_STARTED wins. Spec 2026-12-08 sections 3.4/3.5a: once a match of the stage is fought, only its name and timing may change.
+    if (Object.keys(body).some((key) => key !== "name" && key !== "timeBetweenMatchesMinutes")) {
+      await requireMatchesNotStarted(database, await matchIdsOfStage(database, id));
+    }
     await database.transaction().execute(async (trx) => {
       if (Object.keys(changes).length > 0) {
         await trx.updateTable("Stage").set(changes).where("id", "=", id).execute();

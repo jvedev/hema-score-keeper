@@ -984,6 +984,7 @@ export const en = {
   "events.refusal.EVENT_READ_ONLY": "This event is finished and read-only. Reopen it to make changes.",
   "events.refusal.ALREADY_FOUGHT": "A match here has already been fought, so it can no longer change.",
   "events.refusal.CHECK_IN_SLOT": "The check-in time slot stays first and holds no phases.",
+  "events.refusal.EVENT_LIVE": "A tournament cannot move into or out of a live event.",
   "events.date": "Date",
   "events.venueName": "Venue",
   "events.address": "Address",

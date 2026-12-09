@@ -75,4 +75,53 @@ describe("editing a live event", () => {
   it("does not delete a stage with a fought match", async () => {
     expectFought(await call("DELETE", "/api/v1/stages/fixture-stage"));
   });
+
+  it("does not delete a tournament with a fought match", async () => {
+    expectFought(await call("DELETE", `/api/v1/tournaments/${live.sourceTournamentId}`));
+  });
+
+  it("keeps a stage with a fought match fixed except its name and timing", async () => {
+    // A pool stage with a fought match (the bracket rules have their own STAGE_STARTED check).
+    await ctx.database.updateTable("Stage").set({ type: "POOL", minPoolSize: 2, maxPoolSize: 6, preferredPoolSize: 4 }).where("id", "=", "fixture-stage").execute();
+    expectFought(await call("PATCH", "/api/v1/stages/fixture-stage", { rulesetId: null }));
+    expectFought(await call("PATCH", "/api/v1/stages/fixture-stage", { minPoolSize: 3 }));
+    expectOk(await call("PATCH", "/api/v1/stages/fixture-stage", { name: "Renamed pools", timeBetweenMatchesMinutes: 2 }));
+  });
+
+  describe("moving things between events", () => {
+    async function newEvent(name: string): Promise<{ eventId: string; tournamentId: string }> {
+      const event = await ctx.app.inject({ method: "POST", url: "/api/v1/events", headers: bearer(admin), payload: { eventName: name } });
+      expect(event.statusCode, event.body).toBe(200);
+      const tournament = await ctx.app.inject({ method: "POST", url: "/api/v1/tournaments", headers: bearer(admin), payload: { eventId: event.json().id, name: `${name} longsword` } });
+      expect(tournament.statusCode, tournament.body).toBe(200);
+      return { eventId: event.json().id, tournamentId: tournament.json().id };
+    }
+
+    function expectRefused(response: { statusCode: number; body: string; json(): any }, reason: string) {
+      expect(response.statusCode, response.body).toBe(409);
+      expect(response.json().reason).toBe(reason);
+    }
+
+    it("does not move entries or stages into a finished event", async () => {
+      const finished = await newEvent("Finished");
+      await ctx.database.updateTable("Event").set({ status: "FINISHED" }).where("id", "=", finished.eventId).execute();
+      expectRefused(await call("PATCH", "/api/v1/entries/entry-f3", { tournamentId: finished.tournamentId }), "EVENT_READ_ONLY");
+      const stage = await ctx.app.inject({ method: "POST", url: "/api/v1/stages", headers: bearer(admin), payload: { tournamentId: live.sourceTournamentId, type: "POOL", name: "Extra pools" } });
+      expect(stage.statusCode, stage.body).toBe(200);
+      expectRefused(await call("PATCH", `/api/v1/stages/${stage.json().id}`, { tournamentId: finished.tournamentId }), "EVENT_READ_ONLY");
+    });
+
+    it("does not move a tournament into a finished event", async () => {
+      const draft = await newEvent("Draft");
+      const finished = await newEvent("Finished");
+      await ctx.database.updateTable("Event").set({ status: "FINISHED" }).where("id", "=", finished.eventId).execute();
+      expectRefused(await call("PATCH", `/api/v1/tournaments/${draft.tournamentId}`, { eventId: finished.eventId }), "EVENT_READ_ONLY");
+    });
+
+    it("does not move a tournament into or out of a live event", async () => {
+      const draft = await newEvent("Draft");
+      expectRefused(await call("PATCH", `/api/v1/tournaments/${live.sourceTournamentId}`, { eventId: draft.eventId }), "EVENT_LIVE");
+      expectRefused(await call("PATCH", `/api/v1/tournaments/${draft.tournamentId}`, { eventId: "fixture-event" }), "EVENT_LIVE");
+    });
+  });
 });
