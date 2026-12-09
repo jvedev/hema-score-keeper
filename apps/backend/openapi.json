@@ -3432,82 +3432,6 @@
       }
     },
     "/api/v1/tournaments/{id}/live": {
-      "post": {
-        "operationId": "postTournamentsByIdLive",
-        "tags": [
-          "Live Tournaments"
-        ],
-        "summary": "Activate live scoring for a tournament",
-        "description": "Creates the live tournament for a source tournament and projects its scheduled phases and matches into rings and bouts. Tournament admins of the source tournament and system admins only. Fails with 409 when live scoring is already active, the source tournament no longer exists, no tournament phase is scheduled, a scheduled phase uses a break time slot, or a phase references an arena or time slot from another event.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Source tournament id."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The live tournament id and the projection result.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LiveTournamentActivation"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Tournament admin access required.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Tournament not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Live scoring is already active, or the schedule cannot be projected.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
       "get": {
         "operationId": "getTournamentsByIdLive",
         "tags": [
@@ -9263,7 +9187,7 @@
           "Events"
         ],
         "summary": "List events",
-        "description": "Public. First synchronizes every event's planner artifacts, then returns all events with tournaments, arenas, rulesets, colors and attached competitions.",
+        "description": "Drafts are listed only for their Event admins and system admins; ARCHIVED Events only with includeArchived=true. Synchronizes planner artifacts first.",
         "security": [],
         "responses": {
           "200": {
@@ -9279,7 +9203,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Also list ARCHIVED Events."
+          }
+        ]
       },
       "post": {
         "operationId": "createEvent",
@@ -9287,7 +9222,7 @@
           "Events"
         ],
         "summary": "Create an event",
-        "description": "Requires a logged-in user. The creator becomes the event's first admin and the default colour palette is inserted. An event ruleset can only be selected after creation (400 when rulesetId is passed); the event starts private (isPublic is false).",
+        "description": "Requires a logged-in user. The creator becomes the event's first admin and the default colour palette is inserted. An event ruleset can only be selected after creation (400 when rulesetId is passed); the event starts private (isPublic is false). A new Event starts as DRAFT.",
         "security": [
           {
             "bearerAuth": []
@@ -9312,6 +9247,19 @@
                   "rulesetId": {
                     "nullable": true,
                     "type": "string"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "venueName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "address": {
+                    "type": "string",
+                    "nullable": true
                   }
                 }
               }
@@ -9400,7 +9348,7 @@
           "Events"
         ],
         "summary": "Update an event",
-        "description": "Requires event admin access. All body fields are optional; only the provided ones are updated. The ruleset must belong to the event (404 otherwise).",
+        "description": "Requires event admin access. All body fields are optional; only the provided ones are updated. The ruleset must belong to the event (404 otherwise). `status` cannot be set here (400; use the transitions route). Once published, date, venue and address cannot be cleared (409 PLACE_AND_DATE_REQUIRED). The end time must be after the start time (400). A FINISHED or ARCHIVED Event only accepts `isPublic` (409 EVENT_READ_ONLY).",
         "security": [
           {
             "bearerAuth": []
@@ -9435,6 +9383,52 @@
                   },
                   "isPublic": {
                     "type": "boolean"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "venueName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "address": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "minimumOfficials": {
+                    "type": "object",
+                    "properties": {
+                      "JUDGE": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "JURY": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "TABLE": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "FACILITATOR": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "description": "Partial; unknown roles or negative values are 400."
+                  },
+                  "startTimeMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1439
+                  },
+                  "endTimeMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1439,
+                    "nullable": true
                   }
                 }
               }
@@ -13449,6 +13443,132 @@
           }
         }
       }
+    },
+    "/api/v1/events/{id}/transitions": {
+      "post": {
+        "operationId": "postEventsByIdTransitions",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Move the Event through its lifecycle",
+        "description": "Event admins only. GO_LIVE and REOPEN activate live scoring for every tournament without one (also unplanned ones); BACK_TO_CHECK_IN removes the live tournaments but keeps ring links and tokens. Refusals are 409 with `reason`: TRANSITION_NOT_ALLOWED, PLACE_AND_DATE_REQUIRED, NO_SCHEDULED_PHASE, BOUTS_STARTED, BOUT_RUNNING. REOPEN without a non-blank reason is 400.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "$ref": "#/components/schemas/EventAction"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Required for REOPEN."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Event after the transition, with allowedActions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown action, or REOPEN without a reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Event admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused; see `reason`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/go-live-checklist": {
+      "get": {
+        "operationId": "getEventsByIdGoLiveChecklist",
+        "tags": [
+          "Events"
+        ],
+        "summary": "What the go-live dialog warns about",
+        "description": "Event admins only. Only scheduledPhaseCount 0 blocks GO_LIVE; the rest are warnings.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checklist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoLiveChecklist"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Event admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14335,7 +14455,8 @@
           "label",
           "color",
           "isBreak",
-          "scheduledPhases"
+          "scheduledPhases",
+          "isCheckIn"
         ],
         "properties": {
           "id": {
@@ -14365,6 +14486,10 @@
             "items": {
               "$ref": "#/components/schemas/ApiScheduledPhase"
             }
+          },
+          "isCheckIn": {
+            "type": "boolean",
+            "description": "The check-in slot that opens every schedule: order 0, no phases, cannot move or be deleted."
           }
         }
       },
@@ -14386,7 +14511,7 @@
           },
           "startTimeMinutes": {
             "type": "integer",
-            "description": "Minutes after midnight."
+            "description": "Minutes after midnight; the Event's start time (one source)."
           },
           "currentTimeSlotId": {
             "type": "string",
@@ -14518,7 +14643,15 @@
           "arenas",
           "rulesets",
           "colors",
-          "competitions"
+          "competitions",
+          "status",
+          "date",
+          "venueName",
+          "address",
+          "minimumOfficials",
+          "startTimeMinutes",
+          "endTimeMinutes",
+          "allowedActions"
         ],
         "properties": {
           "id": {
@@ -14570,6 +14703,45 @@
             "items": {
               "$ref": "#/components/schemas/ApiEventCompetition"
             }
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "venueName": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "minimumOfficials": {
+            "$ref": "#/components/schemas/ApiMinimumOfficials"
+          },
+          "startTimeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Minutes after midnight; the planning starts here."
+          },
+          "endTimeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "nullable": true,
+            "description": "Minutes after midnight; null = open end."
+          },
+          "allowedActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventAction"
+            },
+            "description": "Lifecycle actions that would succeed now; filled on GET /events/{id} and the transition response, empty in the list."
           }
         }
       },
@@ -14580,7 +14752,14 @@
           "eventName",
           "ruleset",
           "allFightersAreVolunteers",
-          "isPublic"
+          "isPublic",
+          "status",
+          "date",
+          "venueName",
+          "address",
+          "minimumOfficials",
+          "startTimeMinutes",
+          "endTimeMinutes"
         ],
         "properties": {
           "id": {
@@ -14598,6 +14777,38 @@
           },
           "isPublic": {
             "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EventStatus"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "venueName": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "minimumOfficials": {
+            "$ref": "#/components/schemas/ApiMinimumOfficials"
+          },
+          "startTimeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Minutes after midnight; the planning starts here."
+          },
+          "endTimeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "nullable": true,
+            "description": "Minutes after midnight; null = open end."
           }
         }
       },
@@ -14636,8 +14847,13 @@
           "details": {
             "description": "Extra error details, e.g. a machine-readable code.",
             "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "Machine-readable refusal code, when the refusal has one."
           }
-        }
+        },
+        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), and the transition reasons on POST /events/{id}/transitions."
       },
       "ChatMemberRole": {
         "type": "string",
@@ -17577,23 +17793,6 @@
           "removedBouts"
         ]
       },
-      "LiveTournamentActivation": {
-        "type": "object",
-        "description": "Response of POST /api/v1/tournaments/{id}/live.",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The new live tournament's id."
-          },
-          "projection": {
-            "$ref": "#/components/schemas/LiveTournamentProjectionResult"
-          }
-        },
-        "required": [
-          "id",
-          "projection"
-        ]
-      },
       "LiveBoutResultEntry": {
         "type": "object",
         "description": "One finished bout with its score and full exchange list, in GET /api/v1/tournaments/{id}/live/results.",
@@ -19273,6 +19472,173 @@
           },
           "expiresAt": {
             "type": "string"
+          }
+        }
+      },
+      "EventStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PLANNED",
+          "CHECK_IN",
+          "LIVE",
+          "FINISHED",
+          "ARCHIVED"
+        ],
+        "description": "Lifecycle status (spec 2026-12-08 section 3.2). FINISHED and ARCHIVED are read-only."
+      },
+      "EventAction": {
+        "type": "string",
+        "enum": [
+          "PUBLISH",
+          "UNPUBLISH",
+          "OPEN_CHECK_IN",
+          "CLOSE_CHECK_IN",
+          "GO_LIVE",
+          "BACK_TO_CHECK_IN",
+          "FINISH",
+          "REOPEN",
+          "ARCHIVE",
+          "RESTORE"
+        ]
+      },
+      "ApiMinimumOfficials": {
+        "type": "object",
+        "required": [
+          "JUDGE",
+          "JURY",
+          "TABLE",
+          "FACILITATOR"
+        ],
+        "properties": {
+          "JUDGE": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "JURY": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "TABLE": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "FACILITATOR": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "description": "Minimum officials per scheduled phase and role; the go-live checklist warns below it."
+      },
+      "GoLiveChecklist": {
+        "type": "object",
+        "required": [
+          "tournamentsWithoutFighters",
+          "unscheduledStages",
+          "scheduleOverrunsEnd",
+          "understaffedPhases",
+          "scheduledPhaseCount"
+        ],
+        "properties": {
+          "tournamentsWithoutFighters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unscheduledStages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "tournamentId",
+                "tournamentName",
+                "stageId",
+                "stageName"
+              ],
+              "properties": {
+                "tournamentId": {
+                  "type": "string"
+                },
+                "tournamentName": {
+                  "type": "string"
+                },
+                "stageId": {
+                  "type": "string"
+                },
+                "stageName": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "scheduleOverrunsEnd": {
+            "type": "boolean"
+          },
+          "understaffedPhases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "scheduledPhaseId",
+                "tournamentName",
+                "stageName",
+                "arenaName",
+                "startTime",
+                "role",
+                "assigned",
+                "required"
+              ],
+              "properties": {
+                "scheduledPhaseId": {
+                  "type": "string"
+                },
+                "tournamentName": {
+                  "type": "string"
+                },
+                "stageName": {
+                  "type": "string"
+                },
+                "arenaName": {
+                  "type": "string"
+                },
+                "startTime": {
+                  "type": "string",
+                  "description": "HH:MM"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "JUDGE",
+                    "JURY",
+                    "TABLE",
+                    "FACILITATOR"
+                  ]
+                },
+                "assigned": {
+                  "type": "integer"
+                },
+                "required": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "scheduledPhaseCount": {
+            "type": "integer",
+            "description": "0 blocks GO_LIVE (NO_SCHEDULED_PHASE)."
           }
         }
       }

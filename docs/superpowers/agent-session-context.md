@@ -131,7 +131,20 @@ As work proceeds, record:
 
 Before any work, inspect `git status`; preserve unrelated user changes. In particular, a modified local database may be user data and must not be overwritten or committed without explicit permission.
 
-## Current resume point (2026-12-09, phase 0 tournament structure built):
+## Current resume point (2026-12-09, event lifecycle phase 1 built):
+
+Phase 1 of the event lifecycle spec is implemented on `master` per
+[`plans/2026-12-08-event-lifecycle-phase-1.md`](plans/2026-12-08-event-lifecycle-phase-1.md) (commits `4169bbc`..HEAD):
+Event status DRAFT → PLANNED → CHECK_IN → LIVE → FINISHED → ARCHIVED via `POST /events/:id/transitions`, a go-live
+checklist (warnings only; no scheduled phase blocks), date/venue/address, start/end time (the Event start time is the
+planner start), minimum officials per role, a fixed check-in slot that opens every schedule, read-only FINISHED/ARCHIVED
+events (`EVENT_READ_ONLY`), fought matches fixed while live (`ALREADY_FOUGHT`), and per-tournament live activation
+removed (all tournaments go live with the Event). Event-admin shows status, actions, dialogs and a Details section; the
+events list shows status badges and hides archived events unless "Show archived". Schema version 10. Manual and OpenAPI
+updated. **Open:** the dev database is still on schema 9 — `npm run backend:db:reset` + `npm run dev:restart` and the
+browser check need the user's permission; see the plan's Status / next for the final review and resume step.
+
+## Previous resume point (2026-12-09, phase 0 tournament structure built):
 
 Phase 0 of the event lifecycle spec is implemented on `master` per
 [`plans/2026-12-08-tournament-structure.md`](plans/2026-12-08-tournament-structure.md): bracket

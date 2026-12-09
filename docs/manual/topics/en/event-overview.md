@@ -2,7 +2,7 @@
 title: Events
 part: event
 manuals: organiser, event-admin
-summary: Create an Event and find your way around its page: tournaments, rating competitions, planning, rulesets and displays.
+summary: Create an Event, take it from draft to live to finished, and find your way around its page: details, tournaments, rating competitions, planning, rulesets and displays.
 ---
 An **Event** is one gathering, for example a weekend championship. It owns the arenas, the day planning, the rulesets, the hall screens, and any number of tournaments and rating competitions.
 
@@ -11,8 +11,31 @@ An **Event** is one gathering, for example a weekend championship. It owns the a
 ## Create an Event
 
 1. Open Event-admin and press **New event**.
-2. Enter the **Event name** and choose a **Default ruleset** (or *No default ruleset*).
-3. Press **Create event**. The Event's card appears on the Events page; click it to open the Event.
+2. Enter the **Event name** and, if you know them, the **Date**, **Venue** and **Address**.
+3. Press **Create event**. The Event's card appears on the Events page with its status (*Draft*); click it to open the Event.
+
+Archived Events are hidden from the Events page; tick **Show archived** to see them.
+
+## From draft to finished
+
+An Event has a status, shown next to its name. The buttons next to the status are the steps that are possible now:
+
+| Status | What it means | Next steps |
+|---|---|---|
+| **Draft** | Only its administrators see it. | **Publish** (needs date, venue and address). |
+| **Planned** | Published; the day is being prepared. | **Open check-in**, **Back to draft**. |
+| **Check-in** | Fighters are arriving. | **Go live**, **Close check-in**. |
+| **Live** | Every tournament is live on the rings. | **Finish event**; **Back to check-in** only while nothing has been fought. |
+| **Finished** | Read-only: nothing can change or be scored. | **Reopen** (with a reason), **Archive**. |
+| **Archived** | Kept for the record, hidden from the list. | **Restore**. |
+
+**Go live** first shows a checklist: tournaments without fighters, stages that are not in the planning, a planning that runs past the end time, and phases with fewer officials than the minimum. These are warnings; you can still go live. Only an Event without any planned phase cannot go live.
+
+While the Event is live, what was already fought stays fixed: you cannot delete a fighter who has fought, move or delete a phase in which a bout was fought, or reschedule a fought match.
+
+## Details
+
+The **Details** section holds the **Date**, **Venue**, **Address**, the **Start time** (the planning starts here, with 30 minutes of check-in) and the optional **End time**, and the **Minimum officials per phase** for judges, jury, table and facilitators. The go-live checklist uses the end time and the minimums.
 
 ## The Event page
 

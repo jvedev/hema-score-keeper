@@ -2,15 +2,15 @@
 title: Live scoring and ring links
 part: tournament
 manuals: organiser, table, event-admin, score-keeper
-summary: Switch on live scoring, hand out table links per ring, set the ring rules, set colours and scoreboard settings, and correct results.
+summary: How live scoring starts with the Event, hand out table links per ring, set the ring rules, set colours and scoreboard settings, and correct results.
 ---
 The **Live results** tab connects the tournament to the tables. Each arena with planned bouts becomes a **ring**.
 
 ![The Live results tab: rings with their links, and the live results.](screenshots/ea-tournament-live-results.png)
 
-## Switch on live scoring
+## When live scoring starts
 
-Press **Activate live tournament** and confirm. This cannot be undone. The status then reads **Live active** with the number of rings and bouts.
+Live scoring is not switched on per tournament: it starts for **every tournament at once when the Event goes live** (see [Events](topic:event-overview)). Until then the tab says *Live scoring starts when the event goes live.* Once the Event is live, the tab shows the number of rings and bouts, and a tournament added later is live straight away.
 
 A match that already has a result (entered in Event-admin before live scoring started) becomes a **Done** bout: the tables do not offer it, and its result stays as it was.
 
@@ -40,3 +40,5 @@ Press **Save rules**. Values outside the allowed range are marked and nothing is
 ## Live results
 
 The list at the bottom shows the finished bouts with their scores. **Correct** fixes a recorded result.
+
+Once the Event is **Finished**, nothing can be scored or corrected any more. To fix a result afterwards, **Reopen** the Event (with a reason) on the Event page.

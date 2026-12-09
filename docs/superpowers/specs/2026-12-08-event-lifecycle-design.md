@@ -1,6 +1,6 @@
 # Event lifecycle, participants and check-in design
 
-Status: Approved (2026-12-08), not implemented
+Status: Approved (2026-12-08). Phase 0 implemented (2026-12-09); phase 1 (lifecycle, details, check-in slot, read-only and live-editing guards) implemented 2026-12-09 — see `plans/2026-12-08-event-lifecycle-phase-1.md`.
 Date: 2026-12-08
 Source: design interview with the product owner on 2026-12-08 (24 decisions, recorded below)
 

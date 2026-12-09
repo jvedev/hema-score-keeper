@@ -10,9 +10,11 @@ summary: Plan the day in time slots per arena, drag tournament stages onto arena
 
 ## Set up time slots
 
-1. Set the **Start time** of the day and press **Save start time**.
+1. Set the **Start time** of the day and press **Save start time**. This is the Event's start time (also in the Event's **Details**).
 2. Add a time slot: **Duration (min.)**, a **Label** (for example "Round 1 - Pools"), a **Color**, and tick **Break** for a pause. Press **Add time slot**.
 3. Choose the **Active time slot**: the one that is being fought now.
+
+Every planning opens with a **Check-in** time slot of 30 minutes. It always stays first and holds no stages; you can change its label and duration, but not move or delete it.
 
 ## Place stages on arenas
 

@@ -292,3 +292,10 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   | `PUT /matches/:id/schedule`, `DELETE /matches/:id/schedule` | none (projection refuses moving a scored live bout, but the route stored the change first) | `ALREADY_FOUGHT` for the match |
   | `PATCH /stages/:id` | `STAGE_STARTED` for structure changes (`stagesHaveStarted`) | kept; names and other fields stay editable |
   | `DELETE /stages/:id` | none | `ALREADY_FOUGHT` when a match of the stage has started |
+- 2026-12-09: Tasks 4–8 done: Task 4 (`953096a`, read-only events), Task 5 (`203b1bb`, no live scoring on finished
+  events), Task 6 (`16f1bee`, fought matches fixed), Task 7 (`0b8ab4b`, Event-admin status, actions, go-live and reopen
+  dialogs, Details section, events list status and "Show archived"), Task 8 (manual, OpenAPI, spec statuses).
+  Tests: UI 514/514; backend only the 4 known pre-existing failures; typecheck only the known `mock/fixtures/events.ts`
+  errors. Rulings are in the SDD ledger and the final report. **Next:** whole-branch review (fresh reviewer), then with
+  the user's permission `npm run backend:db:reset` (schema 10) + `npm run dev:restart` and the browser check of Task 7
+  step 5 (overview status/actions/dialogs, Details save, events list badge and Show archived, planner check-in slot).

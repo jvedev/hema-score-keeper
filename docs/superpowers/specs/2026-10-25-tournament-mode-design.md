@@ -1,6 +1,6 @@
 # Tournament mode — design
 
-Status: draft for the user's review (brainstormed 2026-10-25). Builds on the competition platform (phases 1–7, see `2026-10-19-competition-admin-design.md` §4.10, "future tournament mode").
+Status: draft for the user's review (brainstormed 2026-10-25). Note (2026-12-09): per-tournament live activation (`POST /tournaments/:id/live`) is replaced by the Event lifecycle — every tournament goes live with the Event (`2026-12-08-event-lifecycle-design.md` section 3.3). Builds on the competition platform (phases 1–7, see `2026-10-19-competition-admin-design.md` §4.10, "future tournament mode").
 
 > **Superseded in part (user decision 2026-11-17).** Spreadsheet (sheet) mode is dropped: the
 > spreadsheet is no longer a source, backup, or sync target, and Google Sheets/xlsx import,
