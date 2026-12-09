@@ -142,9 +142,10 @@ except the known pre-existing failures (backend live-store ×2, live-bouts, disp
 before activating live scoring").
 The dev database was reset to schema 9 and the browser check passed (details and deferred minors
 in the plan's Status / next).
-**Next:** the user reviews the phase 1 plan
-([`plans/2026-12-08-event-lifecycle-phase-1.md`](plans/2026-12-08-event-lifecycle-phase-1.md)),
-then implement phase 1.
+The user reviewed the phase 1 plan on 2026-12-09
+([`plans/2026-12-08-event-lifecycle-phase-1.md`](plans/2026-12-08-event-lifecycle-phase-1.md)): all decisions are
+settled (see its "Decisions" list and Status / next), including the new Task 1b (event start/end time as the one
+planner start, default check-in slot). **Next:** pick an execution approach and implement phase 1.
 
 ## Previous resume point (2026-12-08, event lifecycle designed):
 
