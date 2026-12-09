@@ -2,6 +2,8 @@
  * Pool standings: the one ranking used by the pool results screen and by bracket seeding, so both always
  * agree. A pool is the set of matches fought on one arena in a pool stage.
  *
+ * A withdrawn match (a fighter left the Event before it was fought) is void: it is skipped as if it did not exist.
+ *
  * Ranking rules, in order:
  *   1. match points (win 3, draw 1, loss 0);
  *   2. the result between the two tied fighters;
@@ -19,6 +21,11 @@ export interface PoolMatchInput {
   winnerEntryId: string | null;
   scoreA: number | null;
   scoreB: number | null;
+  /**
+   * True when a fighter withdrew from the Event before this match was fought: the match is void, counts as
+   * finished for "pool complete" and does not count in the standings. Absent means false.
+   */
+  withdrawn?: boolean;
 }
 
 export interface PoolFighterInput {
@@ -43,9 +50,9 @@ export interface PoolStanding {
 
 type Outcome = "win" | "loss" | "draw";
 
-/** A match counts once it has a winner or both scores. */
-export function poolMatchFinished(match: Pick<PoolMatchInput, "winnerEntryId" | "scoreA" | "scoreB">): boolean {
-  return match.winnerEntryId !== null || (match.scoreA !== null && match.scoreB !== null);
+/** A match counts once it has a winner or both scores; a withdrawn (void) match is finished too. */
+export function poolMatchFinished(match: Pick<PoolMatchInput, "winnerEntryId" | "scoreA" | "scoreB" | "withdrawn">): boolean {
+  return match.withdrawn === true || match.winnerEntryId !== null || (match.scoreA !== null && match.scoreB !== null);
 }
 
 function outcomeFor(match: PoolMatchInput, entryId: string, scoreA: number, scoreB: number): Outcome {
@@ -79,7 +86,7 @@ export function poolStandings(fighters: readonly PoolFighterInput[], matches: re
   }
 
   for (const match of matches) {
-    if (!poolMatchFinished(match)) continue;
+    if (match.withdrawn === true || !poolMatchFinished(match)) continue;
     const scoreA = match.scoreA ?? 0;
     const scoreB = match.scoreB ?? 0;
     for (const [entryId, opponentId, given, received] of [

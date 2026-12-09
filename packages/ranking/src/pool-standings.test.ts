@@ -63,6 +63,13 @@ describe("pool standings", () => {
     expect(rows[0]).toMatchObject({ entryId: "a", wins: 1, pointsScored: 2, pointsConceded: 3, netPoints: -1 });
   });
 
+  it("a withdrawn match counts as finished and does not count", () => {
+    const fought = match("a", "b", 5, 3);
+    const withdrawn: PoolMatchInput = { ...match("b", "c", null, null), withdrawn: true };
+    expect(poolMatchFinished({ winnerEntryId: null, scoreA: null, scoreB: null, withdrawn: true })).toBe(true);
+    expect(poolStandings(fighters("a", "b", "c"), [fought, withdrawn])).toEqual(poolStandings(fighters("a", "b", "c"), [fought]));
+  });
+
   it("ignores unfinished matches but still lists their fighters", () => {
     const rows = poolStandings([], [match("a", "b", null, null)]);
     expect(rows.map((row) => [row.entryId, row.matchesPlayed])).toEqual([
