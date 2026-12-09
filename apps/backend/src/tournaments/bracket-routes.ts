@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import {
-  bracketSettings,
+  DEFAULT_BRACKET_SETTINGS,
   groupPools,
   PAIRING_RULES,
   planBracket,
@@ -65,7 +65,7 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
     throw new HttpError(409, `The pools are not finished yet: ${played} of ${poolMatches.length} matches fought.`);
   }
 
-  const settings = await bracketSettingsFor(executor, stage.rulesetId ?? tournament.rulesetId ?? event.rulesetId);
+  const settings = bracketSettingsOfStage(stage);
   const later = stages.slice(position + 1);
   // With separate final stages the ruleset wants a Final (and Bronze final) stage after the bracket: create what is missing.
   const ensureStage = async (type: "FINAL" | "BRONZE_FINAL", name: string) => {
@@ -82,6 +82,11 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
       preferredPoolSize: null,
       eliminationParticipantCount: null,
       timeBetweenMatchesMinutes: stage.timeBetweenMatchesMinutes,
+      seeding: null,
+      pairing: null,
+      bronzeMatch: null,
+      separateFinalStages: null,
+      drawOrderJson: null,
     };
     await executor.insertInto("Stage").values(created).execute();
     return created;
@@ -157,61 +162,90 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
   await placeUnscheduledBracketMatches(executor, tournament.id);
 }
 
-export async function bracketSettingsFor(executor: DbExecutor, rulesetId: string | null): Promise<BracketSettings> {
-  const ruleset = rulesetId ? await executor.selectFrom("Ruleset").select("definition").where("id", "=", rulesetId).executeTakeFirst() : undefined;
-  let definition: unknown = null;
-  try {
-    definition = ruleset?.definition ? JSON.parse(ruleset.definition) : null;
-  } catch {
-    throw new HttpError(409, "The ruleset's definition is not valid JSON.");
-  }
-  try {
-    return bracketSettings(definition);
-  } catch (error) {
-    throw new HttpError(409, error instanceof Error ? error.message : String(error));
-  }
+/** The bracket settings of an elimination stage; a column that is not set falls back to the default. */
+export function bracketSettingsOfStage(stage: {
+  seeding: BracketSettings["seeding"] | null;
+  pairing: BracketSettings["pairing"] | null;
+  bronzeMatch: 0 | 1 | null;
+  separateFinalStages: 0 | 1 | null;
+}): BracketSettings {
+  return {
+    seeding: stage.seeding ?? DEFAULT_BRACKET_SETTINGS.seeding,
+    pairing: stage.pairing ?? DEFAULT_BRACKET_SETTINGS.pairing,
+    bronzeMatch: stage.bronzeMatch === null ? DEFAULT_BRACKET_SETTINGS.bronzeMatch : stage.bronzeMatch === 1,
+    separateFinalStages: stage.separateFinalStages === null ? DEFAULT_BRACKET_SETTINGS.separateFinalStages : stage.separateFinalStages === 1,
+  };
 }
 
-/** Refuses when any match in these stages has a result, exchanges, or a live bout: refilling would lose it. */
-async function requireBracketUntouched(executor: DbExecutor, stageIds: string[]): Promise<void> {
+/** True when any match in these stages has a result, exchanges, or a live bout. */
+export async function stagesHaveStarted(executor: DbExecutor, stageIds: string[]): Promise<boolean> {
+  if (stageIds.length === 0) return false;
   const matches = await executor
     .selectFrom("Match")
     .innerJoin("Round", "Round.id", "Match.roundId")
     .select(["Match.id", "Match.scoreA", "Match.scoreB", "Match.winnerEntryId"])
     .where("Round.stageId", "in", stageIds)
     .execute();
-  if (matches.length === 0) return;
-  const withResult = matches.some((match) => match.scoreA !== null || match.scoreB !== null || match.winnerEntryId !== null);
+  if (matches.length === 0) return false;
+  if (matches.some((match) => match.scoreA !== null || match.scoreB !== null || match.winnerEntryId !== null)) return true;
   const ids = matches.map((match) => match.id);
   const exchange = await executor.selectFrom("Exchange").select("id").where("matchId", "in", ids).executeTakeFirst();
   const live = await executor.selectFrom("LiveBout").select("id").where("sourceMatchId", "in", ids).executeTakeFirst();
-  if (withResult || exchange || live) {
+  return exchange !== undefined || live !== undefined;
+}
+
+/** Refuses when any match in these stages has a result, exchanges, or a live bout: refilling would lose it. */
+async function requireBracketUntouched(executor: DbExecutor, stageIds: string[]): Promise<void> {
+  if (await stagesHaveStarted(executor, stageIds)) {
     throw new HttpError(409, "This bracket has started: a match has a result or is on a ring. It can no longer be filled again.");
   }
 }
 
 /**
- * Makes sure the Final (and Bronze final) stages exist when the tournament's effective bracket settings
- * ask for separate final stages, so their time slots can be planned in the Event planner before the
- * bracket is generated. Reuses existing stages and adds missing ones with no name, so the UI shows its
- * localized stage-type label. A no-op when the setting is off; switching it off later never deletes
- * stages (an unused stage can be removed on the Stages tab).
+ * Makes the tournament's Final and Bronze final stages match its elimination stage's settings (spec 2026-12-08
+ * section 3.5a): with separate final stages a FINAL stage (and a BRONZE_FINAL stage when there is a bronze match)
+ * exists, so their time slots can be planned before the bracket; stages no longer wanted are deleted together
+ * with their planning, which is refused (409 STAGE_STARTED) once anything in them has been fought.
  */
-export async function ensureFinalStages(executor: DbExecutor, tournamentId: string): Promise<void> {
-  const tournament = await executor.selectFrom("Tournament").selectAll().where("id", "=", tournamentId).executeTakeFirst();
-  if (!tournament) return;
-  const event = await executor.selectFrom("Event").selectAll().where("id", "=", tournament.eventId).executeTakeFirst();
-  if (!event) return;
-  const settings = await bracketSettingsFor(executor, tournament.rulesetId ?? event.rulesetId);
-  if (!settings.separateFinalStages) return;
-  const stages = await executor.selectFrom("Stage").select(["type"]).where("tournamentId", "=", tournamentId).execute();
-  const types = new Set(stages.map((stage) => stage.type));
-  const additions: Array<{ id: string; tournamentId: string; type: "FINAL" | "BRONZE_FINAL"; name: string | null; rulesetId: string | null; minPoolSize: null; maxPoolSize: null; preferredPoolSize: null; eliminationParticipantCount: null; timeBetweenMatchesMinutes: number }> = [];
-  if (!types.has("FINAL")) {
-    additions.push({ id: generateId(), tournamentId, type: "FINAL", name: null, rulesetId: null, minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, eliminationParticipantCount: null, timeBetweenMatchesMinutes: 2 });
+export async function syncFinalStages(executor: DbExecutor, eliminationStageId: string): Promise<void> {
+  const stage = await requireStageRow(executor, eliminationStageId);
+  if (stage.type !== "ELIMINATION") return;
+  const settings = bracketSettingsOfStage(stage);
+  const finals = await executor
+    .selectFrom("Stage")
+    .select(["id", "type"])
+    .where("tournamentId", "=", stage.tournamentId)
+    .where("type", "in", ["FINAL", "BRONZE_FINAL"])
+    .execute();
+  const wanted = new Set<"FINAL" | "BRONZE_FINAL">();
+  if (settings.separateFinalStages) {
+    wanted.add("FINAL");
+    if (settings.bronzeMatch) wanted.add("BRONZE_FINAL");
   }
-  if (settings.bronzeMatch && !types.has("BRONZE_FINAL")) {
-    additions.push({ id: generateId(), tournamentId, type: "BRONZE_FINAL", name: null, rulesetId: null, minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, eliminationParticipantCount: null, timeBetweenMatchesMinutes: 2 });
+  const unwanted = finals.filter((item) => !wanted.has(item.type as "FINAL" | "BRONZE_FINAL")).map((item) => item.id);
+  if (unwanted.length > 0) {
+    if (await stagesHaveStarted(executor, unwanted)) {
+      throw new HttpError(409, "A final stage has already been fought and cannot be removed.", undefined, { reason: "STAGE_STARTED" });
+    }
+    await executor.deleteFrom("Stage").where("id", "in", unwanted).execute();
   }
-  if (additions.length > 0) await executor.insertInto("Stage").values(additions as never).execute();
+  const present = new Set(finals.map((item) => item.type));
+  for (const type of wanted) {
+    if (present.has(type)) continue;
+    await executor
+      .insertInto("Stage")
+      .values({
+        id: generateId(),
+        tournamentId: stage.tournamentId,
+        type,
+        name: null,
+        rulesetId: null,
+        minPoolSize: null,
+        maxPoolSize: null,
+        preferredPoolSize: null,
+        eliminationParticipantCount: null,
+        timeBetweenMatchesMinutes: stage.timeBetweenMatchesMinutes,
+      })
+      .execute();
+  }
 }

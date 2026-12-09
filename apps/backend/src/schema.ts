@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -261,7 +261,12 @@ CREATE TABLE "Stage" (
   "maxPoolSize" INTEGER,
   "preferredPoolSize" INTEGER,
   "eliminationParticipantCount" INTEGER,
-  "timeBetweenMatchesMinutes" INTEGER NOT NULL DEFAULT 2
+  "timeBetweenMatchesMinutes" INTEGER NOT NULL DEFAULT 2,
+  "seeding" TEXT,
+  "pairing" TEXT,
+  "bronzeMatch" INTEGER,
+  "separateFinalStages" INTEGER,
+  "drawOrderJson" TEXT
 );
 CREATE INDEX "Stage_tournamentId_idx" ON "Stage" ("tournamentId");
 

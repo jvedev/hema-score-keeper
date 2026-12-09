@@ -164,6 +164,17 @@ export interface ApiRound {
   matches: ApiMatch[];
 }
 
+export type StageSeeding = "by-pool-place" | "by-entry-seed";
+export type StagePairing = "standard" | "standard-pools-apart";
+
+/** Bracket settings an ELIMINATION stage accepts on create and update. */
+export interface StageBracketInput {
+  seeding?: StageSeeding;
+  pairing?: StagePairing;
+  bronzeMatch?: boolean;
+  separateFinalStages?: boolean;
+}
+
 export interface ApiStage {
   id: string;
   tournamentId: string;
@@ -175,6 +186,11 @@ export interface ApiStage {
   preferredPoolSize: number | null;
   eliminationParticipantCount: number | null;
   timeBetweenMatchesMinutes: number;
+  /** Bracket settings of an ELIMINATION stage (null for other types). */
+  seeding: StageSeeding | null;
+  pairing: StagePairing | null;
+  bronzeMatch: boolean | null;
+  separateFinalStages: boolean | null;
   rounds: ApiRound[];
   arenas: ApiStageArena[];
   officials: ApiStageOfficial[];
@@ -661,6 +677,10 @@ export interface ApiClient {
     maxPoolSize?: number | null;
     preferredPoolSize?: number | null;
     eliminationParticipantCount?: number | null;
+      seeding?: StageSeeding;
+      pairing?: StagePairing;
+      bronzeMatch?: boolean;
+      separateFinalStages?: boolean;
     timeBetweenMatchesMinutes?: number | null;
   }): Promise<ApiStage>;
   updateStage(
@@ -674,6 +694,10 @@ export interface ApiClient {
       maxPoolSize?: number | null;
       preferredPoolSize?: number | null;
       eliminationParticipantCount?: number | null;
+      seeding?: StageSeeding;
+      pairing?: StagePairing;
+      bronzeMatch?: boolean;
+      separateFinalStages?: boolean;
       timeBetweenMatchesMinutes?: number | null;
     },
   ): Promise<ApiStage>;

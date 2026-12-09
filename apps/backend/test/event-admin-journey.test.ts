@@ -52,12 +52,13 @@ describe("Event-admin journey: from a new Event to a finished bracket", () => {
     const red = await ok("POST", "/api/v1/arenas", { eventId, name: "Red", order: 1 });
     const blue = await ok("POST", "/api/v1/arenas", { eventId, name: "Blue", order: 2 });
     const tournament = await ok("POST", "/api/v1/tournaments", { eventId, name: "Open Longsword" });
-    expect(tournament.stages.map((stage: any) => stage.type)).toEqual(["POOL", "ELIMINATION"]);
+    expect(tournament.stages.map((stage: any) => stage.type)).toEqual(["POOL", "ELIMINATION", "BRONZE_FINAL", "FINAL"]);
     const poolStage = tournament.stages.find((stage: any) => stage.type === "POOL");
     const bracketStage = tournament.stages.find((stage: any) => stage.type === "ELIMINATION");
     expect(tournament.currentStageId).toBe(poolStage.id);
     await ok("PATCH", `/api/v1/stages/${poolStage.id}`, { minPoolSize: 4, preferredPoolSize: 4, maxPoolSize: 4 });
-    await ok("PATCH", `/api/v1/stages/${bracketStage.id}`, { eliminationParticipantCount: 4 });
+    // This journey keeps the final and bronze inside the bracket stage.
+    await ok("PATCH", `/api/v1/stages/${bracketStage.id}`, { eliminationParticipantCount: 4, separateFinalStages: false });
 
     // Eight fighters (seeds 1–8); an outsider may not add entries.
     expect((await call("POST", "/api/v1/entries", { tournamentId: tournament.id, userId: fighters[0]!.id, kind: "FIGHTER" }, outsider)).status).toBe(403);

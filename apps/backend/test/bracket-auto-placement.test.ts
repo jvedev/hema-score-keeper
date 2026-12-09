@@ -21,7 +21,7 @@ describe("bracket auto ring placement", () => {
     ] as never).execute();
     await db
       .insertInto("Ruleset")
-      .values({ id: "rs", eventId: "ev", name: "Rules", version: 1, definition: JSON.stringify({ bracket: options.bracket ?? {} }) })
+      .values({ id: "rs", eventId: "ev", name: "Rules", version: 1, definition: null })
       .execute();
     await db
       .insertInto("Tournament")
@@ -42,7 +42,13 @@ describe("bracket auto ring placement", () => {
     });
     await db
       .insertInto("Stage")
-      .values([stage("pools", "POOL"), stage("bracket", "ELIMINATION", 8)] as never)
+      .values([
+        stage("pools", "POOL"),
+        {
+          ...stage("bracket", "ELIMINATION", 8),
+          separateFinalStages: options.bracket?.separateFinalStages === undefined ? null : options.bracket.separateFinalStages ? 1 : 0,
+        },
+      ] as never)
       .execute();
     for (let index = 1; index <= 8; index += 1) {
       await insertUser(db, { id: `u${index}`, role: "USER", name: `Fighter ${index}` });
@@ -260,24 +266,16 @@ describe("pre-created Final and Bronze final stages", () => {
     await ctx.app.close();
   });
 
-  async function insertRuleset(id: string, separateFinalStages: boolean) {
-    await ctx.database
-      .insertInto("Ruleset")
-      .values({ id, eventId: "ev", name: id, version: 1, definition: JSON.stringify({ bracket: { separateFinalStages } }) })
-      .execute();
-  }
-
-  const createTournament = (rulesetId: string | null) =>
-    ctx.app.inject({ method: "POST", url: "/api/v1/tournaments", headers: bearer(admin), payload: { eventId: "ev", name: "Open", rulesetId } });
+  const createTournament = () =>
+    ctx.app.inject({ method: "POST", url: "/api/v1/tournaments", headers: bearer(admin), payload: { eventId: "ev", name: "Open" } });
 
   const stageTypes = async () =>
     (await ctx.database.selectFrom("Stage").select(["type", "name"]).where("tournamentId", "=", (await ctx.database.selectFrom("Tournament").selectAll().executeTakeFirstOrThrow()).id).execute()).map(
       (stage) => [stage.type, stage.name],
     );
 
-  it("creates them with the tournament when the ruleset asks for separate final stages", async () => {
-    await insertRuleset("rs-separate", true);
-    const response = await createTournament("rs-separate");
+  it("creates them with the tournament (separate final stages are the default)", async () => {
+    const response = await createTournament();
     expect(response.statusCode).toBe(200);
     expect(await stageTypes()).toEqual([
       ["POOL", null],
@@ -287,29 +285,19 @@ describe("pre-created Final and Bronze final stages", () => {
     ]);
   });
 
-  it("does not create them when the setting is off", async () => {
-    await insertRuleset("rs-single", false);
-    const response = await createTournament("rs-single");
+  it("removes them when the elimination stage no longer wants separate final stages", async () => {
+    const tournament = (await createTournament()).json() as { stages: Array<{ id: string; type: string }> };
+    const elimination = tournament.stages.find((stage) => stage.type === "ELIMINATION")!;
+    const response = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/v1/stages/${elimination.id}`,
+      headers: bearer(admin),
+      payload: { separateFinalStages: false },
+    });
     expect(response.statusCode).toBe(200);
     expect(await stageTypes()).toEqual([
       ["POOL", null],
       ["ELIMINATION", null],
     ]);
-  });
-
-  it("creates them when the tournament's ruleset later changes to one that asks for them", async () => {
-    await insertRuleset("rs-single", false);
-    await insertRuleset("rs-separate", true);
-    const tournamentId = (await createTournament("rs-single")).json().id as string;
-    const response = await ctx.app.inject({
-      method: "PATCH",
-      url: `/api/v1/tournaments/${tournamentId}`,
-      headers: bearer(admin),
-      payload: { rulesetId: "rs-separate" },
-    });
-    expect(response.statusCode).toBe(200);
-    const types = await stageTypes();
-    expect(types).toContainEqual(["FINAL", null]);
-    expect(types).toContainEqual(["BRONZE_FINAL", null]);
   });
 });

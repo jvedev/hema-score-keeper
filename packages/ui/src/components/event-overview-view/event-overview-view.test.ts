@@ -34,7 +34,7 @@ const mockEvent: ApiEvent = {
           maxPoolSize: 6,
           preferredPoolSize: 5,
           eliminationParticipantCount: null,
-          timeBetweenMatchesMinutes: 2,
+          timeBetweenMatchesMinutes: 2, seeding: null, pairing: null, bronzeMatch: null, separateFinalStages: null,
           rounds: [],
           arenas: [],
           officials: [],

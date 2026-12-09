@@ -1,3 +1,4 @@
+import type { PairingRuleName, SeedingRuleName } from "@hema/ranking";
 import type BetterSqlite3 from "better-sqlite3";
 import { Kysely, SqliteDialect, type Generated, type Transaction } from "kysely";
 import type { EntryKind, EventColorPreset, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
@@ -155,6 +156,13 @@ interface StageTable {
   preferredPoolSize: number | null;
   eliminationParticipantCount: number | null;
   timeBetweenMatchesMinutes: number;
+  /** Bracket settings, ELIMINATION stages only (spec 2026-12-08 section 3.5a); NULL elsewhere. */
+  seeding: Generated<SeedingRuleName | null>;
+  pairing: Generated<PairingRuleName | null>;
+  bronzeMatch: Generated<SqliteBoolean | null>;
+  separateFinalStages: Generated<SqliteBoolean | null>;
+  /** The stored draw of unseeded entry ids (JSON array) for entry-seed brackets. */
+  drawOrderJson: Generated<string | null>;
 }
 
 interface ScheduledPhaseTable {

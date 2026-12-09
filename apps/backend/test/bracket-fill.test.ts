@@ -10,6 +10,14 @@ describe("filling an elimination bracket", () => {
   let admin: TestUser;
   let outsider: TestUser;
 
+  // The bracket settings live on the elimination stage (spec 2026-12-08 section 3.5a).
+  const bracketColumns = (bracket: Record<string, unknown> = {}) => ({
+    seeding: bracket.seeding ?? null,
+    pairing: bracket.pairing ?? null,
+    bronzeMatch: bracket.bronzeMatch === undefined ? null : bracket.bronzeMatch ? 1 : 0,
+    separateFinalStages: bracket.separateFinalStages === undefined ? null : bracket.separateFinalStages ? 1 : 0,
+  });
+
   async function setup(options: { bracketCount?: number | null; poolsFinished?: boolean; bracket?: Record<string, unknown>; finalStages?: boolean } = {}) {
     const db = ctx.database;
     await db.insertInto("Event").values({ id: "ev", eventName: "Day", rulesetId: null, allFightersAreVolunteers: 0 }).execute();
@@ -19,7 +27,7 @@ describe("filling an elimination bracket", () => {
     ] as never).execute();
     await db
       .insertInto("Ruleset")
-      .values({ id: "rs", eventId: "ev", name: "Rules", version: 1, definition: options.bracket ? JSON.stringify({ bracket: options.bracket }) : null })
+      .values({ id: "rs", eventId: "ev", name: "Rules", version: 1, definition: null })
       .execute();
     await db
       .insertInto("Tournament")
@@ -42,7 +50,7 @@ describe("filling an elimination bracket", () => {
       .insertInto("Stage")
       .values([
         stage("pools", "POOL"),
-        stage("bracket", "ELIMINATION", options.bracketCount === undefined ? 8 : options.bracketCount),
+        { ...stage("bracket", "ELIMINATION", options.bracketCount === undefined ? 8 : options.bracketCount), ...bracketColumns(options.bracket) },
         ...(options.finalStages ? [stage("bronze", "BRONZE_FINAL"), stage("final", "FINAL")] : []),
       ] as never)
       .execute();
@@ -166,13 +174,13 @@ describe("filling an elimination bracket", () => {
     expect(refused.json().error).toContain("has started");
   });
 
-  it("leaves out the bronze match when the ruleset says so", async () => {
+  it("leaves out the bronze match when the stage says so", async () => {
     await setup({ bracket: { bronzeMatch: false } });
     await fill();
     expect((await bracketMatches()).some((m) => m.bracketKind === "BRONZE")).toBe(false);
   });
 
-  it("puts the final and the bronze match in their own stages when the ruleset asks for it", async () => {
+  it("puts the final and the bronze match in their own stages when the stage asks for it", async () => {
     await setup({ bracket: { separateFinalStages: true }, finalStages: true });
     expect((await fill()).statusCode).toBe(200);
     const matches = await bracketMatches(["bracket", "bronze", "final"]);
@@ -181,7 +189,7 @@ describe("filling an elimination bracket", () => {
     expect(matches.filter((m) => m.stageId === "bronze").map((m) => [m.roundNumber, m.bracketRound, m.bracketKind])).toEqual([[0, 2, "BRONZE"]]);
   });
 
-  it("creates the Final and Bronze final stages when the ruleset wants them separate and they are missing", async () => {
+  it("creates the Final and Bronze final stages when the stage wants them separate and they are missing", async () => {
     await setup({ bracket: { separateFinalStages: true } });
     expect((await fill()).statusCode).toBe(200);
     const stages = await ctx.database.selectFrom("Stage").select(["id", "type", "name"]).where("tournamentId", "=", "t").execute();
@@ -196,16 +204,16 @@ describe("filling an elimination bracket", () => {
     expect(await ctx.database.selectFrom("Stage").select("id").where("tournamentId", "=", "t").execute()).toHaveLength(4);
 
     // Switched off again: the final and bronze move back into the bracket stage, nothing is left behind.
-    await ctx.database.updateTable("Ruleset").set({ definition: JSON.stringify({ bracket: { separateFinalStages: false } }) }).where("id", "=", "rs").execute();
+    await ctx.database.updateTable("Stage").set({ separateFinalStages: 0 }).where("id", "=", "bracket").execute();
     expect((await fill()).statusCode).toBe(200);
     expect(await bracketMatches([final.id, bronze.id])).toEqual([]);
     expect((await bracketMatches()).filter((m) => m.bracketRound === 2).map((m) => m.bracketKind).sort()).toEqual(["BRONZE", "MAIN"]);
   });
 
-  it("refuses an unknown rule name from the ruleset", async () => {
-    await setup({ bracket: { pairing: "random" } });
-    const response = await fill();
-    expect(response.statusCode).toBe(409);
+  it("refuses an unknown rule name on the elimination stage", async () => {
+    await setup();
+    const response = await ctx.app.inject({ method: "PATCH", url: "/api/v1/stages/bracket", headers: bearer(admin), payload: { pairing: "random" } });
+    expect(response.statusCode).toBe(400);
     expect(response.json().error).toContain('Unknown pairing rule "random"');
   });
 

@@ -32,7 +32,8 @@ import { competitionAccessFilter, competitionAdminRole, requireCompetitionAccess
 import { registerCompetitionAdminRoutes } from "./competitions/admin-routes.js";
 import { registerBoardRoutes } from "./competitions/board-routes.js";
 import { registerEventLinkRoutes } from "./competitions/event-link-routes.js";
-import { ensureFinalStages, registerBracketRoutes } from "./tournaments/bracket-routes.js";
+import { bracketSettingsOfStage, registerBracketRoutes, stagesHaveStarted, syncFinalStages } from "./tournaments/bracket-routes.js";
+import { validateBracketSettings, DEFAULT_BRACKET_SETTINGS, type BracketSettings } from "@hema/ranking";
 import { advanceBracket } from "./tournaments/bracket-advance.js";
 import { registerParticipantRoutes } from "./competitions/participant-routes.js";
 import { appDataDir } from "./app-root.js";
@@ -1376,6 +1377,7 @@ registerWebSocket(app, database);
         createdAt: app.now().toISOString(),
       }).execute();
 
+      const eliminationStageId = generateId();
       await trx.insertInto("Stage").values([
         {
           id: poolStageId,
@@ -1390,7 +1392,7 @@ registerWebSocket(app, database);
           timeBetweenMatchesMinutes: 2,
         },
         {
-          id: generateId(),
+          id: eliminationStageId,
           tournamentId,
           type: "ELIMINATION",
           name: null,
@@ -1400,13 +1402,14 @@ registerWebSocket(app, database);
           preferredPoolSize: null,
           eliminationParticipantCount: null,
           timeBetweenMatchesMinutes: 2,
+          ...bracketColumns({ ...DEFAULT_BRACKET_SETTINGS, separateFinalStages: true }),
         },
       ]).execute();
 
       await trx.updateTable("Tournament").set({ currentStageId: poolStageId }).where("id", "=", tournamentId).execute();
-      // Separate Final / Bronze final stages (per the tournament's ruleset) exist from the start, so their
-      // time slots can be planned in the Event planner before the bracket is generated.
-      await ensureFinalStages(trx, tournamentId);
+      // Separate Final / Bronze final stages (per the elimination stage's settings) exist from the start, so
+      // their time slots can be planned in the Event planner before the bracket is generated.
+      await syncFinalStages(trx, eliminationStageId);
     });
     return requireTournamentApi(database, tournamentId);
   });
@@ -1553,11 +1556,6 @@ registerWebSocket(app, database);
 
     if (Object.keys(changes).length > 0) {
       await database.updateTable("Tournament").set(changes).where("id", "=", id).execute();
-    }
-
-    // A ruleset change can switch separate final stages on (or the ruleset to one that asks for them).
-    if (changes.rulesetId !== undefined) {
-      await database.transaction().execute((trx) => ensureFinalStages(trx, id));
     }
 
     // When the current stage advances, re-project any active live tournament so
@@ -1830,9 +1828,12 @@ registerWebSocket(app, database);
       validateStagePoolRange(minPoolSize, maxPoolSize, preferredPoolSize);
     }
 
-    const tournamentView = await requireTournamentApi(database, tournamentId);
     const id = generateId();
-    await database.insertInto("Stage").values({
+    const bracket = type === "ELIMINATION"
+      ? await resolveBracketSettings(database, tournamentId, body, null)
+      : rejectBracketFields(body);
+    await database.transaction().execute(async (trx) => {
+    await trx.insertInto("Stage").values({
       id,
       tournamentId,
       type,
@@ -1843,14 +1844,16 @@ registerWebSocket(app, database);
       preferredPoolSize,
       eliminationParticipantCount: type === "ELIMINATION"
         ? body.eliminationParticipantCount === undefined || body.eliminationParticipantCount === null
-          ? resolveEliminationParticipantCount(tournamentView)
+          ? null
           : requireStagePoolSize(body.eliminationParticipantCount, "Elimination participant count")
         : null,
       timeBetweenMatchesMinutes,
+      ...(bracket ? bracketColumns(bracket) : {}),
     }).execute();
     if (type === "ELIMINATION") {
-      await database.transaction().execute((trx) => ensureFinalStages(trx, tournamentId));
+      await syncFinalStages(trx, id);
     }
+    });
     return requireStageApi(database, id);
   });
 
@@ -1864,8 +1867,7 @@ registerWebSocket(app, database);
     const nextTournamentId = body.tournamentId === undefined ? currentStage.tournamentId : requireString(body.tournamentId, "Tournament ID");
     const nextTournament = await requireTournamentRow(database, nextTournamentId);
     await requireEventTournamentAdmin(database, nextTournamentId, user);
-    const nextTournamentView = await requireTournamentApi(database, nextTournamentId);
-    const changes: Partial<BackendDatabase["Stage"]> = {};
+    const changes: Updateable<BackendDatabase["Stage"]> = {};
 
     if (body.tournamentId !== undefined) {
       changes.tournamentId = nextTournamentId;
@@ -1907,22 +1909,35 @@ registerWebSocket(app, database);
       changes.maxPoolSize = maxPoolSize;
       changes.preferredPoolSize = preferredPoolSize;
       changes.eliminationParticipantCount = null;
+      rejectBracketFields(body);
+      Object.assign(changes, NO_BRACKET_COLUMNS);
     } else if (nextType === "ELIMINATION") {
       changes.minPoolSize = null;
       changes.maxPoolSize = null;
       changes.preferredPoolSize = null;
-      changes.eliminationParticipantCount = body.eliminationParticipantCount === undefined
-        ? currentStage.type === "ELIMINATION"
-          ? currentStage.eliminationParticipantCount ?? resolveEliminationParticipantCount(nextTournamentView, currentStage)
-          : resolveEliminationParticipantCount(nextTournamentView, currentStage)
+      const currentCount = currentStage.type === "ELIMINATION" ? currentStage.eliminationParticipantCount : null;
+      const nextCount = body.eliminationParticipantCount === undefined
+        ? currentCount
         : body.eliminationParticipantCount === null
-          ? resolveEliminationParticipantCount(nextTournamentView, currentStage)
+          ? null
           : requireStagePoolSize(body.eliminationParticipantCount, "Elimination participant count");
+      const current = currentStage.type === "ELIMINATION" ? bracketSettingsOfStage(currentStage) : null;
+      const next = await resolveBracketSettings(database, nextTournamentId, body, current);
+      const structureChanged = nextCount !== currentCount
+        || current === null
+        || (Object.keys(next) as Array<keyof BracketSettings>).some((key) => next[key] !== current[key]);
+      if (structureChanged && (await stagesHaveStarted(database, [id]))) {
+        throw new HttpError(409, "This stage has started; its structure can no longer change.", undefined, { reason: "STAGE_STARTED" });
+      }
+      changes.eliminationParticipantCount = nextCount;
+      Object.assign(changes, bracketColumns(next));
     } else {
       changes.minPoolSize = null;
       changes.maxPoolSize = null;
       changes.preferredPoolSize = null;
       changes.eliminationParticipantCount = null;
+      rejectBracketFields(body);
+      Object.assign(changes, NO_BRACKET_COLUMNS);
     }
 
     const nextRulesetId = changes.rulesetId === undefined ? currentStage.rulesetId : changes.rulesetId;
@@ -1930,9 +1945,14 @@ registerWebSocket(app, database);
       await requireRulesetForEvent(database, nextRulesetId, nextTournament.eventId, "Stage ruleset");
     }
 
-    if (Object.keys(changes).length > 0) {
-      await database.updateTable("Stage").set(changes).where("id", "=", id).execute();
-    }
+    await database.transaction().execute(async (trx) => {
+      if (Object.keys(changes).length > 0) {
+        await trx.updateTable("Stage").set(changes).where("id", "=", id).execute();
+      }
+      if (nextType === "ELIMINATION") {
+        await syncFinalStages(trx, id);
+      }
+    });
     return requireStageApi(database, id);
   });
 
@@ -2399,21 +2419,56 @@ function validateStagePoolRange(minPoolSize: number, maxPoolSize: number, prefer
   }
 }
 
-function resolveEliminationParticipantCount(
-  tournament: { stages?: Array<{ type: string; preferredPoolSize: number | null }> },
-  currentStage?: { type: string; preferredPoolSize: number | null; eliminationParticipantCount: number | null },
-): number {
-  if (currentStage?.type === "POOL" && currentStage.preferredPoolSize !== null) {
-    return currentStage.preferredPoolSize;
+const BRACKET_FIELDS = ["seeding", "pairing", "bronzeMatch", "separateFinalStages"] as const;
+const NO_BRACKET_COLUMNS = { seeding: null, pairing: null, bronzeMatch: null, separateFinalStages: null, drawOrderJson: null };
+
+/** The stage columns for bracket settings. */
+function bracketColumns(settings: BracketSettings) {
+  return {
+    seeding: settings.seeding,
+    pairing: settings.pairing,
+    bronzeMatch: toSqliteBoolean(settings.bronzeMatch),
+    separateFinalStages: toSqliteBoolean(settings.separateFinalStages),
+  };
+}
+
+/** Bracket settings belong to ELIMINATION stages only. */
+function rejectBracketFields(body: Record<string, unknown>): null {
+  if (BRACKET_FIELDS.some((field) => body[field] !== undefined)) {
+    throw new HttpError(400, "Bracket settings belong to an elimination stage.");
   }
-  const poolStage = tournament.stages?.find((stage) => stage.type === "POOL" && stage.preferredPoolSize !== null);
-  if (poolStage?.preferredPoolSize !== null && poolStage?.preferredPoolSize !== undefined) {
-    return poolStage.preferredPoolSize;
+  return null;
+}
+
+/**
+ * The elimination stage's bracket settings after applying the request body to `current`, or for a new stage to
+ * the defaults: by pool result when the tournament has pools, otherwise by entry seed with standard pairing.
+ */
+async function resolveBracketSettings(
+  executor: DbExecutor,
+  tournamentId: string,
+  body: Record<string, unknown>,
+  current: BracketSettings | null,
+): Promise<BracketSettings> {
+  const hasPools = (await executor.selectFrom("Stage").select("id").where("tournamentId", "=", tournamentId).where("type", "=", "POOL").executeTakeFirst()) !== undefined;
+  const base: BracketSettings = current ?? (hasPools
+    ? { ...DEFAULT_BRACKET_SETTINGS, separateFinalStages: true }
+    : { ...DEFAULT_BRACKET_SETTINGS, seeding: "by-entry-seed", pairing: "standard", separateFinalStages: true });
+  const next: BracketSettings = {
+    seeding: body.seeding === undefined ? base.seeding : (requireString(body.seeding, "Seeding") as BracketSettings["seeding"]),
+    pairing: body.pairing === undefined ? base.pairing : (requireString(body.pairing, "Pairing") as BracketSettings["pairing"]),
+    bronzeMatch: body.bronzeMatch === undefined ? base.bronzeMatch : requireBoolean(body.bronzeMatch, "Bronze match"),
+    separateFinalStages: body.separateFinalStages === undefined ? base.separateFinalStages : requireBoolean(body.separateFinalStages, "Separate final stages"),
+  };
+  try {
+    validateBracketSettings(next);
+  } catch (error) {
+    throw new HttpError(400, error instanceof Error ? error.message : String(error));
   }
-  if (currentStage && currentStage.eliminationParticipantCount !== null) {
-    return currentStage.eliminationParticipantCount;
+  if (next.seeding === "by-pool-place" && !hasPools) {
+    throw new HttpError(409, "Seeding by pool result needs a pool stage before the bracket.", undefined, { reason: "NO_POOL_STAGE" });
   }
-  return 5;
+  return next;
 }
 
 async function start(): Promise<void> {

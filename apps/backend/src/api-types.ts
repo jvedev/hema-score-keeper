@@ -36,19 +36,6 @@ export interface ApiMatchParameters {
 export interface ApiRulesetDefinition {
   weaponClass: string;
   matchParameters: ApiMatchParameters;
-  /** Elimination bracket rules; anything missing uses the defaults (see `bracketSettings` in @hema/ranking). */
-  bracket?: ApiBracketSettings;
-}
-
-export interface ApiBracketSettings {
-  /** Seeding rule name, default "by-pool-place". */
-  seeding?: string;
-  /** Pairing rule name, default "standard-pools-apart". */
-  pairing?: string;
-  /** Default true: the two semi-final losers fight for third place. */
-  bronzeMatch?: boolean;
-  /** Default false: when true the bronze match and the final are their own stages. */
-  separateFinalStages?: boolean;
 }
 
 export interface ApiRuleset {
@@ -191,6 +178,11 @@ export interface ApiStage {
   preferredPoolSize: number | null;
   eliminationParticipantCount: number | null;
   timeBetweenMatchesMinutes: number;
+  /** Bracket settings of an ELIMINATION stage (null for other types). */
+  seeding: "by-pool-place" | "by-entry-seed" | null;
+  pairing: "standard" | "standard-pools-apart" | null;
+  bronzeMatch: boolean | null;
+  separateFinalStages: boolean | null;
   rounds: ApiRound[];
   arenas: ApiStageArena[];
   officials: ApiStageOfficial[];
