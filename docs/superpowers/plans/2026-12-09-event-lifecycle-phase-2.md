@@ -22,7 +22,7 @@
 - Phase 1 guards stay: every mutating route calls `requireTournamentWritable` / `requireEventWritable`; fought matches stay fixed.
 - After code changes run `npm run dev:restart`. Use Bash, not PowerShell. Commit after each task.
 
-## Decisions made in this plan (not in the spec; confirm during review)
+## Decisions made in this plan (not in the spec; all confirmed by the user 2026-12-09)
 
 1. *(Confirmed and amended by the user 2026-12-09.)* **What a withdrawal does to the remaining bouts** (spec 3.4 says only "marks them withdrawn"). An unfought match of the withdrawn fighter is marked with `withdrawnEntryId`; what happens next depends on when:
    - **During the pools**: the marked match is void: not fought, not counted in the standings, and counted as finished for "pool complete".
@@ -243,4 +243,4 @@ Page content: a table with name, club, status badge (`REGISTERED`/`CONFIRMED`/`W
 
 ## Status / next
 
-Not started. Plan written 2026-12-09; Decision 1 confirmed and amended by the user the same day (re-seed before the elimination, bronze winner replaces a gold finalist, best quarter-final loser — or the best loser of an earlier round — replaces a bronze finalist, the best semi-final loser replaces a gold finalist when there is no bronze match, walkover elsewhere in the bracket). Awaiting the review of decisions 2–12.
+Not started. Plan written 2026-12-09; Decision 1 confirmed and amended by the user the same day (re-seed before the elimination, bronze winner replaces a gold finalist, best quarter-final loser — or the best loser of an earlier round — replaces a bronze finalist, the best semi-final loser replaces a gold finalist when there is no bronze match, walkover elsewhere in the bracket). Decisions 2–12 confirmed as written the same day. Next: choose the execution method and start Task 1.
