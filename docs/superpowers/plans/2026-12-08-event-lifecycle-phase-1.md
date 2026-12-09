@@ -280,3 +280,15 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   (`22865b6`), Task 3 (`d368179`; lifecycle transitions, go-live checklist, `POST /tournaments/:id/live` removed).
   Backend suite: only the 4 known failures. The dev database is still on schema 9: `npm run backend:db:reset` needs
   the user's permission (it was refused once by the auto-mode classifier). **Next: Task 4 (`EVENT_READ_ONLY`).**
+- 2026-12-09, Task 6 step 1 — existing guards against changing fought matches:
+
+  | Route | Existing guard | Task 6 |
+  |---|---|---|
+  | `DELETE /entries/:id` | none | `ALREADY_FOUGHT` when a match of the entry has started |
+  | `PATCH /entries/:id` (move to another tournament) | none | same, only when the tournament changes |
+  | `PATCH /scheduled-phases/:id` | none | `ALREADY_FOUGHT` when a match scheduled in the phase has started |
+  | `DELETE /scheduled-phases/:id` | none | same |
+  | `DELETE /scheduled-assignments/:id` | none | same, for the assignment's phase |
+  | `PUT /matches/:id/schedule`, `DELETE /matches/:id/schedule` | none (projection refuses moving a scored live bout, but the route stored the change first) | `ALREADY_FOUGHT` for the match |
+  | `PATCH /stages/:id` | `STAGE_STARTED` for structure changes (`stagesHaveStarted`) | kept; names and other fields stay editable |
+  | `DELETE /stages/:id` | none | `ALREADY_FOUGHT` when a match of the stage has started |

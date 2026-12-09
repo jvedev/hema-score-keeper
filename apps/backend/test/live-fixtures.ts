@@ -99,6 +99,8 @@ async function seedSource(ctx: TestContext, input: LiveFixtureInput): Promise<vo
   }).execute();
   await database.insertInto("Round").values({ id: ROUND_ID, stageId: STAGE_ID, roundNumber: 1 }).execute();
   await database.insertInto("EventSchedule").values({ id: SCHEDULE_ID, eventId: EVENT_ID, currentTimeSlotId: null }).execute();
+  // Like every schedule, it opens with the check-in slot (order 0); fighting starts in order 1.
+  await database.insertInto("ScheduleTimeSlot").values({ id: "fixture-check-in", scheduleId: SCHEDULE_ID, order: 0, durationMinutes: 30, label: "Check-in", color: null, isBreak: 0, isCheckIn: 1 }).execute();
   await database.insertInto("ScheduleTimeSlot").values({ id: SLOT_ID, scheduleId: SCHEDULE_ID, order: 1, durationMinutes: 60, label: "Slot 1", color: null, isBreak: 0 }).execute();
 
   for (const [index, ring] of input.rings.entries()) {

@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { requireEventWritable, requireTournamentWritable } from "./events/event-guards.js";
+import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, requireEventWritable, requireMatchesNotStarted, requireTournamentWritable } from "./events/event-guards.js";
 import Fastify from "fastify";
 import type { Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, EntryKind, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
@@ -1306,6 +1306,7 @@ registerWebSocket(app, database);
       const currentStage = await requireStageRow(trx, existing.stageId);
       await requireEventOrTournamentAdmin(trx, currentStage.tournamentId, user);
       await requireTournamentWritable(trx, currentStage.tournamentId);
+      await requireMatchesNotStarted(trx, await matchIdsOfPhase(trx, id));
       const nextStage = await requireStageRow(trx, stageId);
       await requireEventOrTournamentAdmin(trx, nextStage.tournamentId, user);
       const arenaId = body.arenaId === undefined ? existing.arenaId : requireString(body.arenaId, "Arena ID");
@@ -1325,6 +1326,7 @@ registerWebSocket(app, database);
       const stage = await requireStageRow(trx, existing.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
       await requireTournamentWritable(trx, stage.tournamentId);
+      await requireMatchesNotStarted(trx, await matchIdsOfPhase(trx, id));
       const assignedMatch = await trx
         .selectFrom("ScheduledMatch")
         .select("matchId")
@@ -1415,6 +1417,7 @@ registerWebSocket(app, database);
       const stage = await requireStageRow(trx, phase.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
       await requireTournamentWritable(trx, stage.tournamentId);
+      await requireMatchesNotStarted(trx, await matchIdsOfPhase(trx, phase.id));
       await trx.deleteFrom("ScheduledAssignment").where("id", "=", id).execute();
       await syncStageArtifacts(trx, [phase.stageId]);
     });
@@ -1785,6 +1788,10 @@ registerWebSocket(app, database);
     await requireEventTournamentAdmin(database, existing.tournamentId, user);
     await requireTournamentWritable(database, existing.tournamentId);
     const body = ensureObject(request.body, "Entry");
+    // Moving a fighter who has fought to another tournament or another person would rewrite what was fought.
+    if ((body.tournamentId !== undefined && body.tournamentId !== existing.tournamentId) || (body.userId !== undefined && body.userId !== existing.userId)) {
+      await requireMatchesNotStarted(database, await matchIdsOfEntry(database, id));
+    }
     const changes: Partial<BackendDatabase["Entry"]> = {};
     let targetTournamentId = existing.tournamentId;
 
@@ -1890,6 +1897,7 @@ registerWebSocket(app, database);
     const entry = await requireEntryRow(database, id);
     await requireEventTournamentAdmin(database, entry.tournamentId, user);
     await requireTournamentWritable(database, entry.tournamentId);
+    await requireMatchesNotStarted(database, await matchIdsOfEntry(database, id));
     await database.deleteFrom("Entry").where("id", "=", id).execute();
     reply.status(204).send();
   });
@@ -2057,6 +2065,7 @@ registerWebSocket(app, database);
     const stage = await requireStageRow(database, id);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
     await requireTournamentWritable(database, stage.tournamentId);
+    await requireMatchesNotStarted(database, await matchIdsOfStage(database, id));
     await database.deleteFrom("Stage").where("id", "=", id).execute();
     reply.status(204).send();
   });
@@ -2162,6 +2171,7 @@ registerWebSocket(app, database);
       const stage = await requireStageRow(trx, round.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
       await requireTournamentWritable(trx, stage.tournamentId);
+      await requireMatchesNotStarted(trx, [matchId]);
       await validateScheduledMatch(trx, matchId, scheduledPhaseId, order);
       await trx
         .insertInto("ScheduledMatch")
@@ -2181,6 +2191,7 @@ registerWebSocket(app, database);
       const stage = await requireStageRow(trx, round.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
       await requireTournamentWritable(trx, stage.tournamentId);
+      await requireMatchesNotStarted(trx, [matchId]);
       if (stage.type === "POOL") {
         throw new HttpError(409, "Pool match orders cannot be removed; assign a different ring order.");
       }

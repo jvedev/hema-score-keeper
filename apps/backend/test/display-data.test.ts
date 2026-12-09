@@ -213,7 +213,8 @@ describe("display data", () => {
     expect(schedule).not.toHaveBeenCalled();
     const hall = await read((await createScreen("HALL")).token);
     expect(schedule).toHaveBeenCalledTimes(1);
-    expect(hall.values.schedule).toEqual([{ time: "09:00", label: "Longsword · Bracket", arenaName: "Ring 1" }]);
+    // The schedule opens with 30 minutes of check-in, so the first fighting slot starts at 09:30.
+    expect(hall.values.schedule).toEqual([{ time: "09:30", label: "Longsword · Bracket", arenaName: "Ring 1" }]);
   });
 
   it("a free screen is between matches while the Event has pending bouts", async () => {
