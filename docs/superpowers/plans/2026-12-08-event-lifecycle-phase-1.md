@@ -26,7 +26,7 @@
 1. "Place" = `venueName` + `address`. `PUBLISH` (DRAFT → PLANNED) requires `date`, `venueName` **and** `address` (user decision 2026-12-09). Once PLANNED or later, none of the three can be cleared.
 2. *(Confirmed 2026-12-09: warnings only.)* The pre-flight checklist (spec 3.3, amended): tournaments without fighters, stages without a scheduled phase, and scheduled phases below the Event's minimum per role. No ring-device item: rings are created on demand. "Everyone checked in" comes with the check-in desk (phase 4). Hard requirement: at least one scheduled phase in the Event.
 3. *(Confirmed 2026-12-09.)* GO_LIVE creates live scoring for **every** tournament of the Event, including ones without planning (they get an empty projection). A tournament created while the Event is LIVE is activated on creation.
-4. LIVE → CHECK_IN removes the Event's `LiveTournament` rows (their `LiveBout`s cascade; `LiveRing.tournamentId` becomes NULL, so ring links and tokens survive).
+4. *(Confirmed 2026-12-09.)* LIVE → CHECK_IN removes the Event's `LiveTournament` rows (their `LiveBout`s cascade; `LiveRing.tournamentId` becomes NULL, so ring links and tokens survive).
 5. `GET /api/v1/events` hides DRAFT events from anyone who is not an admin of that Event, and hides ARCHIVED events unless `?includeArchived=true`. The public event page itself is phase 4.
 6. Spec 3.4's "a later withdrawal marks them withdrawn in their remaining bouts" needs the `WITHDRAWN` registration status of the event participant, so it moves to phase 2. Phase 1 only keeps fought matches fixed (Task 6). The check-in desk and gear checker roles are phase 3.
 
@@ -274,5 +274,5 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   start time) to which volunteers can be assigned, in particular check-in desk and gear checker volunteers.
   Decided (A): phase 1 creates the check-in slot (Task 1b); the check-in desk and gear checker roles, their
   Event-level assignment to that slot and their rights come with the check-in desk (phase 4).
-  Decision 3 confirmed (all tournaments go live). Remaining review: decisions 4–6.
+  Decision 3 confirmed (all tournaments go live). Decision 4 confirmed (ring links and tokens are kept). Remaining review: decisions 5–6.
 - Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
