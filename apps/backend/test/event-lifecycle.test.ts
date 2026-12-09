@@ -86,3 +86,80 @@ describe("event fields and status", () => {
     expect(draft.id).toBeTruthy();
   });
 });
+
+/** Plan decisions 7 and 8: the Event's start time is the planner's start; every schedule opens with a check-in slot. */
+describe("event start and end time, check-in slot", () => {
+  let ctx: TestContext;
+  let admin: TestUser;
+  let eventId: string;
+
+  beforeEach(async () => {
+    ctx = await createTestContext();
+    admin = await insertUser(ctx.database, { id: "admin", role: "USER" });
+    eventId = (await ctx.app.inject({ method: "POST", url: "/api/v1/events", headers: bearer(admin), payload: { eventName: "Day" } })).json().id;
+  });
+
+  afterEach(async () => {
+    await ctx.app.close();
+  });
+
+  const call = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: unknown) =>
+    ctx.app.inject({ method, url, ...(payload === undefined ? {} : { payload: payload as object }), headers: bearer(admin) });
+  const schedule = async () => (await call("GET", `/api/v1/events/${eventId}`)).json().schedule;
+  const addSlot = async (label: string, extra: Record<string, unknown> = {}) => {
+    const response = await call("POST", `/api/v1/events/${eventId}/schedule/slots`, { label, durationMinutes: 60, ...extra });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+
+  it("stores the start and end time on the event and starts the planning there", async () => {
+    const patched = await call("PATCH", `/api/v1/events/${eventId}`, { startTimeMinutes: 510, endTimeMinutes: 1080 });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json()).toMatchObject({ startTimeMinutes: 510, endTimeMinutes: 1080 });
+    await addSlot("Pools");
+    expect((await schedule()).startTimeMinutes).toBe(510);
+    // The planner's start time field edits the Event.
+    await call("PATCH", `/api/v1/events/${eventId}/schedule`, { startTimeMinutes: 480 });
+    expect((await call("GET", `/api/v1/events/${eventId}`)).json().startTimeMinutes).toBe(480);
+  });
+
+  it("defaults to 09:00 with an open end and refuses an end before the start", async () => {
+    const event = (await call("GET", `/api/v1/events/${eventId}`)).json();
+    expect(event).toMatchObject({ startTimeMinutes: 540, endTimeMinutes: null });
+    expect((await call("PATCH", `/api/v1/events/${eventId}`, { endTimeMinutes: 500 })).statusCode).toBe(400);
+    expect((await call("PATCH", `/api/v1/events/${eventId}`, { startTimeMinutes: 1500 })).statusCode).toBe(400);
+  });
+
+  it("opens every schedule with a check-in slot that fighting comes after", async () => {
+    await addSlot("Pools", { order: 0 });
+    const slots = (await schedule()).timeSlots;
+    expect(slots.map((slot: any) => [slot.order, slot.label, slot.isCheckIn, slot.durationMinutes])).toEqual([
+      [0, "Check-in", true, 30],
+      [1, "Pools", false, 60],
+    ]);
+  });
+
+  it("keeps the check-in slot first and free of phases", async () => {
+    const pools = await addSlot("Pools");
+    const checkIn = (await schedule()).timeSlots.find((slot: any) => slot.isCheckIn);
+    const refusals = [
+      await call("DELETE", `/api/v1/schedule-time-slots/${checkIn.id}`),
+      await call("PATCH", `/api/v1/schedule-time-slots/${checkIn.id}`, { order: 1 }),
+      await call("PATCH", `/api/v1/schedule-time-slots/${checkIn.id}`, { isBreak: true }),
+      await call("PATCH", `/api/v1/schedule-time-slots/${pools.id}`, { order: 0 }),
+    ];
+    for (const response of refusals) {
+      expect(response.statusCode).toBe(409);
+      expect(response.json().reason).toBe("CHECK_IN_SLOT");
+    }
+    const renamed = await call("PATCH", `/api/v1/schedule-time-slots/${checkIn.id}`, { label: "Doors open", durationMinutes: 45 });
+    expect(renamed.statusCode).toBe(200);
+
+    const tournament = (await call("POST", "/api/v1/tournaments", { eventId, name: "Open" })).json();
+    const arena = (await call("POST", "/api/v1/arenas", { eventId, name: "Red", order: 1 })).json();
+    const phase = await call("POST", "/api/v1/scheduled-phases", { stageId: tournament.stages[0].id, arenaId: arena.id, timeSlotId: checkIn.id });
+    expect(phase.statusCode).toBe(409);
+    expect(phase.json().reason).toBe("CHECK_IN_SLOT");
+  });
+});
+

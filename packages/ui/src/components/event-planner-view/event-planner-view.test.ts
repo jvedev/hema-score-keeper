@@ -25,6 +25,23 @@ describe("event-planner-view", () => {
     )).toHaveLength(2);
   });
 
+  it("keeps the check-in slot first: not draggable, not deletable and closed to stages", async () => {
+    installPlannerFetchMock(true, { checkInSlot: true });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector('.slot-header[data-slot-id="slot-check-in"]')).not.toBeNull();
+    const header = element.shadowRoot!.querySelector<HTMLElement>('.slot-header[data-slot-id="slot-check-in"]')!;
+    expect(header.getAttribute("draggable")).toBe("false");
+    element.shadowRoot!.querySelector<HTMLButtonElement>('[data-click-action="toggle-slot-details"]')?.click();
+    await expect.poll(() => element.shadowRoot?.querySelector('.slot-header[data-slot-id="slot-check-in"] .slot-details')).not.toBeNull();
+    expect(element.shadowRoot!.querySelector('[data-click-action="delete-slot"][data-id="slot-check-in"]')).toBeNull();
+    expect(element.shadowRoot!.querySelector('[data-click-action="delete-slot"][data-id="slot-1"]')).not.toBeNull();
+    const cell = element.shadowRoot!.querySelector<HTMLElement>('.schedule-cell[data-time-slot-id="slot-check-in"]')!;
+    expect(cell.dataset.break).toBe("true");
+    expect(cell.textContent).toContain("Check-in");
+  });
+
   it("leaves out its own link and Event selector inside the Event-admin shell", async () => {
     installPlannerFetchMock(true);
     const element = document.createElement("event-planner-view");
@@ -207,7 +224,7 @@ describe("event-planner-view", () => {
   });
 });
 
-function installPlannerFetchMock(includeSharedRingSlotPhases = false) {
+function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: { checkInSlot?: boolean } = {}) {
   const eventsMock = installListPlannerEventsMock();
   const listEventsFetch = globalThis.fetch;
   eventsMock.restore();
@@ -703,6 +720,13 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false) {
           secondPhase.arenaId = arena.id;
           secondPhase.arena = arena;
         }
+      }
+      if (options.checkInSlot) {
+        for (const slot of data.schedule.timeSlots) slot.order += 1;
+        data.schedule.timeSlots.unshift({
+          id: "slot-check-in", scheduleId: "schedule-1", order: 0, durationMinutes: 30, label: "Check-in",
+          color: null, isBreak: false, isCheckIn: true, scheduledPhases: [],
+        });
       }
       scheduleState = data;
       return new Response(JSON.stringify(data), {

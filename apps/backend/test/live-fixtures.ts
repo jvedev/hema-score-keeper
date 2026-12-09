@@ -98,7 +98,7 @@ async function seedSource(ctx: TestContext, input: LiveFixtureInput): Promise<vo
     minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, eliminationParticipantCount: null, timeBetweenMatchesMinutes: 2,
   }).execute();
   await database.insertInto("Round").values({ id: ROUND_ID, stageId: STAGE_ID, roundNumber: 1 }).execute();
-  await database.insertInto("EventSchedule").values({ id: SCHEDULE_ID, eventId: EVENT_ID, startTimeMinutes: 540, currentTimeSlotId: null }).execute();
+  await database.insertInto("EventSchedule").values({ id: SCHEDULE_ID, eventId: EVENT_ID, currentTimeSlotId: null }).execute();
   await database.insertInto("ScheduleTimeSlot").values({ id: SLOT_ID, scheduleId: SCHEDULE_ID, order: 1, durationMinutes: 60, label: "Slot 1", color: null, isBreak: 0 }).execute();
 
   for (const [index, ring] of input.rings.entries()) {

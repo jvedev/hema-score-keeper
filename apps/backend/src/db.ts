@@ -86,6 +86,9 @@ interface EventTable {
   minJury: Generated<number>;
   minTable: Generated<number>;
   minFacilitators: Generated<number>;
+  /** Minutes after midnight; also the start of the Event planning. */
+  startTimeMinutes: Generated<number>;
+  endTimeMinutes: Generated<number | null>;
 }
 
 /** One colour of an Event's fighter palette; arena and ring colours pick from it. */
@@ -110,7 +113,6 @@ interface EventAdminTable {
 interface EventScheduleTable {
   id: string;
   eventId: string;
-  startTimeMinutes: number;
   currentTimeSlotId: string | null;
 }
 
@@ -122,6 +124,8 @@ interface ScheduleTimeSlotTable {
   label: string;
   color: string | null;
   isBreak: SqliteBoolean;
+  /** The schedule's first slot: check-in, before any fighting (plan decision 8). */
+  isCheckIn: Generated<SqliteBoolean>;
 }
 
 interface TournamentTable {

@@ -96,7 +96,7 @@ describe("bracket match scheduling", () => {
     await ctx.database.insertInto("EventSchedule").values({
       id: "schedule",
       eventId: "event",
-      startTimeMinutes: 540,
+
       currentTimeSlotId: null,
     }).execute();
     await ctx.database.insertInto("ScheduleTimeSlot").values([

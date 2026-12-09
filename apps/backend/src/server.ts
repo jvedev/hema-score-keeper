@@ -958,6 +958,17 @@ registerWebSocket(app, database);
     if (body.minimumOfficials !== undefined) {
       Object.assign(changes, parseMinimumOfficials(body.minimumOfficials));
     }
+    if (body.startTimeMinutes !== undefined) {
+      changes.startTimeMinutes = requireTimeOfDay(body.startTimeMinutes);
+    }
+    if (body.endTimeMinutes !== undefined) {
+      changes.endTimeMinutes = body.endTimeMinutes === null ? null : requireTimeOfDay(body.endTimeMinutes);
+    }
+    const start = changes.startTimeMinutes ?? current.startTimeMinutes;
+    const end = changes.endTimeMinutes === undefined ? current.endTimeMinutes : changes.endTimeMinutes;
+    if (end !== null && end !== undefined && end <= start) {
+      throw new HttpError(400, "The end time must be after the start time.");
+    }
 
     if (body.eventName !== undefined) {
       changes.eventName = requireString(body.eventName, "Event name");
@@ -1084,7 +1095,13 @@ registerWebSocket(app, database);
     const changes: Partial<BackendDatabase["EventSchedule"]> = {};
 
     if (body.startTimeMinutes !== undefined) {
-      changes.startTimeMinutes = requireTimeOfDay(body.startTimeMinutes);
+      // One source (plan decision 7): the planning starts at the Event's start time.
+      const startTimeMinutes = requireTimeOfDay(body.startTimeMinutes);
+      const event = await database.selectFrom("Event").select("endTimeMinutes").where("id", "=", eventId).executeTakeFirstOrThrow();
+      if (event.endTimeMinutes !== null && event.endTimeMinutes <= startTimeMinutes) {
+        throw new HttpError(400, "The end time must be after the start time.");
+      }
+      await database.updateTable("Event").set({ startTimeMinutes }).where("id", "=", eventId).execute();
     }
     if (body.currentTimeSlotId !== undefined) {
       if (body.currentTimeSlotId === null) {
@@ -1125,7 +1142,7 @@ registerWebSocket(app, database);
       if (requestedOrder < 0) {
         throw new HttpError(400, "Time slot order must be 0 or greater.");
       }
-      requestedOrder = Math.max(0, Math.min(requestedOrder, slots.length));
+      requestedOrder = Math.max(firstFightingOrder(slots), Math.min(requestedOrder, slots.length));
       for (const slot of slots.filter((item) => item.order >= requestedOrder)) {
         await database
           .updateTable("ScheduleTimeSlot")
@@ -1157,7 +1174,10 @@ registerWebSocket(app, database);
       .executeTakeFirstOrThrow();
     await requireEventAdmin(database, schedule.eventId, user);
     const body = ensureObject(request.body, "Schedule time slot");
-    const changes: Partial<BackendDatabase["ScheduleTimeSlot"]> = {};
+    const changes: Updateable<BackendDatabase["ScheduleTimeSlot"]> = {};
+    if (timeSlot.isCheckIn && (body.order !== undefined || body.isBreak !== undefined)) {
+      throw checkInSlotError("The check-in time slot stays first and cannot become a break.");
+    }
 
     if (body.durationMinutes !== undefined) {
       changes.durationMinutes = requireTimeSlotDuration(body.durationMinutes);
@@ -1193,6 +1213,15 @@ registerWebSocket(app, database);
         .orderBy("order asc")
         .execute();
       const withoutCurrent = slots.filter((slot) => slot.id !== id);
+      const checkInFirst = await database
+        .selectFrom("ScheduleTimeSlot")
+        .select("id")
+        .where("scheduleId", "=", timeSlot.scheduleId)
+        .where("isCheckIn", "=", 1)
+        .executeTakeFirst();
+      if (checkInFirst && requestedOrder === 0) {
+        throw checkInSlotError("Nothing goes before the check-in time slot.");
+      }
       const clampedOrder = Math.max(0, Math.min(requestedOrder, withoutCurrent.length));
       withoutCurrent.splice(clampedOrder, 0, { id, order: timeSlot.order });
       for (let index = 0; index < withoutCurrent.length; index += 1) {
@@ -1221,6 +1250,9 @@ registerWebSocket(app, database);
       .where("id", "=", timeSlot.scheduleId)
       .executeTakeFirstOrThrow();
     await requireEventAdmin(database, schedule.eventId, user);
+    if (timeSlot.isCheckIn) {
+      throw checkInSlotError("The check-in time slot cannot be deleted.");
+    }
     const phaseCount = await database
       .selectFrom("ScheduledPhase")
       .select((expressionBuilder) => expressionBuilder.fn.count<number>("id").as("count"))
@@ -2443,6 +2475,16 @@ function validateStagePoolRange(minPoolSize: number, maxPoolSize: number, prefer
   if (preferredPoolSize < minPoolSize || preferredPoolSize > maxPoolSize) {
     throw new HttpError(400, "Preferred pool size must be between the minimum and maximum pool size.");
   }
+}
+
+/** The refusal for anything that would move, remove or misuse the check-in time slot (plan decision 8). */
+function checkInSlotError(message: string): HttpError {
+  return new HttpError(409, message, undefined, { reason: "CHECK_IN_SLOT" });
+}
+
+/** New slots go after the check-in slot when the schedule has one. */
+function firstFightingOrder(slots: ReadonlyArray<{ order: number }>): number {
+  return slots.length > 0 ? 1 : 0;
 }
 
 /** Date, venue and address from a create or update body; `null` or "" clears a field. */

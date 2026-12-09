@@ -228,6 +228,8 @@ export interface ApiScheduleTimeSlot {
   label: string;
   color: string | null;
   isBreak: boolean;
+  /** The check-in slot that opens every schedule; no phases, cannot move or be deleted. */
+  isCheckIn: boolean;
   scheduledPhases: ApiScheduledPhase[];
 }
 
@@ -284,6 +286,10 @@ export interface ApiEventLifecycleFields {
   venueName: string | null;
   address: string | null;
   minimumOfficials: ApiMinimumOfficials;
+  /** Minutes after midnight; the Event planning starts here. */
+  startTimeMinutes: number;
+  /** Minutes after midnight; null = open end. */
+  endTimeMinutes: number | null;
 }
 
 export interface ApiEvent extends ApiEventLifecycleFields {

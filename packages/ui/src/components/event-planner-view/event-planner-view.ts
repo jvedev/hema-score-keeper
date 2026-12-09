@@ -826,8 +826,10 @@ export class EventPlannerView extends BaseComponent {
     const assignmentCount = slot.scheduledPhases.length;
     const isActive = slot.id === currentTimeSlotId;
     const isSelected = slot.id === this.#selectedTimeSlotId;
+    // The check-in slot opens every schedule: it stays first, holds no phases and cannot be deleted.
+    const checkIn = slot.isCheckIn;
     return `
-      <section class="slot-header${slot.isBreak ? " break-slot" : ""}${isActive ? " active-slot" : ""}${isSelected ? " selected-slot" : ""}" data-slot-id="${escapeHtml(slot.id)}" draggable="true" style="--slot-color: ${escapeHtml(slot.color ?? "#6b7280")}">
+      <section class="slot-header${slot.isBreak || checkIn ? " break-slot" : ""}${checkIn ? " check-in-slot" : ""}${isActive ? " active-slot" : ""}${isSelected ? " selected-slot" : ""}" data-slot-id="${escapeHtml(slot.id)}" draggable="${!checkIn}" style="--slot-color: ${escapeHtml(slot.color ?? "#6b7280")}">
         <p>${formatTime(startTimeMinutes)} - ${formatTime(endTimeMinutes)}</p>
         <strong class="slot-label">${escapeHtml(slot.label)}</strong>
         ${isActive ? "<span class=\"slot-active-badge\">Active</span>" : ""}
@@ -838,10 +840,10 @@ export class EventPlannerView extends BaseComponent {
             <label>Label <input name="label" value="${escapeHtml(slot.label)}" required></label>
             <label>Duration <input name="durationMinutes" type="number" min="1" max="1440" value="${slot.durationMinutes}" required></label>
             <label>Color <input name="color" type="color" value="${escapeHtml(slot.color ?? "#6b7280")}"></label>
-            <label class="checkbox-label"><input name="isBreak" type="checkbox"${slot.isBreak ? " checked" : ""}> Break</label>
+            ${checkIn ? "" : `<label class="checkbox-label"><input name="isBreak" type="checkbox"${slot.isBreak ? " checked" : ""}> Break</label>`}
             <button type="submit">Save</button>
           </form>
-          <button type="button" class="icon-button" data-click-action="delete-slot" data-id="${escapeHtml(slot.id)}"${assignmentCount > 0 ? " disabled" : ""} aria-label="Delete time slot" title="Delete time slot">×</button>
+          ${checkIn ? "" : `<button type="button" class="icon-button" data-click-action="delete-slot" data-id="${escapeHtml(slot.id)}"${assignmentCount > 0 ? " disabled" : ""} aria-label="Delete time slot" title="Delete time slot">×</button>`}
           </div>
         ` : ""}
         <div class="slot-actions">
@@ -859,7 +861,7 @@ export class EventPlannerView extends BaseComponent {
   private renderScheduleCell(arenaId: string, slot: ApiScheduleTimeSlot): string {
     const placements = slot.scheduledPhases.filter((candidate) => candidate.arenaId === arenaId);
     return `
-      <div class="schedule-cell${slot.isBreak ? " break-cell" : ""}" data-arena-id="${escapeHtml(arenaId)}" data-time-slot-id="${escapeHtml(slot.id)}" data-break="${slot.isBreak}">
+      <div class="schedule-cell${slot.isBreak || slot.isCheckIn ? " break-cell" : ""}" data-arena-id="${escapeHtml(arenaId)}" data-time-slot-id="${escapeHtml(slot.id)}" data-break="${slot.isBreak || slot.isCheckIn}">
         ${placements.length > 0 ? placements.map((placement) => `
           <article class="phase-card" draggable="${this.#mode === "stages"}" data-placement-id="${escapeHtml(placement.id)}" data-stage-id="${escapeHtml(placement.stage.id)}" style="--tournament-color: ${escapeHtml(placement.stage.tournament.color)}">
             <span>${escapeHtml(placement.stage.tournament.name)}</span>
@@ -873,7 +875,7 @@ export class EventPlannerView extends BaseComponent {
                 ? this.renderAssignmentDropzones(placement, "fighters")
                 : ""}
           </article>
-        `).join("") : slot.isBreak ? "<span>Break</span>" : "<span class=\"drop-hint\">Drag a stage here</span>"}
+        `).join("") : slot.isCheckIn ? "<span>Check-in</span>" : slot.isBreak ? "<span>Break</span>" : "<span class=\"drop-hint\">Drag a stage here</span>"}
       </div>
     `;
   }

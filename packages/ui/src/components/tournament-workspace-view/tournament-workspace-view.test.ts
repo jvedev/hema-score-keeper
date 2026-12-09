@@ -14,7 +14,7 @@ const mockEvent: ApiEvent = {
     version: 1,
     definition: null,
   },
-  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 },
+  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
   tournaments: [
     {
       id: "trn-1",
@@ -1378,7 +1378,7 @@ describe("match planning", () => {
       startTimeMinutes: 540,
       currentTimeSlotId: null,
       timeSlots: [
-        { id: "ts0", scheduleId: "sch", order: 0, durationMinutes: 60, label: "09:00", color: null, isBreak: false, scheduledPhases: [{ id: "ph-pool", stageId: "stg-1", arenaId: "a1", timeSlotId: "ts0", arena: arena("a1") } as never] },
+        { id: "ts0", scheduleId: "sch", order: 0, durationMinutes: 60, label: "09:00", color: null, isBreak: false, isCheckIn: false, scheduledPhases: [{ id: "ph-pool", stageId: "stg-1", arenaId: "a1", timeSlotId: "ts0", arena: arena("a1") } as never] },
         {
           id: "ts1",
           scheduleId: "sch",
@@ -1386,7 +1386,7 @@ describe("match planning", () => {
           durationMinutes: 60,
           label: "10:00",
           color: null,
-          isBreak: false,
+          isBreak: false, isCheckIn: false,
           scheduledPhases: [
             { id: "ph-b1", stageId: "stg-2", arenaId: "a1", timeSlotId: "ts1", arena: arena("a1") } as never,
             { id: "ph-b2", stageId: "stg-2", arenaId: "a2", timeSlotId: "ts1", arena: arena("a2") } as never,

@@ -85,13 +85,7 @@ describe("database-mode scoring journey", () => {
     const arenaId = (arenaResponse.json() as { id: string }).id;
     await ctx.database.insertInto("StageArena").values({ id: "journey-stage-arena", stageId, arenaId }).execute();
 
-    const openingSlot = await ctx.app.inject({
-      method: "POST",
-      url: `/api/v1/events/${eventId}/schedule/slots`,
-      headers: bearer(organizer),
-      payload: { durationMinutes: 60, label: "Opening" },
-    });
-    expect(openingSlot.statusCode).toBe(200);
+    // The schedule opens with its check-in slot (order 0), so this slot is order 1, matching pool round 1.
     const slotResponse = await ctx.app.inject({
       method: "POST",
       url: `/api/v1/events/${eventId}/schedule/slots`,

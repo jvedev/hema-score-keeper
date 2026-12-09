@@ -275,7 +275,7 @@ describe("filling an elimination bracket", () => {
       const db = ctx.database;
       // Pools are done; keep them out of live scoring so only the bracket's bouts are projected.
       await db.updateTable("Match").set({ arenaId: null }).where("roundId", "=", "pool-round").execute();
-      await db.insertInto("EventSchedule").values({ id: "sch", eventId: "ev", startTimeMinutes: 540, currentTimeSlotId: null } as never).execute();
+      await db.insertInto("EventSchedule").values({ id: "sch", eventId: "ev", currentTimeSlotId: null } as never).execute();
       await db.insertInto("ScheduleTimeSlot").values({ id: "slot", scheduleId: "sch", order: 0, durationMinutes: 60, label: "Finals", color: null, isBreak: 0 } as never).execute();
       await db.insertInto("ScheduledPhase").values({ id: "phase", stageId: "bracket", arenaId: "a1", timeSlotId: "slot" }).execute();
       const final = await at(1, 0);

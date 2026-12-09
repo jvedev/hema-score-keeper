@@ -9,7 +9,7 @@ const mockEvents: ApiEvent[] = [
     id: "evt-1",
     eventName: "HEMA Autumn Open 2026",
     ruleset: null,
-    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 },
+    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
     tournaments: [
       {
         id: "trn-1",
@@ -30,7 +30,7 @@ const mockEvents: ApiEvent[] = [
     id: "evt-2",
     eventName: "Winter Sabre Cup",
     ruleset: null,
-    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 },
+    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
     tournaments: [],
     arenas: [],
     rulesets: [],

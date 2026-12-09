@@ -92,7 +92,7 @@ describe("stage structure", () => {
   it("removes the final stages and their planning when separate finals are switched off", async () => {
     const stage = await poolAndElimination();
     const final = (await ctx.database.selectFrom("Stage").select("id").where("type", "=", "FINAL").executeTakeFirstOrThrow()).id;
-    await ctx.database.insertInto("EventSchedule").values({ id: "sch", eventId: "ev", startTimeMinutes: 540, currentTimeSlotId: null }).execute();
+    await ctx.database.insertInto("EventSchedule").values({ id: "sch", eventId: "ev", currentTimeSlotId: null }).execute();
     await ctx.database.insertInto("ScheduleTimeSlot").values({ id: "ts", scheduleId: "sch", order: 0, durationMinutes: 30, label: "1", color: null, isBreak: 0 }).execute();
     await ctx.database.insertInto("ScheduledPhase").values({ id: "sp", stageId: final, arenaId: "a1", timeSlotId: "ts" }).execute();
 

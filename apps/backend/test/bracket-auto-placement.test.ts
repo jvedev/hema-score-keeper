@@ -80,7 +80,7 @@ describe("bracket auto ring placement", () => {
         }
       }
     }
-    await db.insertInto("EventSchedule").values({ id: "schedule", eventId: "ev", startTimeMinutes: 540, currentTimeSlotId: null }).execute();
+    await db.insertInto("EventSchedule").values({ id: "schedule", eventId: "ev", currentTimeSlotId: null }).execute();
     await db.insertInto("ScheduleTimeSlot").values([
       { id: "slot-pools", scheduleId: "schedule", order: 0, durationMinutes: 60, label: "Pools", color: null, isBreak: 0 },
       { id: "slot-bracket", scheduleId: "schedule", order: 1, durationMinutes: 60, label: "Bracket", color: null, isBreak: 0 },

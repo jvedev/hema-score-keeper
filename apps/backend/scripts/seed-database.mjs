@@ -61,10 +61,10 @@ export function seedDatabase(database, backendTables) {
     'INSERT INTO EventColor (id, eventId, name, preset, hex, "order") VALUES (?, ?, ?, ?, ?, ?)',
   );
   const insertEventSchedule = database.prepare(
-    "INSERT INTO EventSchedule (id, eventId, startTimeMinutes, currentTimeSlotId) VALUES (?, ?, ?, ?)",
+    "INSERT INTO EventSchedule (id, eventId, currentTimeSlotId) VALUES (?, ?, ?)",
   );
   const insertScheduleTimeSlot = database.prepare(
-    'INSERT INTO ScheduleTimeSlot (id, scheduleId, "order", durationMinutes, label, color, isBreak) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO ScheduleTimeSlot (id, scheduleId, "order", durationMinutes, label, color, isBreak, isCheckIn) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   );
   const insertTournament = database.prepare(
     'INSERT INTO Tournament (id, eventId, name, rulesetId, currentStageId, "order", color) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -274,8 +274,9 @@ export function seedDatabase(database, backendTables) {
       insertArena.run(ids.arenaA, ids.event, "Arena A", 0, "#d62828", "#2f7dfa");
       insertArena.run(ids.arenaB, ids.event, "Arena B", 1, "#d62828", "#2f7dfa");
 
-      insertEventSchedule.run(ids.schedule, ids.event, 540, null);
-      insertScheduleTimeSlot.run(ids.slot1, ids.schedule, 0, 60, "Ronde 1 - Pools", null, 0);
+      insertEventSchedule.run(ids.schedule, ids.event, null);
+      insertScheduleTimeSlot.run(crypto.randomUUID(), ids.schedule, 0, 30, "Check-in", null, 0, 1);
+      insertScheduleTimeSlot.run(ids.slot1, ids.schedule, 1, 60, "Ronde 1 - Pools", null, 0, 0);
       database.prepare("UPDATE EventSchedule SET currentTimeSlotId = ? WHERE id = ?").run(ids.slot1, ids.schedule);
 
       insertScheduledPhase.run(ids.phase1, ids.poolStage, ids.arenaA, ids.slot1);

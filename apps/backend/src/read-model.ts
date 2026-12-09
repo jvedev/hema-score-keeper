@@ -336,8 +336,18 @@ export async function ensureSchedule(executor: DbExecutor, eventId: string): Pro
   await executor.insertInto("EventSchedule").values({
     id,
     eventId,
-    startTimeMinutes: 540,
     currentTimeSlotId: null,
+  }).execute();
+  // Every schedule opens with check-in (plan decision 8); fighting comes after it.
+  await executor.insertInto("ScheduleTimeSlot").values({
+    id: generateId(),
+    scheduleId: id,
+    order: 0,
+    durationMinutes: 30,
+    label: "Check-in",
+    color: null,
+    isBreak: 0,
+    isCheckIn: 1,
   }).execute();
   return requireValue(
     await executor.selectFrom("EventSchedule").selectAll().where("id", "=", id).executeTakeFirst(),
@@ -765,12 +775,13 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
         label: slot.label,
         color: slot.color,
         isBreak: fromSqliteBoolean(slot.isBreak),
+        isCheckIn: fromSqliteBoolean(slot.isCheckIn),
         scheduledPhases: scheduledPhasesByTimeSlotId.get(slot.id) ?? [],
       }));
     schedulesByEventId.set(scheduleRow.eventId, {
       id: scheduleRow.id,
       eventId: scheduleRow.eventId,
-      startTimeMinutes: scheduleRow.startTimeMinutes,
+      startTimeMinutes: eventRows.find((event) => event.id === scheduleRow.eventId)?.startTimeMinutes ?? 540,
       currentTimeSlotId: scheduleRow.currentTimeSlotId,
       timeSlots: slots,
     });
@@ -795,6 +806,8 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     venueName: row.venueName,
     address: row.address,
     minimumOfficials: { JUDGE: row.minJudges, JURY: row.minJury, TABLE: row.minTable, FACILITATOR: row.minFacilitators },
+    startTimeMinutes: row.startTimeMinutes,
+    endTimeMinutes: row.endTimeMinutes,
     schedule: schedulesByEventId.get(row.id) ?? null,
     tournaments: tournamentsByEventId.get(row.id) ?? [],
     arenas: (arenasByEventId.get(row.id) ?? []).map(toApiArena),
@@ -1025,6 +1038,8 @@ export function toEventMutationResult(event: ApiEvent): ApiEventMutationResult {
     venueName: event.venueName,
     address: event.address,
     minimumOfficials: event.minimumOfficials,
+    startTimeMinutes: event.startTimeMinutes,
+    endTimeMinutes: event.endTimeMinutes,
   };
 }
 
@@ -1345,6 +1360,9 @@ export async function validateScheduledPhase(
   }
   if (fromSqliteBoolean(timeSlot.isBreak)) {
     throw new HttpError(409, "A phase cannot be placed in a break time slot.");
+  }
+  if (fromSqliteBoolean(timeSlot.isCheckIn)) {
+    throw new HttpError(409, "The check-in time slot holds no phases.", undefined, { reason: "CHECK_IN_SLOT" });
   }
 
   const occupiedPlacement = await executor

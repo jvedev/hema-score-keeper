@@ -158,7 +158,8 @@ export const displayProviders = {
     if (!schedule) return [];
     const slots = await db.selectFrom("ScheduleTimeSlot").selectAll().where("scheduleId", "=", schedule.id).orderBy("order").execute();
     const startOf = new Map<string, number>();
-    let minutes = schedule.startTimeMinutes;
+    const event = await db.selectFrom("Event").select("startTimeMinutes").where("id", "=", eventId).executeTakeFirst();
+    let minutes = event?.startTimeMinutes ?? 540;
     for (const slot of slots) {
       startOf.set(slot.id, minutes);
       minutes += slot.durationMinutes;

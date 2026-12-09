@@ -168,7 +168,9 @@ CREATE TABLE "Event" (
   "minJudges" INTEGER NOT NULL DEFAULT 1 CHECK ("minJudges" >= 0),
   "minJury" INTEGER NOT NULL DEFAULT 1 CHECK ("minJury" >= 0),
   "minTable" INTEGER NOT NULL DEFAULT 1 CHECK ("minTable" >= 0),
-  "minFacilitators" INTEGER NOT NULL DEFAULT 0 CHECK ("minFacilitators" >= 0)
+  "minFacilitators" INTEGER NOT NULL DEFAULT 0 CHECK ("minFacilitators" >= 0),
+  "startTimeMinutes" INTEGER NOT NULL DEFAULT 540 CHECK ("startTimeMinutes" BETWEEN 0 AND 1439),
+  "endTimeMinutes" INTEGER CHECK ("endTimeMinutes" BETWEEN 0 AND 1439)
 );
 
 CREATE TABLE "EventColor" (
@@ -203,7 +205,6 @@ CREATE INDEX "EventAdmin_userId_idx" ON "EventAdmin" ("userId");
 CREATE TABLE "EventSchedule" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-  "startTimeMinutes" INTEGER NOT NULL DEFAULT 540,
   "currentTimeSlotId" TEXT REFERENCES "ScheduleTimeSlot" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE UNIQUE INDEX "EventSchedule_eventId_key" ON "EventSchedule" ("eventId");
@@ -216,7 +217,8 @@ CREATE TABLE "ScheduleTimeSlot" (
   "durationMinutes" INTEGER NOT NULL,
   "label" TEXT NOT NULL,
   "color" TEXT,
-  "isBreak" INTEGER NOT NULL DEFAULT 0
+  "isBreak" INTEGER NOT NULL DEFAULT 0,
+  "isCheckIn" INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX "ScheduleTimeSlot_scheduleId_order_key" ON "ScheduleTimeSlot" ("scheduleId", "order");
 
