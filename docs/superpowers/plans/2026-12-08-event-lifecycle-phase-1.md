@@ -27,7 +27,7 @@
 2. *(Confirmed 2026-12-09: warnings only.)* The pre-flight checklist (spec 3.3, amended): tournaments without fighters, stages without a scheduled phase, and scheduled phases below the Event's minimum per role. No ring-device item: rings are created on demand. "Everyone checked in" comes with the check-in desk (phase 4). Hard requirement: at least one scheduled phase in the Event.
 3. *(Confirmed 2026-12-09.)* GO_LIVE creates live scoring for **every** tournament of the Event, including ones without planning (they get an empty projection). A tournament created while the Event is LIVE is activated on creation.
 4. *(Confirmed 2026-12-09.)* LIVE → CHECK_IN removes the Event's `LiveTournament` rows (their `LiveBout`s cascade; `LiveRing.tournamentId` becomes NULL, so ring links and tokens survive).
-5. `GET /api/v1/events` hides DRAFT events from anyone who is not an admin of that Event, and hides ARCHIVED events unless `?includeArchived=true`. The public event page itself is phase 4.
+5. *(Confirmed 2026-12-09, amended.)* `GET /api/v1/events` hides DRAFT events from anyone who is not an admin of that Event (also when `isPublic` is set: a draft is never public), and hides ARCHIVED events unless `?includeArchived=true` **or the event is public** (`isPublic`): public events stay visible after archiving. The public event page itself is phase 4.
 6. Spec 3.4's "a later withdrawal marks them withdrawn in their remaining bouts" needs the `WITHDRAWN` registration status of the event participant, so it moves to phase 2. Phase 1 only keeps fought matches fixed (Task 6). The check-in desk and gear checker roles are phase 3.
 
 7. *(User decision 2026-12-09.)* The Event has a **start time** and an **end time** (`startTimeMinutes`,
@@ -71,7 +71,7 @@
   - `refuses to clear date, venue or address once PLANNED`: set status to `PLANNED` in the DB, PATCH `{date:null}`, `{venueName:null}` and `{address:""}` → each 409 reason `PLACE_AND_DATE_REQUIRED`; `PUBLISH` without an address → 409 `PLACE_AND_DATE_REQUIRED`.
   - `stores minimum officials per role`: new event → `{JUDGE:1, JURY:1, TABLE:1, FACILITATOR:0}`; PATCH `{minimumOfficials:{JURY:2}}` → JURY 2, others unchanged; `-1` → 400.
   - `refuses status in PATCH`: PATCH `{status:"LIVE"}` → 400 (mirrors competitions admin-routes :90).
-  - `hides DRAFT events from non-admins and ARCHIVED by default`: one DRAFT, one PLANNED, one ARCHIVED event; anonymous GET /api/v1/events returns only the PLANNED one; the DRAFT event's admin also sees the DRAFT one; `?includeArchived=true` adds the ARCHIVED one.
+  - `hides DRAFT events from non-admins and ARCHIVED by default`: one DRAFT, one PLANNED, one ARCHIVED event; anonymous GET /api/v1/events returns only the PLANNED one; the DRAFT event's admin also sees the DRAFT one; `?includeArchived=true` adds the ARCHIVED one; an ARCHIVED event with `isPublic` is listed without the flag; a DRAFT event with `isPublic` stays hidden from non-admins.
 - [ ] **Step 2: Run** `npm run test --workspace @hema/backend -- test/event-lifecycle.test.ts` → FAIL.
 - [ ] **Step 3: Implement.** Schema: add to `Event` `"status" TEXT NOT NULL DEFAULT 'DRAFT' CHECK ("status" IN ('DRAFT','PLANNED','CHECK_IN','LIVE','FINISHED','ARCHIVED'))`, `"date" TEXT`, `"venueName" TEXT`, `"address" TEXT`, `"reopenedAt" TEXT`, `"reopenedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL`, `"reopenReason" TEXT`, `"minJudges" INTEGER NOT NULL DEFAULT 1`, `"minJury" INTEGER NOT NULL DEFAULT 1`, `"minTable" INTEGER NOT NULL DEFAULT 1`, `"minFacilitators" INTEGER NOT NULL DEFAULT 0` (each `CHECK (... >= 0)`); bump `SCHEMA_VERSION` to 10; mirror in `EventTable`. Date validation: `/^\d{4}-\d{2}-\d{2}$/` plus a real calendar date. Empty strings for venue/address are stored as NULL.
 - [ ] **Step 4: Run** the test file → PASS; then `npm run test --workspace @hema/backend` (only the 4 known pre-existing failures may remain: live-store ×2, live-bouts, display-data) and `npm run typecheck`.
@@ -274,5 +274,5 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   start time) to which volunteers can be assigned, in particular check-in desk and gear checker volunteers.
   Decided (A): phase 1 creates the check-in slot (Task 1b); the check-in desk and gear checker roles, their
   Event-level assignment to that slot and their rights come with the check-in desk (phase 4).
-  Decision 3 confirmed (all tournaments go live). Decision 4 confirmed (ring links and tokens are kept). Remaining review: decisions 5–6.
+  Decision 3 confirmed (all tournaments go live). Decision 4 confirmed (ring links and tokens are kept). Decision 5 confirmed with an amendment: public (`isPublic`) events stay visible when archived; a draft is never shown to non-admins. Remaining review: decision 6.
 - Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
