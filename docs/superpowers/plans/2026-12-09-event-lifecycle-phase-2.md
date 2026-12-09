@@ -24,7 +24,14 @@
 
 ## Decisions made in this plan (not in the spec; confirm during review)
 
-1. *(Confirmed 2026-12-09.)* **What a withdrawal does to the remaining bouts** (spec 3.4 says only "marks them withdrawn"): a match is marked with `withdrawnEntryId`. In a **pool** the marked match is void: it is not fought, does not count in the standings, and counts as finished for "pool complete". In an **elimination** stage the opponent wins by walkover (`winnerEntryId` = opponent, no scores) and the bracket advances. A match with both fighters withdrawn: void in a pool; in elimination the bracket slot gets a bye-like empty winner (`winnerEntryId` NULL, advance nobody).
+1. *(Confirmed and amended by the user 2026-12-09.)* **What a withdrawal does to the remaining bouts** (spec 3.4 says only "marks them withdrawn"). An unfought match of the withdrawn fighter is marked with `withdrawnEntryId`; what happens next depends on when:
+   - **During the pools**: the marked match is void: not fought, not counted in the standings, and counted as finished for "pool complete".
+   - **After the pools, before any elimination match has started**: the fighter is left out and the bracket is **re-seeded** from the pool standings without them, so the best-ranked fighter who did not qualify comes in (with the lowest seed). No match is marked. If the bracket has not been filled yet, filling it simply skips the withdrawn fighter.
+   - **During the elimination** (any round before the semi-finals are decided): the opponent wins by **walkover** (`winnerEntryId` = opponent, no scores) and the bracket advances as after a normal win.
+   - **A gold finalist withdraws before the gold final**: the **bronze final is fought first and its winner takes the place** in the gold final; the bronze loser is 3rd. If the bronze final was already decided, its winner moves up at once. Without a bronze match (stage setting off) the other finalist wins by walkover.
+   - **A bronze finalist withdraws before the bronze final**: the **best quarter-final loser** takes the place: of the fighters who lost in the round before the semi-finals, the one with the best pool ranking (in an elimination-only tournament: the best entry seed, then the stored draw order). With nobody left to bring in, the other bronze finalist wins by walkover.
+   - A match whose two fighters both withdrew: void in a pool; in the elimination nobody advances (`winnerEntryId` NULL).
+   Final places that follow from a replacement (who is 3rd, 4th) are computed in phase 5's final ranking; this phase only keeps the matches right.
 2. **Withdrawal is Event-wide** (status lives on the event participant): it applies to all of the person's tournaments and volunteer assignments. Taking someone out of one tournament stays "delete the entry" (allowed while they have not fought, as today).
 3. **Before anything is fought**, withdrawing removes the person's `ScheduledAssignment` rows in phases that have not started (pool places and official duties); the pool's matches regenerate through `syncStageArtifacts`. Their entries stay (so the record shows what they had registered for) but are ignored by pool assignment, elimination seeding and the go-live checklist's fighter count.
 4. **A running bout blocks withdrawal** (409 `BOUT_RUNNING`): the table finishes or corrects it first.
@@ -41,7 +48,7 @@
 
 1. **Anonymous visitor on a public Event** reads the event payload: no `skills`, no assessed level anywhere. Test in Task 2.
 2. **Withdrawing a fighter halfway through their pool**: fought matches keep their scores, unfought ones become void, the pool standings rank the others as if those bouts never existed, and the pool still counts as complete so the bracket can fill. Test in Task 4.
-3. **Withdrawal in the elimination while the opponent's next match is already planned**: the opponent advances into the next match exactly as after a normal win. Test in Task 4.
+3. **Withdrawal in the elimination while the opponent's next match is already planned**: the opponent advances into the next match exactly as after a normal win; and a gold finalist withdrawing **before** the bronze final is fought: the gold final waits for the bronze winner instead of giving a walkover. Tests in Task 4.
 4. **A tournament admin of tournament A** tries to withdraw (status change) a participant who also fights in B: 403; editing their preferences works. Test in Task 2.
 5. **Adding a fighter whose event participant is WITHDRAWN** through the tournament workspace: 409 `PARTICIPANT_WITHDRAWN`, no entry created. Test in Task 1.
 
@@ -136,26 +143,31 @@
 
 **Files:**
 - Create: `apps/backend/src/events/withdrawal.ts`
-- Modify: `apps/backend/src/events/event-participants.ts` (status transitions), `packages/ranking/src/pool-standings.ts` (withdrawn matches), `apps/backend/src/tournaments/bracket-advance.ts` (walkover), `apps/backend/src/live/database-mode.ts` (projection: withdrawn bouts), `apps/backend/src/schema.ts` + `db.ts` (`LiveBout."withdrawnSide" TEXT CHECK IN ('LEFT','RIGHT')`), the live bout mutation routes (start/score refuse)
+- Modify: `apps/backend/src/events/event-participants.ts` (status transitions), `packages/ranking/src/pool-standings.ts` (withdrawn matches), `apps/backend/src/tournaments/bracket-advance.ts` (walkover; bronze winner into a gold final slot), `apps/backend/src/tournaments/bracket-routes.ts` (`fillBracket` skips withdrawn fighters; re-seed reuses it), `apps/backend/src/live/database-mode.ts` (projection: withdrawn bouts), `apps/backend/src/schema.ts` + `db.ts` (`LiveBout."withdrawnSide" TEXT CHECK IN ('LEFT','RIGHT')`), the live bout mutation routes (start/score refuse)
 - Test: `apps/backend/test/event-withdrawal.test.ts` (new), `packages/ranking/src/pool-standings.test.ts`
 
 **Interfaces:**
-- Consumes: `matchIdsOfEntry`, `requireMatchesNotStarted`, `syncStageArtifacts`, `advanceBracket(executor, matchId)`.
-- Produces: `withdrawParticipant(executor, participantId: string, byUserId: string, now: string): Promise<void>` and `undoWithdrawal(executor, participantId: string): Promise<void>` in `withdrawal.ts`. `PoolMatchInput` gains `withdrawn: boolean`; `poolMatchFinished` returns `true` for a withdrawn match; `poolStandings` skips withdrawn matches. `ApiLiveBout.withdrawnSide: "LEFT" | "RIGHT" | null`. Reasons: `BOUT_RUNNING`, `WITHDRAWAL_APPLIED`, `FIGHTER_WITHDRAWN` (live start/score on a withdrawn bout).
+- Consumes: `matchIdsOfEntry`, `requireMatchesNotStarted`, `syncStageArtifacts`, `advanceBracket(executor, matchId)`, `fillBracket` / `stagesHaveStarted` / `syncFinalStages` (`bracket-routes.ts`; export `fillBracket`).
+- Produces: `withdrawParticipant(executor, participantId: string, byUserId: string, now: string): Promise<void>` and `undoWithdrawal(executor, participantId: string): Promise<void>` in `withdrawal.ts`. `PoolMatchInput` gains `withdrawn: boolean`; `poolMatchFinished` returns `true` for a withdrawn match; `poolStandings` skips withdrawn matches. `ApiLiveBout.withdrawnSide: "LEFT" | "RIGHT" | null`. `Match` gains `"awaitsBronzeWinner" INTEGER NOT NULL DEFAULT 0` (set on the gold final when a finalist withdrew before the bronze final was decided; `advanceBracket` on the bronze final puts its winner into the withdrawn side and clears the flag). Helper `bestQuarterFinalLoser(executor, stageId: string, exclude: string[]): Promise<string | null>` (entry id) in `withdrawal.ts`. Reasons: `BOUT_RUNNING`, `WITHDRAWAL_APPLIED`, `FIGHTER_WITHDRAWN` (live start/score on a withdrawn bout).
 
 - [ ] **Step 1: Write failing tests:**
   - pool-standings unit: `a withdrawn match counts as finished and does not count`: three fighters, A–B 5:3 fought, B–C withdrawn (C) → standings equal those of only A–B; `poolMatchFinished({...withdrawn:true})` is `true`.
   - `withdrawing before the pool starts removes pool and official places` (Event PLANNED): fighter assigned to a pool phase and as JUDGE in another phase → PATCH `{status:"WITHDRAWN"}` → both `ScheduledAssignment` rows gone, pool matches regenerated without them, entry still there, `withdrawnAt`/`withdrawnBy` set.
   - `halfway through the pool` (Review Focus 2): Event LIVE, two of the fighter's four pool matches fought → the two fought keep scores; the other two have `withdrawnEntryId` = their entry and no winner; their live bouts have `withdrawnSide`; the pool standings route ranks the rest as if those bouts did not exist; filling the bracket (`bracket-fill` path) succeeds.
   - `elimination walkover advances the opponent` (Review Focus 3): quarter-final not fought, fighter withdraws → opponent is `winnerEntryId`, no scores, the semi-final has the opponent in the right slot (same as `advanceBracket` after a win).
+  - `after the pools the bracket is re-seeded`: 17 fighters, 16 to the elimination, bracket filled, nothing fought → a qualified fighter withdraws → the bracket is filled again from the standings without them; the 17th-ranked fighter is in it with seed 16; no match is marked.
+  - `gold finalist withdraws before the bronze final`: semi-finals decided, bronze and gold not fought → finalist A withdraws → gold final has `awaitsBronzeWinner = 1` and no winner; deciding the bronze final (C beats D) puts C in A's slot of the gold final, flag cleared.
+  - `gold finalist withdraws after the bronze final`: bronze already won by C → C moves into the gold final at once.
+  - `gold finalist withdraws without a bronze match`: the other finalist wins by walkover.
+  - `bronze finalist withdraws`: quarter-final losers E (pool rank 3) and F (pool rank 7) → E replaces C in the bronze final; with no quarter-final loser left → walkover for D.
   - `both sides withdrawn in elimination`: winner stays NULL, nothing advances, no error.
   - `running bout blocks withdrawal`: live bout RUNNING → 409 `BOUT_RUNNING`, nothing changed.
   - `live scoring refuses a withdrawn bout`: start → 409 `FIGHTER_WITHDRAWN`.
   - `undo only before any mark`: withdrawn in PLANNED (no marks) → PATCH `{status:"CONFIRMED"}` 200; withdrawn with a marked match → 409 `WITHDRAWAL_APPLIED`.
 - [ ] **Step 2: Run** `npm run test --workspace @hema/backend -- test/event-withdrawal.test.ts` and `npm run test --workspace @hema/ranking` → FAIL.
-- [ ] **Step 3: Implement** `withdrawal.ts` (one transaction: guard running bouts → delete unstarted-phase assignments → `syncStageArtifacts` for touched stages → mark unfought matches → walkover + `advanceBracket` for elimination matches → refresh live bouts with `refreshLiveBoutForMatch` → set status/`withdrawnAt`/`withdrawnByUserId`), the ranking change, the projection column, the live guards.
+- [ ] **Step 3: Implement** `withdrawal.ts` (one transaction: guard running bouts → delete unstarted-phase assignments → `syncStageArtifacts` for touched stages → for each tournament pick the case of Decision 1 (pool running / bracket not started → `fillBracket` again / elimination running → walkover + `advanceBracket` / gold final → `awaitsBronzeWinner` or immediate move-up / bronze final → `bestQuarterFinalLoser`) and mark unfought matches → refresh live bouts with `refreshLiveBoutForMatch` → set status/`withdrawnAt`/`withdrawnByUserId`), the ranking change, the projection column, the live guards.
 - [ ] **Step 4: Run** both test commands → PASS; full backend suite (4 known failures); `npm run typecheck`.
-- [ ] **Step 5: Commit** `feat(backend): withdrawing a participant voids pool bouts and gives elimination walkovers`.
+- [ ] **Step 5: Commit** `feat(backend): withdrawal voids pool bouts, re-seeds or walks over in the bracket, replaces finalists`.
 
 ### Task 5: API client and OpenAPI
 
@@ -231,4 +243,4 @@ Page content: a table with name, club, status badge (`REGISTERED`/`CONFIRMED`/`W
 
 ## Status / next
 
-Not started. Plan written 2026-12-09; Decision 1 confirmed by the user the same day. Awaiting the review of decisions 2–12.
+Not started. Plan written 2026-12-09; Decision 1 confirmed and amended by the user the same day (re-seed before the elimination, bronze winner replaces a gold finalist, best quarter-final loser replaces a bronze finalist, walkover elsewhere in the bracket). Awaiting the review of decisions 2–12.
