@@ -2,13 +2,16 @@ import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import {
   DEFAULT_BRACKET_SETTINGS,
+  extendDraw,
   groupPools,
   PAIRING_RULES,
   planBracket,
   poolMatchFinished,
   poolStandings,
   SEEDING_RULES,
+  seedsByEntrySeed,
   type BracketSettings,
+  type Seed,
 } from "@hema/ranking";
 import { requirePathParam } from "../access-user.js";
 import { requireUser } from "../bouts/bout-routes.js";
@@ -46,25 +49,6 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
   const stages = (await executor.selectFrom("Stage").selectAll().where("tournamentId", "=", tournament.id).execute()).sort(compareStageRows);
   const position = stages.findIndex((item) => item.id === stage.id);
 
-  // The pools this bracket is seeded from: the last pool stage before it.
-  const poolStage = stages.slice(0, position).reverse().find((item) => item.type === "POOL");
-  if (!poolStage) {
-    throw new HttpError(409, "There is no pool stage before this bracket to seed it from.");
-  }
-  const poolMatches = await executor
-    .selectFrom("Match")
-    .innerJoin("Round", "Round.id", "Match.roundId")
-    .selectAll("Match")
-    .where("Round.stageId", "=", poolStage.id)
-    .execute();
-  if (poolMatches.length === 0) {
-    throw new HttpError(409, "The pools have no matches yet.");
-  }
-  const played = poolMatches.filter(poolMatchFinished).length;
-  if (played < poolMatches.length) {
-    throw new HttpError(409, `The pools are not finished yet: ${played} of ${poolMatches.length} matches fought.`);
-  }
-
   const settings = bracketSettingsOfStage(stage);
   const later = stages.slice(position + 1);
   // With separate final stages the ruleset wants a Final (and Bronze final) stage after the bracket: create what is missing.
@@ -99,21 +83,54 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
   const bracketStageIds = [...new Set([stage.id, finalStage?.id, bronzeStage?.id, ...ownStageIds].filter((id): id is string => id !== undefined))];
   await requireBracketUntouched(executor, bracketStageIds);
 
-  // Seeds: standings per pool (pools in arena order), then the ruleset's seeding and pairing rules.
-  const entries = await executor.selectFrom("Entry").select(["id", "seed"]).where("tournamentId", "=", tournament.id).execute();
-  const seedOf = new Map(entries.map((entry) => [entry.id, entry.seed] as const));
-  const arenas = await executor.selectFrom("Arena").select(["id", "order"]).where("eventId", "=", event.id).execute();
-  const pools = groupPools(poolMatches, new Map(arenas.map((arena) => [arena.id, arena.order] as const))).map((pool) => {
-    const fighterIds = new Set(pool.matches.flatMap((match) => [match.entryAId, match.entryBId]).filter((id): id is string => id !== null));
-    return {
-      number: pool.number,
-      standings: poolStandings(
-        [...fighterIds].map((entryId) => ({ entryId, seed: seedOf.get(entryId) ?? null })),
-        pool.matches,
-      ),
-    };
-  });
-  const seeds = SEEDING_RULES[settings.seeding]!(pools);
+  // Seeds: by entry seed plus the stored draw, or from the pool standings (pools in arena order).
+  let seeds: Seed[];
+  if (settings.seeding === "by-entry-seed") {
+    const fighters = await executor
+      .selectFrom("Entry")
+      .select(["id", "seed"])
+      .where("tournamentId", "=", tournament.id)
+      .where("kind", "in", ["FIGHTER", "BOTH"])
+      .execute();
+    const unseeded = fighters.filter((entry) => entry.seed === null).map((entry) => entry.id);
+    const draw = extendDraw(stage.drawOrderJson ? (JSON.parse(stage.drawOrderJson) as string[]) : [], unseeded, Math.random);
+    await executor.updateTable("Stage").set({ drawOrderJson: JSON.stringify(draw) }).where("id", "=", stage.id).execute();
+    seeds = seedsByEntrySeed(fighters.map((entry) => ({ entryId: entry.id, seed: entry.seed })), draw);
+  } else {
+    // The pools this bracket is seeded from: the last pool stage before it.
+    const poolStage = stages.slice(0, position).reverse().find((item) => item.type === "POOL");
+    if (!poolStage) {
+      throw new HttpError(409, "There is no pool stage before this bracket to seed it from.");
+    }
+    const poolMatches = await executor
+      .selectFrom("Match")
+      .innerJoin("Round", "Round.id", "Match.roundId")
+      .selectAll("Match")
+      .where("Round.stageId", "=", poolStage.id)
+      .execute();
+    if (poolMatches.length === 0) {
+      throw new HttpError(409, "The pools have no matches yet.");
+    }
+    const played = poolMatches.filter(poolMatchFinished).length;
+    if (played < poolMatches.length) {
+      throw new HttpError(409, `The pools are not finished yet: ${played} of ${poolMatches.length} matches fought.`);
+    }
+    // Seeds: standings per pool (pools in arena order), then the ruleset's seeding and pairing rules.
+    const entries = await executor.selectFrom("Entry").select(["id", "seed"]).where("tournamentId", "=", tournament.id).execute();
+    const seedOf = new Map(entries.map((entry) => [entry.id, entry.seed] as const));
+    const arenas = await executor.selectFrom("Arena").select(["id", "order"]).where("eventId", "=", event.id).execute();
+    const pools = groupPools(poolMatches, new Map(arenas.map((arena) => [arena.id, arena.order] as const))).map((pool) => {
+      const fighterIds = new Set(pool.matches.flatMap((match) => [match.entryAId, match.entryBId]).filter((id): id is string => id !== null));
+      return {
+        number: pool.number,
+        standings: poolStandings(
+          [...fighterIds].map((entryId) => ({ entryId, seed: seedOf.get(entryId) ?? null })),
+          pool.matches,
+        ),
+      };
+    });
+    seeds = SEEDING_RULES[settings.seeding]!(pools);
+  }
   const wanted = stage.eliminationParticipantCount ?? seeds.length;
   const qualified = seeds.slice(0, Math.min(wanted, seeds.length));
   if (qualified.length < 2) {

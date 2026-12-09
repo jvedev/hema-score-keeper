@@ -318,5 +318,90 @@ describe("filling an elimination bracket", () => {
       expect(await bracketMatches()).toEqual([]);
     });
   });
-});
 
+  describe("elimination only (spec 2026-12-08 section 3.5a)", () => {
+    async function setupEliminationOnly(fighters: Array<{ id: string; seed: number | null }>, count: number | null = 16) {
+      const db = ctx.database;
+      await db.insertInto("Event").values({ id: "ev", eventName: "Day", rulesetId: null, allFightersAreVolunteers: 0 }).execute();
+      await db.insertInto("Arena").values({ id: "a1", eventId: "ev", name: "Red", order: 1 } as never).execute();
+      await db
+        .insertInto("Tournament")
+        .values({ id: "t", eventId: "ev", createdByUserId: admin.id, name: "Open", rulesetId: null, currentStageId: null, order: 0, color: "#000000" })
+        .execute();
+      await db.insertInto("TournamentAdmin").values({ tournamentId: "t", userId: admin.id, addedByUserId: admin.id, createdAt: "2026-12-08T10:00:00.000Z" }).execute();
+      await db
+        .insertInto("Stage")
+        .values({
+          id: "bracket",
+          tournamentId: "t",
+          type: "ELIMINATION",
+          name: "bracket",
+          rulesetId: null,
+          minPoolSize: null,
+          maxPoolSize: null,
+          preferredPoolSize: null,
+          eliminationParticipantCount: count,
+          timeBetweenMatchesMinutes: 2,
+          seeding: "by-entry-seed",
+          pairing: "standard",
+          bronzeMatch: 1,
+          separateFinalStages: 0,
+        } as never)
+        .execute();
+      for (const fighter of fighters) await addFighter(fighter.id, fighter.seed);
+    }
+
+    async function addFighter(id: string, seed: number | null) {
+      await insertUser(ctx.database, { id: `u-${id}`, role: "USER", name: `Fighter ${id}` });
+      await ctx.database.insertInto("Entry").values({ id, tournamentId: "t", userId: `u-${id}`, kind: "FIGHTER", seed } as never).execute();
+    }
+
+    const storedDraw = async () =>
+      JSON.parse((await ctx.database.selectFrom("Stage").select("drawOrderJson").where("id", "=", "bracket").executeTakeFirstOrThrow()).drawOrderJson ?? "[]") as string[];
+
+    it("seeds by entry seed and gives the top seeds the byes when fighters are fewer than the count", async () => {
+      const fighters = Array.from({ length: 11 }, (_, index) => ({ id: `e${index + 1}`, seed: index < 3 ? index + 1 : null }));
+      await setupEliminationOnly(fighters);
+      const response = await fill();
+      expect(response.statusCode).toBe(200);
+      const matches = await bracketMatches();
+      const firstRound = matches.filter((m) => m.bracketRound === 0);
+      expect(firstRound).toHaveLength(3);
+      const firstRoundFighters = firstRound.flatMap((m) => [m.entryAId, m.entryBId]);
+      for (const seeded of ["e1", "e2", "e3"]) expect(firstRoundFighters).not.toContain(seeded);
+      const secondRound = matches.filter((m) => m.bracketRound === 1).flatMap((m) => [m.entryAId, m.entryBId]);
+      for (const seeded of ["e1", "e2", "e3"]) expect(secondRound).toContain(seeded);
+    });
+
+    it("draws the unseeded fighters once and refills to the identical bracket", async () => {
+      await setupEliminationOnly(Array.from({ length: 6 }, (_, index) => ({ id: `e${index + 1}`, seed: null })));
+      expect((await fill()).statusCode).toBe(200);
+      const pairs = async () => (await bracketMatches()).map((m) => [m.bracketRound, m.bracketPosition, m.entryAId, m.entryBId]);
+      const first = await pairs();
+      const draw = await storedDraw();
+      expect([...draw].sort()).toEqual(["e1", "e2", "e3", "e4", "e5", "e6"]);
+      expect((await fill()).statusCode).toBe(200);
+      expect(await pairs()).toEqual(first);
+      expect(await storedDraw()).toEqual(draw);
+    });
+
+    it("keeps the draw order of the remaining fighters when entries change", async () => {
+      await setupEliminationOnly(Array.from({ length: 6 }, (_, index) => ({ id: `e${index + 1}`, seed: null })));
+      expect((await fill()).statusCode).toBe(200);
+      const before = await storedDraw();
+      await ctx.database.deleteFrom("Entry").where("id", "=", before[2]!).execute();
+      await addFighter("e7", null);
+      await addFighter("e8", null);
+      expect((await fill()).statusCode).toBe(200);
+      const after = await storedDraw();
+      const remaining = before.filter((id) => id !== before[2]);
+      expect(after.slice(0, remaining.length)).toEqual(remaining);
+      expect([...after.slice(remaining.length)].sort()).toEqual(["e7", "e8"]);
+    });
+
+    it("still needs two fighters", async () => {
+      await setupEliminationOnly([{ id: "e1", seed: null }]);
+      expect((await fill()).statusCode).toBe(409);
+    });
+  });
+});
