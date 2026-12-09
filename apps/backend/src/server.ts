@@ -296,7 +296,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
 
   app.get("/api/v1/users", async (request) => {
     await requireAdminUser(request, database);
-    return loadUsers(database);
+    return loadUsers(database, undefined, { includeSkills: true });
   });
 
   app.post("/api/v1/users", async (request) => {
@@ -320,7 +320,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
       tableVolunteer: 0,
       otherVolunteer: 0,
     }).execute();
-    return requireUserApi(database, id);
+    return requireUserApi(database, id, { includeSkills: true });
   });
 
   registerClubRoutes(app, database);
@@ -753,7 +753,7 @@ registerWebSocket(app, database);
     if (Object.keys(changes).length > 0) {
       await database.updateTable("User").set(changes).where("id", "=", id).execute();
     }
-    return requireUserApi(database, id);
+    return requireUserApi(database, id, { includeSkills: true });
   });
 
   app.post("/api/v1/skills", async (request) => {
@@ -2371,74 +2371,6 @@ async function entryParticipantFor(
   const participant = await ensureEventParticipant(executor, targetEventId, targetUserId, now);
   requireParticipantNotWithdrawn(participant);
   return participant.id;
-}
-
-/**
- * Parses the desired JUDGE/JURY skill state for the scoped participant save. A null
- * payload of `undefined` means "no skill changes"; a `null` level clears the skill.
- */
-function parseParticipantSkills(
-  value: unknown,
-): Array<{ skillName: "JUDGE" | "JURY"; skillLevel: number | null }> | null {
-  if (value === undefined) return null;
-  if (!Array.isArray(value)) {
-    throw new HttpError(400, "Skills must be a list.");
-  }
-  return value.map((item) => {
-    if (typeof item !== "object" || item === null) {
-      throw new HttpError(400, "Each skill must be an object.");
-    }
-    const skill = item as { skillName?: unknown; skillLevel?: unknown };
-    const skillName = requireString(skill.skillName, "Skill name");
-    if (skillName !== "JUDGE" && skillName !== "JURY") {
-      throw new HttpError(400, `Skill \"${skillName}\" cannot be managed here.`);
-    }
-    const skillLevel = skill.skillLevel === null || skill.skillLevel === undefined
-      ? null
-      : requirePositiveInteger(skill.skillLevel, "Skill level");
-    return { skillName, skillLevel };
-  });
-}
-
-/**
- * Replaces the saved state of the given skill names with the desired levels, leaving
- * skill names the editor does not manage untouched, and collapsing any duplicate rows
- * older data may contain into a single row per managed skill name.
- */
-async function applyParticipantSkills(
-  executor: DbExecutor,
-  userId: string,
-  changes: Array<{ skillName: "JUDGE" | "JURY"; skillLevel: number | null }>,
-): Promise<void> {
-  for (const { skillName, skillLevel } of changes) {
-    const existing = await executor
-      .selectFrom("Skill")
-      .selectAll()
-      .where("userId", "=", userId)
-      .where("skillName", "=", skillName)
-      .orderBy("id")
-      .execute();
-    if (skillLevel === null) {
-      await executor.deleteFrom("Skill").where("userId", "=", userId).where("skillName", "=", skillName).execute();
-      continue;
-    }
-    if (existing.length === 0) {
-      await executor.insertInto("Skill").values({
-        id: generateId(),
-        userId,
-        skillName,
-        skillLevel,
-      }).execute();
-      continue;
-    }
-    const primary = existing[0]!;
-    if (primary.skillLevel !== skillLevel) {
-      await executor.updateTable("Skill").set({ skillLevel }).where("id", "=", primary.id).execute();
-    }
-    for (const duplicate of existing.slice(1)) {
-      await executor.deleteFrom("Skill").where("id", "=", duplicate.id).execute();
-    }
-  }
 }
 
 /**

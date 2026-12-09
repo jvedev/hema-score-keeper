@@ -8,6 +8,7 @@ import { ensureObject, HttpError, requireBoolean, requireString } from "../http.
 import { generateId } from "../read-model.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { isEventAdmin, requireEventAdmin } from "./access.js";
+import { applyAssessedSkills, loadParticipantSkills, parseSkillLevelChanges } from "./event-skills.js";
 import { matchIdsOfEntry, requireEventWritable, requireMatchesNotStarted } from "./event-guards.js";
 
 export type EventParticipantRow = Selectable<BackendDatabase["EventParticipant"]>;
@@ -80,7 +81,7 @@ async function requireParticipantRow(executor: DbExecutor, id: string): Promise<
 }
 
 /**
- * Who may edit a participant's preferences, volunteering and (later) assessed skills: an Event admin, or a
+ * Who may edit a participant's preferences, volunteering and assessed skills: an Event admin, or a
  * tournament admin of a tournament the participant has an entry in (plan 2026-12-09 decision 9). Otherwise 403.
  * Status changes and deletion stay Event-admin only; callers use the returned flag for that.
  */
@@ -137,16 +138,7 @@ async function loadEventParticipants(executor: DbExecutor, eventId: string, only
     .orderBy("Tournament.order")
     .orderBy("Entry.id")
     .execute();
-  const skillRows = await executor
-    .selectFrom("Skill")
-    .select(["userId", "skillName", "skillLevel"])
-    .where("userId", "in", rows.map((row) => row.userId))
-    .where("skillName", "in", ["JUDGE", "JURY"])
-    .execute();
-  const selfLevel = (userId: string, name: "JUDGE" | "JURY"): number | null => {
-    const levels = skillRows.filter((skill) => skill.userId === userId && skill.skillName === name).map((skill) => skill.skillLevel);
-    return levels.length === 0 ? null : Math.max(...levels);
-  };
+  const skills = await loadParticipantSkills(executor, eventId, rows.map((row) => ({ id: row.id, userId: row.userId })));
 
   return rows.map((row) => ({
     id: row.id,
@@ -164,7 +156,7 @@ async function loadEventParticipants(executor: DbExecutor, eventId: string, only
     entries: entryRows
       .filter((entry) => entry.eventParticipantId === row.id)
       .map((entry) => ({ id: entry.id, tournamentId: entry.tournamentId, seed: entry.seed })),
-    skills: { JUDGE: { self: selfLevel(row.userId, "JUDGE") }, JURY: { self: selfLevel(row.userId, "JURY") } },
+    skills: skills.get(row.id)!,
     withdrawnAt: row.withdrawnAt,
     withdrawnBy: row.withdrawnById && row.withdrawnByName !== null ? { id: row.withdrawnById, name: row.withdrawnByName } : null,
   }));
@@ -268,8 +260,14 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
         changes[PREFERENCE_COLUMNS[role]] = toSqliteBoolean(flag);
       }
     }
-    if (Object.keys(changes).length > 0) {
-      await database.updateTable("EventParticipant").set(changes).where("id", "=", id).execute();
+    const assessedSkills = body.assessedSkills === undefined ? [] : parseSkillLevelChanges(body.assessedSkills, "Assessed skills");
+    if (Object.keys(changes).length > 0 || assessedSkills.length > 0) {
+      await database.transaction().execute(async (trx) => {
+        if (Object.keys(changes).length > 0) {
+          await trx.updateTable("EventParticipant").set(changes).where("id", "=", id).execute();
+        }
+        await applyAssessedSkills(trx, id, assessedSkills, user.id, app.now().toISOString());
+      });
     }
     return requireEventParticipantApi(database, participant.eventId, id);
   });

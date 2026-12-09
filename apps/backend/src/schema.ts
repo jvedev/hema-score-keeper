@@ -28,6 +28,7 @@ export const BACKEND_TABLES = [
   "Tournament",
   "TournamentAdmin",
   "EventParticipant",
+  "EventSkillAssessment",
   "Entry",
   "Stage",
   "StageArena",
@@ -273,6 +274,18 @@ CREATE TABLE "EventParticipant" (
 );
 CREATE UNIQUE INDEX "EventParticipant_eventId_userId_key" ON "EventParticipant" ("eventId", "userId");
 CREATE INDEX "EventParticipant_userId_idx" ON "EventParticipant" ("userId");
+
+-- An Event admin's assessment of a participant's judge or jury skill in this Event (spec 2026-12-08 section 3.7).
+-- Seen only by admins of this Event (and, as a suggestion, by admins of the person's other Events).
+CREATE TABLE "EventSkillAssessment" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventParticipantId" TEXT NOT NULL REFERENCES "EventParticipant" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "skillName" TEXT NOT NULL CHECK ("skillName" IN ('JUDGE', 'JURY')),
+  "skillLevel" INTEGER NOT NULL CHECK ("skillLevel" > 0),
+  "assessedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "assessedAt" TEXT NOT NULL
+);
+CREATE UNIQUE INDEX "EventSkillAssessment_eventParticipantId_skillName_key" ON "EventSkillAssessment" ("eventParticipantId", "skillName");
 
 -- "Fights in this tournament". Its userId always equals its event participant's userId.
 CREATE TABLE "Entry" (

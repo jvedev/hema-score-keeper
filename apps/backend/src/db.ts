@@ -161,6 +161,15 @@ interface EventParticipantTable {
   withdrawnByUserId: Generated<string | null>;
 }
 
+interface EventSkillAssessmentTable {
+  id: string;
+  eventParticipantId: string;
+  skillName: "JUDGE" | "JURY";
+  skillLevel: number;
+  assessedByUserId: string | null;
+  assessedAt: string;
+}
+
 interface EntryTable {
   id: string;
   tournamentId: string;
@@ -617,6 +626,7 @@ export interface BackendDatabase {
   Tournament: TournamentTable;
   TournamentAdmin: TournamentAdminTable;
   EventParticipant: EventParticipantTable;
+  EventSkillAssessment: EventSkillAssessmentTable;
   Entry: EntryTable;
   Arena: ArenaTable;
   Stage: StageTable;

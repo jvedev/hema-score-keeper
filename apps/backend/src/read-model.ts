@@ -163,11 +163,11 @@ function requireValue<T>(value: T | undefined, message: string): T {
 }
 
 /**
- * Users with their skills. The event payload (public screens) passes `includeSkills: false`: skills are personal
- * and come only from the participants route (plan 2026-12-09 decision 10).
+ * Users, with their `Skill` rows only when `includeSkills` is set: skills are personal, so only admin-only responses
+ * ask for them; Event screens get them from the participants route (plan 2026-12-09 decision 10).
  */
 export async function loadUsers(executor: DbExecutor, userIds?: readonly string[], options: { includeSkills?: boolean } = {}): Promise<ApiUser[]> {
-  const includeSkills = options.includeSkills ?? true;
+  const includeSkills = options.includeSkills ?? false;
   const ids = userIds ? unique(userIds) : undefined;
   if (ids && ids.length === 0) {
     return [];
@@ -205,8 +205,8 @@ export async function requireUserRow(executor: DbExecutor, id: string): Promise<
   return user;
 }
 
-export async function requireUserApi(executor: DbExecutor, id: string): Promise<ApiUser> {
-  const users = await loadUsers(executor, [id]);
+export async function requireUserApi(executor: DbExecutor, id: string, options: { includeSkills?: boolean } = {}): Promise<ApiUser> {
+  const users = await loadUsers(executor, [id], options);
   const user = users[0];
   if (!user) {
     throw new HttpError(404, `User "${id}" not found.`);
@@ -533,7 +533,7 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     ...entryRows.map((row) => row.userId),
     ...assignmentRows.map((row) => row.userId),
   ]);
-  const users = await loadUsers(executor, userIds, { includeSkills: false });
+  const users = await loadUsers(executor, userIds);
   const userById = new Map(users.map((user) => [user.id, user] as const));
 
   const entriesById = new Map<string, ApiEntry>();

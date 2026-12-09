@@ -117,10 +117,25 @@ export interface ApiEntry {
   user: ApiUser;
 }
 
-/** Skill levels of a person as the Event sees them; Task 3 adds the assessed level next to `self`. */
-export interface ApiParticipantSkills {
-  JUDGE: { self: number | null };
-  JURY: { self: number | null };
+export type ParticipantSkillName = "JUDGE" | "JURY";
+
+/**
+ * One skill of a person as the admins of an Event see it (spec 2026-12-08 section 3.7): the person's self-assessed
+ * level, this Event's assessed level (seen only by this Event's admins), and, when this Event has no assessment yet,
+ * a suggestion from the person's latest assessment in another Event.
+ */
+export interface ApiParticipantSkill {
+  self: number | null;
+  assessed: { level: number; by: { id: string; name: string } | null; at: string } | null;
+  suggestion: { level: number; eventId: string; eventName: string; eventDate: string | null; assessedAt: string } | null;
+}
+
+export type ApiParticipantSkills = Record<ParticipantSkillName, ApiParticipantSkill>;
+
+/** A self-assessed skill level, as `GET/PUT /api/v1/me/skills` carry it. */
+export interface ApiSelfAssessedSkill {
+  skillName: ParticipantSkillName;
+  skillLevel: number;
 }
 
 export type ParticipantPreferenceRole = "JUDGE" | "JURY" | "TABLE" | "OTHER";
