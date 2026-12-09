@@ -162,4 +162,10 @@
   - `@hema/ranking` must be built (`npm run build --workspace @hema/ranking`) before backend tests see new exports.
 - Open: the dev database still has schema version 8, so the backend refuses to start until
   `npm run backend:db:reset` (the user is asked first; the reset makes a backup).
-- Next: Task 5 (UI), Task 6 (docs), then the final whole-branch review.
+- 2026-12-09: Task 5 done: `ae7cfbb` (create dialog with structure, prefilled from the Event's previous
+  tournament) and `8a87e2e` (bracket settings on the stage form, locked once the bracket has results,
+  confirm before removing final stages; ruleset editor without bracket settings). UI suite: only the
+  pre-existing failure "asks before activating live scoring". Task 6: manual topics (tournaments, stages,
+  brackets, rulesets), demo data, `openapi.json`, `db-strutuur.md`, spec and resume point updated.
+- Not yet verified: the browser check of Task 5 step 5 (needs the dev database reset to schema 9).
+- Next: dev DB reset (user's OK) and `npm run dev:restart`; browser check; final whole-branch review.

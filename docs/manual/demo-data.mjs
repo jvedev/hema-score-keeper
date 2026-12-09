@@ -156,8 +156,8 @@ async function createFederCup(adminToken, event, clubs) {
   const ring = (letter) => arenas.find((arena) => arena.name.startsWith(`Arena ${letter}`));
   const rings = ["A", "B", "C", "D"].map(ring);
 
-  // Its own ruleset (a copy of the event's) with a bronze match and the final in its own stage.
-  // The event ruleset is already used in matches, so it can't be changed.
+  // Its own ruleset (a copy of the event's). The bracket settings (bronze match, separate final stages) are the
+  // tournament structure's defaults. The event ruleset is already used in matches, so it can't be changed.
   const base = event.ruleset ?? event.rulesets[0];
   const ruleset = await api("POST", `/events/${eventId}/rulesets`, {
     baseRulesetId: base.id,
@@ -165,7 +165,6 @@ async function createFederCup(adminToken, event, clubs) {
     definition: {
       ...(base.definition ?? {}),
       weaponClass: "Feder",
-      bracket: { seeding: "by-pool-place", pairing: "standard-pools-apart", bronzeMatch: true, separateFinalStages: true },
     },
   }, adminToken);
 
@@ -179,8 +178,8 @@ async function createFederCup(adminToken, event, clubs) {
     finals: await slot("Finals", 30),
   };
 
-  // The tournament comes with a pool stage and an elimination stage.
-  const created = await api("POST", "/tournaments", { eventId, name: "Feder Cup", rulesetId: ruleset.id, order: 1 }, adminToken);
+  // The tournament comes with pools, an elimination stage and separate Final and Bronze final stages.
+  const created = await api("POST", "/tournaments", { eventId, name: "Feder Cup", rulesetId: ruleset.id, order: 1, structure: "POOLS_ELIMINATION_FINALS", eliminationParticipantCount: 8 }, adminToken);
   const tournamentId = created.id;
   const stageOf = (tournament, type) => tournament.stages.find((stage) => stage.type === type);
   const poolStage = await api("PATCH", `/stages/${stageOf(created, "POOL").id}`, { name: "Pools", minPoolSize: 4, maxPoolSize: 4, preferredPoolSize: 4 }, adminToken);

@@ -19,6 +19,8 @@ When the elimination stage is done, the Overview's **Next step** says so ("Elimi
 
 ![The tournament overview after the elimination rounds.](screenshots/ea-feder-overview.png)
 
-With **Separate final stages** switched on in the ruleset, filling also creates the stages **Final** and **Bronze final**, which you can place in their own time slots in Event planning (for example at the end of the day).
+With **Finals as separate stages** switched on for the elimination stage (the default for a new tournament), the stages **Final** and **Bronze final** exist from the start, so you can place them in their own time slots in Event planning (for example at the end of the day).
+
+In a tournament with **Elimination only**, **Fill bracket** seeds by the participants' seeds; fighters without a seed are drawn once and keep their place in the draw when you fill again.
 
 > **Note:** A tournament has one bracket. With live scoring on, a planned bracket bout shows the right fighters in the score-keeper as soon as the previous round is decided.

@@ -81,6 +81,11 @@ stage
   preferredPoolSize
   eliminationParticipantCount
   timeBetweenMatchesMinutes
+  seeding  by-pool-place | by-entry-seed   (elimination only)
+  pairing  standard | standard-pools-apart (elimination only)
+  bronzeMatch
+  separateFinalStages
+  drawOrderJson  stored draw of unseeded fighters (elimination only)
 
 
 exchange

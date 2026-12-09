@@ -2,7 +2,7 @@
 title: Rulesets
 part: event
 manuals: organiser, event-admin, referee
-summary: Rulesets with scoring, penalties and elimination-bracket settings; versions and locking.
+summary: Rulesets with scoring and penalties; versions and locking.
 ---
 A **ruleset** describes how bouts are scored and how the tournament advances. The Event has a default ruleset; a tournament and each stage can use another one.
 
@@ -20,12 +20,6 @@ A version that matches already use says "This version is already used in a match
 
 ![Editing a ruleset: match parameters and penalty rules.](screenshots/ea-ruleset-edit.png)
 
-## Elimination bracket settings
-
-The section **Elimination bracket** sets how a bracket is filled from the pools:
-
-- **Seeding** and **Pairing**: who meets whom (by default 1 v 4, 2 v 3, keeping fighters from the same pool apart).
-- **Bronze match**: whether the semi-final losers fight for third place.
-- **Separate final stages**: when on, filling the bracket also creates the stages **Final** and **Bronze final**, so they can be planned in their own time slots. Turned off again, the next fill removes them.
+A ruleset is about the matches themselves. How a bracket is seeded and whether it has a bronze match belongs to the tournament's structure: see [Stages](topic:stages).
 
 > **Note:** The live ring rules (round time, points per hit, doubles, rounds, extensions, sudden death) belong to the live tournament; see [Live scoring and ring links](topic:live-results-and-ring-links). Ruleset texts are in English only for now.

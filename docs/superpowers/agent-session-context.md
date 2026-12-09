@@ -131,7 +131,20 @@ As work proceeds, record:
 
 Before any work, inspect `git status`; preserve unrelated user changes. In particular, a modified local database may be user data and must not be overwritten or committed without explicit permission.
 
-## Current resume point (2026-12-08, event lifecycle designed):
+## Current resume point (2026-12-09, phase 0 tournament structure built):
+
+Phase 0 of the event lifecycle spec is implemented on `master` per
+[`plans/2026-12-08-tournament-structure.md`](plans/2026-12-08-tournament-structure.md): bracket
+settings live on the ELIMINATION stage (schema version 9), the structure is chosen in the "New
+tournament" dialog, elimination-only brackets seed by entry seed with a stored draw, the ruleset
+editor no longer has bracket settings; manual and OpenAPI updated. Tests: backend and UI green
+except the known pre-existing failures (backend live-store ×2, live-bouts, display-data; UI "asks
+before activating live scoring").
+**Next:** with the user's OK, `npm run backend:db:reset` (backend stopped; the dev DB is still
+schema 8), `npm run dev:restart`, then the plan's browser check (Task 5 step 5) and the final
+review; after that the user reviews the phase 1 plan.
+
+## Previous resume point (2026-12-08, event lifecycle designed):
 
 The user approved a new design for how Events are managed: spec
 [`specs/2026-12-08-event-lifecycle-design.md`](specs/2026-12-08-event-lifecycle-design.md)

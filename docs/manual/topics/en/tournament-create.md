@@ -9,8 +9,13 @@ A **tournament** is one competition with a winner, such as *Open Steel Longsword
 ## Create a tournament
 
 1. On the Event page press **New tournament**.
-2. Enter its name and press the create button. The tournament gets the Event's ruleset unless you choose another.
-3. A new tournament starts with two stages: **Pools** and **Elimination**.
+2. Enter its name and choose the **Structure**:
+   - **Pools → Elimination → Finals** (the default): pools, an elimination bracket, and the final and bronze final as stages of their own, so you can plan them in their own time slots;
+   - **Pools → Elimination**: the final and bronze match stay inside the bracket;
+   - **Pools only**;
+   - **Elimination only**: the bracket is seeded by the participants' seeds; fighters without a seed are drawn once, and the draw is kept when you fill the bracket again.
+3. Set the **Number to the elimination** (16 by default; leave it empty for *Everyone*) and whether there is a **Bronze match**. The dialog starts with the choices of the Event's previous tournament.
+4. Press the create button. The tournament gets the Event's ruleset unless you choose another, and its stages are created at once.
 
 ## The tournament page
 

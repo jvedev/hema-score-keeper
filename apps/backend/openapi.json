@@ -11029,7 +11029,7 @@
           "Tournaments"
         ],
         "summary": "Create a tournament for an event",
-        "description": "Requires event admin access. rulesetId must belong to the event. order defaults to 0 and must be a non-negative integer. A colour is picked from the palette, preferring unused colours. A POOL stage (pools of 4-6, preferred 5) and an ELIMINATION stage are created automatically; the pool stage becomes the current stage. The creator becomes the tournament's first admin.",
+        "description": "Requires event admin access. rulesetId must belong to the event. order defaults to 0 and must be a non-negative integer. A colour is picked from the palette, preferring unused colours. The stages follow structure (default POOLS_ELIMINATION_FINALS): a POOL stage (pools of 4-6, preferred 5), an ELIMINATION stage and, with separate final stages, a FINAL and a BRONZE_FINAL stage. The first stage becomes the current stage. ELIMINATION_ONLY seeds by entry seed. The creator becomes the tournament's first admin.",
         "security": [
           {
             "bearerAuth": []
@@ -11059,6 +11059,31 @@
                   "order": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "structure": {
+                    "type": "string",
+                    "enum": [
+                      "POOLS_ELIMINATION_FINALS",
+                      "POOLS_ELIMINATION",
+                      "POOLS_ONLY",
+                      "ELIMINATION_ONLY"
+                    ],
+                    "default": "POOLS_ELIMINATION_FINALS"
+                  },
+                  "eliminationParticipantCount": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "nullable": true,
+                    "default": 16,
+                    "description": "Null = everyone goes to the elimination."
+                  },
+                  "bronzeMatch": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "separateFinalStages": {
+                    "type": "boolean",
+                    "description": "Defaults to true except for POOLS_ELIMINATION."
                   }
                 }
               }
@@ -12370,7 +12395,7 @@
       "post": {
         "operationId": "postStages",
         "summary": "Create a stage",
-        "description": "Requires tournament admin access. The ruleset defaults to the tournament's, then the event's ruleset; pool stages default to min 4 / max 6 / preferred 5 pool sizes (validated against each other), and elimination stages default their participant count from the tournament's pool stages. timeBetweenMatchesMinutes defaults to 2.",
+        "description": "Requires tournament admin access. The ruleset defaults to the tournament's, then the event's ruleset; pool stages default to min 4 / max 6 / preferred 5 pool sizes (validated against each other), elimination stages default their participant count to null (worked out from the pools) and their bracket settings to by-pool-place, standard-pools-apart, bronze match and separate final stages (by-entry-seed and standard without a POOL stage). timeBetweenMatchesMinutes defaults to 2. Bracket fields are refused (400) on other stage types; by-pool-place without a POOL stage is refused (409 NO_POOL_STAGE); changing the structure of a started stage is refused (409 STAGE_STARTED).",
         "tags": [
           "Stages"
         ],
@@ -12430,6 +12455,30 @@
                   "eliminationParticipantCount": {
                     "type": "integer",
                     "minimum": 1
+                  },
+                  "seeding": {
+                    "type": "string",
+                    "enum": [
+                      "by-pool-place",
+                      "by-entry-seed"
+                    ],
+                    "description": "ELIMINATION only. by-entry-seed seeds by Entry.seed; unseeded fighters are drawn once and the draw is stored."
+                  },
+                  "pairing": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "standard-pools-apart"
+                    ],
+                    "description": "ELIMINATION only. by-entry-seed needs standard."
+                  },
+                  "bronzeMatch": {
+                    "type": "boolean",
+                    "description": "ELIMINATION only. The two semi-final losers fight for third place."
+                  },
+                  "separateFinalStages": {
+                    "type": "boolean",
+                    "description": "ELIMINATION only. The Final and Bronze final are stages of their own; they are created or removed to match (409 STAGE_STARTED once a stage to remove has started)."
                   }
                 }
               }
@@ -12494,7 +12543,7 @@
       "patch": {
         "operationId": "patchStageById",
         "summary": "Update a stage",
-        "description": "Requires tournament admin access for the stage's tournament. Moving the stage to another tournament additionally requires tournament admin access there. Pool sizes and the elimination participant count are re-derived from the (new) stage type when not supplied; the ruleset must belong to the tournament's event.",
+        "description": "Requires tournament admin access for the stage's tournament. Moving the stage to another tournament additionally requires tournament admin access there. Pool sizes and the elimination participant count are re-derived from the (new) stage type when not supplied; the ruleset must belong to the tournament's event. Bracket fields are refused (400) on other stage types; by-pool-place without a POOL stage is refused (409 NO_POOL_STAGE); changing the structure of a started stage is refused (409 STAGE_STARTED).",
         "tags": [
           "Stages"
         ],
@@ -12566,6 +12615,30 @@
                     "nullable": true,
                     "type": "integer",
                     "minimum": 1
+                  },
+                  "seeding": {
+                    "type": "string",
+                    "enum": [
+                      "by-pool-place",
+                      "by-entry-seed"
+                    ],
+                    "description": "ELIMINATION only. by-entry-seed seeds by Entry.seed; unseeded fighters are drawn once and the draw is stored."
+                  },
+                  "pairing": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "standard-pools-apart"
+                    ],
+                    "description": "ELIMINATION only. by-entry-seed needs standard."
+                  },
+                  "bronzeMatch": {
+                    "type": "boolean",
+                    "description": "ELIMINATION only. The two semi-final losers fight for third place."
+                  },
+                  "separateFinalStages": {
+                    "type": "boolean",
+                    "description": "ELIMINATION only. The Final and Bronze final are stages of their own; they are created or removed to match (409 STAGE_STARTED once a stage to remove has started)."
                   }
                 }
               }
@@ -13498,27 +13571,6 @@
           }
         }
       },
-      "ApiBracketSettings": {
-        "type": "object",
-        "properties": {
-          "seeding": {
-            "type": "string",
-            "description": "Seeding rule name, default \"by-pool-place\"."
-          },
-          "pairing": {
-            "type": "string",
-            "description": "Pairing rule name, default \"standard-pools-apart\"."
-          },
-          "bronzeMatch": {
-            "type": "boolean",
-            "description": "Default true: the two semi-final losers fight for third place."
-          },
-          "separateFinalStages": {
-            "type": "boolean",
-            "description": "Default false: when true the bronze match and the final are their own stages."
-          }
-        }
-      },
       "ApiRulesetDefinition": {
         "type": "object",
         "required": [
@@ -13531,10 +13583,6 @@
           },
           "matchParameters": {
             "$ref": "#/components/schemas/ApiMatchParameters"
-          },
-          "bracket": {
-            "$ref": "#/components/schemas/ApiBracketSettings",
-            "description": "Elimination bracket rules; anything missing uses the defaults."
           }
         }
       },
@@ -14022,7 +14070,11 @@
           "timeBetweenMatchesMinutes",
           "rounds",
           "arenas",
-          "officials"
+          "officials",
+          "seeding",
+          "pairing",
+          "bronzeMatch",
+          "separateFinalStages"
         ],
         "properties": {
           "id": {
@@ -14085,6 +14137,34 @@
             "items": {
               "$ref": "#/components/schemas/ApiStageOfficial"
             }
+          },
+          "seeding": {
+            "type": "string",
+            "enum": [
+              "by-pool-place",
+              "by-entry-seed"
+            ],
+            "description": "ELIMINATION only. by-entry-seed seeds by Entry.seed; unseeded fighters are drawn once and the draw is stored. Null for other stage types.",
+            "nullable": true
+          },
+          "pairing": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "standard-pools-apart"
+            ],
+            "description": "ELIMINATION only. by-entry-seed needs standard. Null for other stage types.",
+            "nullable": true
+          },
+          "bronzeMatch": {
+            "type": "boolean",
+            "description": "ELIMINATION only. The two semi-final losers fight for third place. Null for other stage types.",
+            "nullable": true
+          },
+          "separateFinalStages": {
+            "type": "boolean",
+            "description": "ELIMINATION only. The Final and Bronze final are stages of their own; they are created or removed to match (409 STAGE_STARTED once a stage to remove has started). Null for other stage types.",
+            "nullable": true
           }
         }
       },
