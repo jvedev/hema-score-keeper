@@ -1018,6 +1018,10 @@ describe("stage form", () => {
       name: "Finals bracket",
       rulesetId: null,
       eliminationParticipantCount: 16,
+      seeding: "by-pool-place",
+      pairing: "standard-pools-apart",
+      bronzeMatch: true,
+      separateFinalStages: true,
       timeBetweenMatchesMinutes: null,
     });
   });
@@ -1064,8 +1068,76 @@ describe("stage form", () => {
       name: "Bracket",
       rulesetId: "r2",
       eliminationParticipantCount: 4,
+      seeding: "by-pool-place",
+      pairing: "standard-pools-apart",
+      bronzeMatch: true,
+      separateFinalStages: false,
       timeBetweenMatchesMinutes: 4,
     });
+  });
+
+  it("edits the bracket settings of an elimination stage", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(json({ id: "stg-2" })).mockResolvedValueOnce(json(eventWithRulesets()));
+    vi.stubGlobal("fetch", fetchMock);
+    view.activeTab = "stages";
+    view.selectedStageId = "stg-2";
+    $(".stage-page [data-action='edit-stage']")!.click();
+    const form = $("form[data-form='edit-stage']")!;
+    set(form, "pairing", "standard");
+    const bronze = field(form, "bronzeMatch")!;
+    bronze.checked = false;
+    bronze.dispatchEvent(new Event("change", { bubbles: true }));
+    (form as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ pairing: "standard", bronzeMatch: false });
+  });
+
+  it("locks the bracket settings once a bracket match has a result", () => {
+    const event = eventWithRulesets();
+    const bracket = event.tournaments[0]!.stages.find((stage) => stage.id === "stg-2")!;
+    bracket.rounds = [{ id: "r", stageId: "stg-2", roundNumber: 0, matches: [{ id: "m", winnerEntryId: "e1", scoreA: 3, scoreB: 1 } as never] }];
+    view.event = event;
+    view.activeTab = "stages";
+    view.selectedStageId = "stg-2";
+    $(".stage-page [data-action='edit-stage']")!.click();
+    const form = $("form[data-form='edit-stage']")!;
+    for (const name of ["seeding", "pairing", "bronzeMatch", "separateFinalStages", "eliminationParticipantCount"]) {
+      expect(field(form, name)!.disabled, name).toBe(true);
+    }
+    expect(field(form, "name")!.disabled).toBe(false);
+  });
+
+  it("asks before switching separate final stages off, and keeps the form when declined", async () => {
+    const event = eventWithRulesets();
+    const bracket = event.tournaments[0]!.stages.find((stage) => stage.id === "stg-2")!;
+    bracket.separateFinalStages = true;
+    event.tournaments[0]!.stages.push({ ...bracket, id: "stg-final", type: "FINAL", name: null, separateFinalStages: null, seeding: null, pairing: null, bronzeMatch: null });
+    view.event = event;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    view.activeTab = "stages";
+    view.selectedStageId = "stg-2";
+    $(".stage-page [data-action='edit-stage']")!.click();
+    const form = $("form[data-form='edit-stage']")!;
+    const separate = field(form, "separateFinalStages")!;
+    separate.checked = false;
+    separate.dispatchEvent(new Event("change", { bubbles: true }));
+    (form as HTMLFormElement).requestSubmit();
+    expect(confirm).toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect($("form[data-form='edit-stage']")).not.toBeNull();
+    confirm.mockRestore();
+  });
+
+  it("explains a STAGE_STARTED refusal in the user's language", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ error: "Locked.", reason: "STAGE_STARTED" }, 409)));
+    view.activeTab = "stages";
+    view.selectedStageId = "stg-2";
+    $(".stage-page [data-action='edit-stage']")!.click();
+    ($("form[data-form='edit-stage']") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect($("form[data-form='edit-stage'] [role='alert']")).not.toBeNull());
+    expect($("form[data-form='edit-stage'] [role='alert']")!.textContent).toContain("has started");
   });
 
   it("keeps the form and its input when the server refuses", async () => {

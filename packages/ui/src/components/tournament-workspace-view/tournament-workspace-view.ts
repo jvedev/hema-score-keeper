@@ -10,7 +10,7 @@ import { parseRingRulesForm, readRingRulesForm, renderRingRulesForm, ringRulesFo
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import "../invite-share/invite-share.js";
 import { matchPlayed, nextFreeOrder, poolPhaseFor, roundStatus, stageMatchRows, stagePhaseOptions } from "./stage-matches.js";
-import { createApiClient, type ApiEvent, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
+import { ApiError, createApiClient, type ApiEvent, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
 
 function skillLevel(skills: Array<{ skillName: string; skillLevel: number }> | undefined, skillName: string): number {
   return skills?.find((skill) => skill.skillName === skillName && skill.skillLevel > 0)?.skillLevel ?? 0;
@@ -30,6 +30,15 @@ interface StageFormState {
   preferredPoolSize: string;
   eliminationParticipantCount: string;
   timeBetweenMatchesMinutes: string;
+  /** Bracket settings (ELIMINATION only). */
+  seeding: string;
+  pairing: string;
+  bronzeMatch: boolean;
+  separateFinalStages: boolean;
+  /** Separate final stages as stored, to ask before switching them off. */
+  initialSeparateFinalStages: boolean;
+  /** A bracket match has a result: the structure fields are locked. */
+  started: boolean;
 }
 
 /** The match being planned: pool matches only change their order; bracket matches also their phase. */
@@ -49,7 +58,17 @@ const STAGE_FORM_FIELDS = [
   "preferredPoolSize",
   "eliminationParticipantCount",
   "timeBetweenMatchesMinutes",
+  "seeding",
+  "pairing",
 ] as const;
+
+const SEEDINGS = ["by-pool-place", "by-entry-seed"] as const;
+const PAIRINGS = ["standard-pools-apart", "standard"] as const;
+
+/** A stage has started once one of its matches has a result (the server also counts live bouts). */
+function stageHasResults(stage: ApiStage): boolean {
+  return (stage.rounds ?? []).some((round) => (round.matches ?? []).some((match) => match.winnerEntryId !== null || match.scoreA !== null || match.scoreB !== null));
+}
 
 export class TournamentWorkspaceView extends BaseComponent {
   #event: ApiEvent | null = null;
@@ -1377,6 +1396,8 @@ export class TournamentWorkspaceView extends BaseComponent {
   private openStageForm(stage: ApiStage | null): void {
     if (this.#savingStage) return;
     const text = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+    const tournament = this.#event?.tournaments.find((item) => item.id === this.#tournamentId);
+    const hasPools = (tournament?.stages ?? []).some((item) => item.type === "POOL");
     this.#stageForm = stage
       ? {
           mode: "edit",
@@ -1389,6 +1410,12 @@ export class TournamentWorkspaceView extends BaseComponent {
           preferredPoolSize: text(stage.preferredPoolSize),
           eliminationParticipantCount: text(stage.eliminationParticipantCount),
           timeBetweenMatchesMinutes: text(stage.timeBetweenMatchesMinutes),
+          seeding: stage.seeding ?? "by-pool-place",
+          pairing: stage.pairing ?? "standard-pools-apart",
+          bronzeMatch: stage.bronzeMatch ?? true,
+          separateFinalStages: stage.separateFinalStages ?? false,
+          initialSeparateFinalStages: stage.separateFinalStages ?? false,
+          started: stageHasResults(stage),
         }
       : {
           mode: "create",
@@ -1401,6 +1428,12 @@ export class TournamentWorkspaceView extends BaseComponent {
           preferredPoolSize: "",
           eliminationParticipantCount: "",
           timeBetweenMatchesMinutes: "",
+          seeding: hasPools ? "by-pool-place" : "by-entry-seed",
+          pairing: hasPools ? "standard-pools-apart" : "standard",
+          bronzeMatch: true,
+          separateFinalStages: true,
+          initialSeparateFinalStages: false,
+          started: false,
         };
     this.#stageFormError = null;
     this.renderView();
@@ -1412,6 +1445,8 @@ export class TournamentWorkspaceView extends BaseComponent {
     if (!form) return;
     if (input.name === "type" && (input.value === "POOL" || input.value === "ELIMINATION" || input.value === "SEMI_FINAL" || input.value === "BRONZE_FINAL" || input.value === "FINAL")) {
       form.type = input.value;
+    } else if ((input.name === "bronzeMatch" || input.name === "separateFinalStages") && input instanceof HTMLInputElement) {
+      form[input.name] = input.checked;
     } else if ((STAGE_FORM_FIELDS as readonly string[]).includes(input.name)) {
       form[input.name as (typeof STAGE_FORM_FIELDS)[number]] = input.value;
     }
@@ -1447,6 +1482,10 @@ export class TournamentWorkspaceView extends BaseComponent {
       const count = number(form.eliminationParticipantCount, 2);
       if (count === "invalid") return { error: t("tournament.stageEliminationCountInvalid") };
       body.eliminationParticipantCount = count;
+      body.seeding = form.seeding;
+      body.pairing = form.seeding === "by-entry-seed" ? "standard" : form.pairing;
+      body.bronzeMatch = form.bronzeMatch;
+      body.separateFinalStages = form.separateFinalStages;
     }
     const minutes = number(form.timeBetweenMatchesMinutes, 1);
     if (minutes === "invalid") return { error: t("tournament.stageMinutesInvalid") };
@@ -1467,6 +1506,14 @@ export class TournamentWorkspaceView extends BaseComponent {
       this.renderView();
       return;
     }
+    // Switching separate final stages off removes those stages and their planning: ask first.
+    const hasFinalStages = (this.#event?.tournaments.find((item) => item.id === tournamentId)?.stages ?? []).some(
+      (stage) => stage.type === "FINAL" || stage.type === "BRONZE_FINAL",
+    );
+    if (form.type === "ELIMINATION" && form.initialSeparateFinalStages && !form.separateFinalStages && hasFinalStages
+      && !window.confirm(t("stage.removeFinalStagesConfirm"))) {
+      return;
+    }
     this.#savingStage = true;
     this.#stageFormError = null;
     this.renderView();
@@ -1485,7 +1532,10 @@ export class TournamentWorkspaceView extends BaseComponent {
       }
     } catch (error) {
       if (current()) {
-        this.#stageFormError = error instanceof Error ? error.message : t(form.mode === "create" ? "tournament.createStageError" : "tournament.saveStageError");
+        const reason = error instanceof ApiError ? error.body.reason : undefined;
+        this.#stageFormError = reason === "STAGE_STARTED" || reason === "NO_POOL_STAGE"
+          ? t(`stage.refusal.${reason}`)
+          : error instanceof Error ? error.message : t(form.mode === "create" ? "tournament.createStageError" : "tournament.saveStageError");
       }
     } finally {
       this.#savingStage = false;
@@ -1541,9 +1591,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                 ${numberField("maxPoolSize", t("tournament.maxPoolSize"), form.maxPoolSize, "6")}
               </fieldset>`
             : form.type === "ELIMINATION"
-              ? `<div class="stage-form-grid elimination-fields">
-                  ${numberField("eliminationParticipantCount", t("tournament.stageEliminationCount"), form.eliminationParticipantCount, t("tournament.stageEliminationCountAuto"), 2)}
-                </div>`
+              ? this.renderBracketFields(form, numberField)
               : ""
         }
         ${this.#stageFormError ? `<p class="form-error" role="alert">${escapeHtml(this.#stageFormError)}</p>` : ""}
@@ -1552,6 +1600,29 @@ export class TournamentWorkspaceView extends BaseComponent {
           <button type="button" class="btn-secondary" data-action="cancel-stage-form" ${disabled}>${t("tournament.cancelStage")}</button>
         </div>
       </form>`;
+  }
+
+  /** Count, seeding, pairing and finals of an ELIMINATION stage; locked once the bracket has results. */
+  private renderBracketFields(form: StageFormState, numberField: (name: string, label: string, value: string, placeholder: string, minimum?: number) => string): string {
+    const lock = form.started ? "disabled" : "";
+    const disabled = this.#savingStage || form.started ? "disabled" : "";
+    const options = (values: readonly string[], selected: string, prefix: string) =>
+      values.map((value) => `<option value="${value}" ${value === selected ? "selected" : ""}>${t(`${prefix}.${value}` as never)}</option>`).join("");
+    const count = numberField("eliminationParticipantCount", t("tournament.stageEliminationCount"), form.eliminationParticipantCount, t("tournament.stageEliminationCountAuto"), 2);
+    return `
+      <fieldset class="stage-form-grid elimination-fields">
+        <legend>${t("tournament.summaryBracket")}</legend>
+        ${lock ? count.replace("<input ", "<input disabled ") : count}
+        <label>${t("stage.seedingLabel")}
+          <select name="seeding" ${disabled}>${options(SEEDINGS, form.seeding, "stage.seeding")}</select>
+        </label>
+        <label>${t("stage.pairingLabel")}
+          <select name="pairing" ${disabled}>${options(PAIRINGS, form.pairing, "stage.pairing")}</select>
+        </label>
+        <label class="checkbox-row"><input type="checkbox" name="bronzeMatch" ${form.bronzeMatch ? "checked" : ""} ${disabled} /> ${t("tournament.bronzeMatch")}</label>
+        <label class="checkbox-row"><input type="checkbox" name="separateFinalStages" ${form.separateFinalStages ? "checked" : ""} ${disabled} /> ${t("tournament.separateFinalStages")}</label>
+        ${form.started ? `<p class="form-hint">${t("stage.bracketLocked")}</p>` : ""}
+      </fieldset>`;
   }
 
   private async deleteStage(stageId: string): Promise<void> {
@@ -2235,7 +2306,8 @@ export class TournamentWorkspaceView extends BaseComponent {
               stage.eliminationParticipantCount
                 ? t("tournament.summaryBracketCount", { count: stage.eliminationParticipantCount })
                 : t("tournament.stageEliminationCountAuto")
-            }</dd></div>`
+            }</dd></div>
+            <div><dt>${t("stage.seedingLabel")}</dt><dd>${t(`stage.seeding.${stage.seeding ?? "by-pool-place"}` as never)}</dd></div>`
           : "";
     return `
       <dl class="stage-summary">
