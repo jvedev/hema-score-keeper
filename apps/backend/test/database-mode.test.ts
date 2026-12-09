@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "kysely";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { liveTournamentIdOf, goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 describe("database-mode tournament activation and projection", () => {
   let ctx: TestContext;
@@ -105,13 +105,10 @@ describe("database-mode tournament activation and projection", () => {
     await ctx.app.close();
   });
 
+  /** Takes the Event live (the only live switch); `as` must be an Event admin unless it is `other`. */
   async function activate(as: TestUser = admin) {
-    const response = await ctx.app.inject({
-      method: "POST",
-      url: "/api/v1/tournaments/source-tournament/live",
-      headers: bearer(as),
-    });
-    if (response.statusCode === 200) liveTournamentId = (response.json() as { id: string }).id;
+    const response = await goLive(ctx, "event", as, { grantEventAdmin: as !== other });
+    if (response.statusCode === 200) liveTournamentId = await liveTournamentIdOf(ctx, "source-tournament");
     return response;
   }
 
@@ -171,10 +168,7 @@ describe("database-mode tournament activation and projection", () => {
     expect(hiddenStatus.statusCode).toBe(403);
     const response = await activate();
 
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({
-      projection: { rings: 2, bouts: 3, removedBouts: 0 },
-    });
+    expect(response.statusCode, response.body).toBe(200);
     const liveTournament = await ctx.database.selectFrom("LiveTournament").selectAll().executeTakeFirstOrThrow();
     expect(liveTournament).toMatchObject({ name: "Open", sourceTournamentId: "source-tournament", createdByUserId: admin.id });
     const rings = await ctx.database.selectFrom("LiveRing").selectAll().where("tournamentId", "=", liveTournament.id).execute();
@@ -207,7 +201,9 @@ describe("database-mode tournament activation and projection", () => {
 
   it("rejects duplicate activation and makes repeated projection idempotent", async () => {
     expect((await activate()).statusCode).toBe(200);
-    expect((await activate()).statusCode).toBe(409);
+    const again = await ctx.app.inject({ method: "POST", url: "/api/v1/events/event/transitions", payload: { action: "GO_LIVE" }, headers: bearer(admin) });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().reason).toBe("TRANSITION_NOT_ALLOWED");
 
     const result = await project();
     expect(result.statusCode).toBe(200);

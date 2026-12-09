@@ -20,7 +20,8 @@ import { registerLiveRoutes } from "./live/live-routes.js";
 import { registerRingRoutes } from "./live/ring-routes.js";
 import websocket from "@fastify/websocket";
 import { registerWebSocket, broadcastToRing } from "./live/websocket.js";
-import { projectDatabaseTournament } from "./live/database-mode.js";
+import { activateDatabaseTournament, projectDatabaseTournament } from "./live/database-mode.js";
+import { registerEventLifecycleRoutes, requireEventDetail } from "./events/event-lifecycle-routes.js";
 import { registerEventColorRoutes } from "./events/event-color-routes.js";
 import { defaultPaletteColors, insertDefaultEventColors, requirePaletteColors } from "./events/event-colors.js";
 import { startPushWorker } from "./live/push-notifications.js";
@@ -330,6 +331,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerCompetitionAdminRoutes(app, database);
   registerBoardRoutes(app, database);
   registerEventLinkRoutes(app, database);
+  registerEventLifecycleRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
@@ -831,7 +833,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     return database.transaction().execute(async (trx) => {
       await syncEventArtifacts(trx, id);
-      return requireEventApi(trx, id);
+      return requireEventDetail(trx, id);
     });
   });
 
@@ -1468,6 +1470,11 @@ registerWebSocket(app, database);
       // Separate Final / Bronze final stages (per the elimination stage's settings) exist from the start, so
       // their time slots can be planned in the Event planner before the bracket is generated.
       if (eliminationStageId) await syncFinalStages(trx, eliminationStageId);
+      // The Event is the only live switch: a tournament added to a live Event is live at once (spec section 3.4).
+      const event = await trx.selectFrom("Event").select("status").where("id", "=", eventId).executeTakeFirstOrThrow();
+      if (event.status === "LIVE") {
+        await activateDatabaseTournament(trx, tournamentId, creator.id, app.now().toISOString(), { allowEmpty: true });
+      }
     });
     return requireTournamentApi(database, tournamentId);
   });

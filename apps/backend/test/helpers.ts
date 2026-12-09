@@ -175,3 +175,26 @@ export async function insertCompetition(
       .execute();
   }
 }
+
+/**
+ * Takes the Event live the only way there is (spec 2026-12-08 section 3.4): sets it to CHECK_IN, then POSTs GO_LIVE.
+ * `user` is made an Event admin first unless `grantEventAdmin` is false (to test a refusal).
+ */
+export async function goLive(
+  ctx: TestContext,
+  eventId: string,
+  user: TestUser,
+  options: { grantEventAdmin?: boolean } = {},
+): Promise<Awaited<ReturnType<FastifyInstance["inject"]>>> {
+  if (options.grantEventAdmin !== false) {
+    const existing = await ctx.database.selectFrom("EventAdmin").select("userId").where("eventId", "=", eventId).where("userId", "=", user.id).executeTakeFirst();
+    if (!existing) await insertEventAdmin(ctx.database, { eventId, userId: user.id });
+  }
+  await ctx.database.updateTable("Event").set({ status: "CHECK_IN" }).where("id", "=", eventId).execute();
+  return ctx.app.inject({ method: "POST", url: `/api/v1/events/${eventId}/transitions`, payload: { action: "GO_LIVE" }, headers: bearer(user) });
+}
+
+/** The live tournament of a source tournament, after `goLive`. */
+export async function liveTournamentIdOf(ctx: TestContext, sourceTournamentId: string): Promise<string> {
+  return (await ctx.database.selectFrom("LiveTournament").select("id").where("sourceTournamentId", "=", sourceTournamentId).executeTakeFirstOrThrow()).id;
+}

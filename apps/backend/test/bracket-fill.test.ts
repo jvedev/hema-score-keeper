@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /**
  * Two pools of four (pool A on arena a1, pool B on a2); in each pool the lower-numbered fighter wins every
@@ -281,7 +281,7 @@ describe("filling an elimination bracket", () => {
       const final = await at(1, 0);
       const scheduled = await ctx.app.inject({ method: "PUT", url: `/api/v1/matches/${final.id}/schedule`, headers: bearer(admin), payload: { scheduledPhaseId: "phase", order: 1 } });
       expect(scheduled.statusCode).toBe(200);
-      expect((await ctx.app.inject({ method: "POST", url: "/api/v1/tournaments/t/live", headers: bearer(admin) })).statusCode).toBe(200);
+      expect((await goLive(ctx, "ev", admin)).statusCode).toBe(200);
       const liveBefore = await db.selectFrom("LiveBout").select(["fighterLeft", "fighterRight", "sourceScheduleSignature"]).where("sourceMatchId", "=", final.id).executeTakeFirstOrThrow();
       expect(liveBefore).toMatchObject({ fighterLeft: "", fighterRight: "" });
 

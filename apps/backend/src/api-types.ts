@@ -1,3 +1,4 @@
+import type { EventAction } from "./events/event-lifecycle.js";
 export type StageType = "POOL" | "ELIMINATION" | "SEMI_FINAL" | "BRONZE_FINAL" | "FINAL";
 export type EntryKind = "FIGHTER" | "VOLUNTEER" | "BOTH";
 export type StageOfficialRole = "JUDGE" | "JURY" | "TABLE";
@@ -306,6 +307,8 @@ export interface ApiEvent extends ApiEventLifecycleFields {
   colors: ApiEventColor[];
   /** Competitions attached to this Event. */
   competitions: ApiEventCompetition[];
+  /** Lifecycle actions that would succeed now; only filled on the Event detail and transition responses. */
+  allowedActions: EventAction[];
 }
 
 export interface ApiEventMutationResult extends ApiEventLifecycleFields {

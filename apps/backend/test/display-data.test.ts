@@ -48,7 +48,7 @@ describe("display data", () => {
       ],
       scorers: [scorer],
     });
-    await insertEventAdmin(ctx.database, { eventId: EVENT_ID, userId: admin.id });
+    // createLiveTournament already made the admin an Event admin (it takes the Event live).
     const claimed = await ctx.app.inject({ method: "POST", url: `/api/v1/live-rings/by-token/${RING_TOKEN}/claim`, payload: { deviceId: DEVICE_ID }, headers: bearer(scorer) });
     expect(claimed.statusCode).toBe(200);
   });

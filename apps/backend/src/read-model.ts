@@ -801,6 +801,7 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     ruleset: row.rulesetId ? rulesetById.get(row.rulesetId) ?? null : null,
     allFightersAreVolunteers: fromSqliteBoolean(row.allFightersAreVolunteers),
     isPublic: fromSqliteBoolean(row.isPublic),
+    allowedActions: [],
     status: row.status,
     date: row.date,
     venueName: row.venueName,

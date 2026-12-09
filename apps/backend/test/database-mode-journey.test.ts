@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 describe("database-mode scoring journey", () => {
   let ctx: TestContext;
@@ -110,13 +110,9 @@ describe("database-mode scoring journey", () => {
       order: 1,
     }).execute();
 
-    const activation = await ctx.app.inject({
-      method: "POST",
-      url: `/api/v1/tournaments/${tournamentId}/live`,
-      headers: bearer(organizer),
-    });
+    const activation = await goLive(ctx, eventId, organizer);
     expect(activation.statusCode, activation.body).toBe(200);
-    expect(activation.json()).toMatchObject({ projection: { rings: 1, bouts: 1 } });
+    expect(activation.json()).toMatchObject({ status: "LIVE" });
 
     const liveTournament = await ctx.database.selectFrom("LiveTournament")
       .select("id")

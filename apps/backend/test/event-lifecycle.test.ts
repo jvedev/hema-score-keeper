@@ -163,3 +163,189 @@ describe("event start and end time, check-in slot", () => {
   });
 });
 
+
+/** Spec 2026-12-08 sections 3.2–3.4: lifecycle transitions; the Event is the only live switch. */
+describe("event lifecycle transitions", () => {
+  let ctx: TestContext;
+  let admin: TestUser;
+
+  beforeEach(async () => {
+    ctx = await createTestContext();
+    admin = await insertUser(ctx.database, { id: "admin", role: "USER" });
+  });
+
+  afterEach(async () => {
+    await ctx.app.close();
+  });
+
+  const call = (method: "GET" | "POST" | "PATCH", url: string, payload?: unknown, user: TestUser | null = admin) =>
+    ctx.app.inject({ method, url, ...(payload === undefined ? {} : { payload: payload as object }), headers: user ? bearer(user) : {} });
+  const transition = (eventId: string, action: string, extra: Record<string, unknown> = {}, user: TestUser = admin) =>
+    call("POST", `/api/v1/events/${eventId}/transitions`, { action, ...extra }, user);
+  const statusOf = async (eventId: string) =>
+    (await ctx.database.selectFrom("Event").select("status").where("id", "=", eventId).executeTakeFirstOrThrow()).status;
+
+  /** An Event in CHECK_IN: T1 has a scheduled POOL phase with one pool match, T2 has nothing planned. */
+  async function seedEvent(options: { schedule?: boolean } = {}) {
+    const event = (await call("POST", "/api/v1/events", { eventName: "Spring Open", date: "2027-04-10", venueName: "Hall", address: "Street 1" })).json() as { id: string };
+    const create = async (name: string) => {
+      const response = await call("POST", "/api/v1/tournaments", { eventId: event.id, name, structure: "POOLS_ELIMINATION" });
+      expect(response.statusCode, response.body).toBe(200);
+      return (response.json() as { id: string }).id;
+    };
+    const t1 = await create("Longsword");
+    const t2 = await create("Sabre");
+    const stages = await ctx.database.selectFrom("Stage").select(["id", "type"]).where("tournamentId", "=", t1).execute();
+    const poolStageId = stages.find((stage) => stage.type === "POOL")!.id;
+    const eliminationStageId = stages.find((stage) => stage.type === "ELIMINATION")!.id;
+    const arena = (await call("POST", "/api/v1/arenas", { eventId: event.id, name: "Ring 1", order: 1 })).json() as { id: string };
+    let phaseId: string | null = null;
+    if (options.schedule !== false) {
+      const slot = (await call("POST", `/api/v1/events/${event.id}/schedule/slots`, { durationMinutes: 60, label: "Pools" })).json() as { id: string };
+      const phase = await call("POST", "/api/v1/scheduled-phases", { stageId: poolStageId, arenaId: arena.id, timeSlotId: slot.id });
+      expect(phase.statusCode, phase.body).toBe(200);
+      phaseId = (phase.json() as { id: string }).id;
+      for (const id of ["f1", "f2"]) {
+        await insertUser(ctx.database, { id, role: "USER" });
+        await ctx.database.insertInto("Entry").values({ id: `entry-${id}`, tournamentId: t1, userId: id, kind: "FIGHTER", seed: null }).execute();
+      }
+      await ctx.database.insertInto("Round").values({ id: "round-1", stageId: poolStageId, roundNumber: 1 }).execute();
+      await ctx.database.insertInto("Match").values({
+        id: "match-1", roundId: "round-1", arenaId: arena.id, entryAId: "entry-f1", entryBId: "entry-f2",
+        winnerEntryId: null, scoreA: null, scoreB: null, rulesetId: null,
+      }).execute();
+      await ctx.database.insertInto("ScheduledMatch").values({ matchId: "match-1", scheduledPhaseId: phaseId, order: 1 }).execute();
+    }
+    await ctx.database.updateTable("Event").set({ status: "CHECK_IN" }).where("id", "=", event.id).execute();
+    return { eventId: event.id, t1, t2, poolStageId, eliminationStageId, arenaId: arena.id, phaseId };
+  }
+
+  const liveOf = async (tournamentId: string) => (await call("GET", `/api/v1/tournaments/${tournamentId}/live`)).json() as { active: boolean; bouts: number };
+  const liveBouts = (eventId: string) => ctx.database.selectFrom("LiveBout")
+    .innerJoin("LiveTournament", "LiveTournament.id", "LiveBout.tournamentId")
+    .innerJoin("Tournament", "Tournament.id", "LiveTournament.sourceTournamentId")
+    .select(["LiveBout.id"]).where("Tournament.eventId", "=", eventId).execute();
+
+  it("goes live: activates every tournament, including unplanned ones", async () => {
+    const seeded = await seedEvent();
+    const response = await transition(seeded.eventId, "GO_LIVE");
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().status).toBe("LIVE");
+    expect(await liveOf(seeded.t1)).toMatchObject({ active: true, bouts: 1 });
+    expect(await liveOf(seeded.t2)).toMatchObject({ active: true, bouts: 0 });
+  });
+
+  it("refuses GO_LIVE without any scheduled phase", async () => {
+    const seeded = await seedEvent({ schedule: false });
+    const response = await transition(seeded.eventId, "GO_LIVE");
+    expect(response.statusCode).toBe(409);
+    expect(response.json().reason).toBe("NO_SCHEDULED_PHASE");
+    expect(await statusOf(seeded.eventId)).toBe("CHECK_IN");
+  });
+
+  it("checklist lists tournaments without fighters, unscheduled stages and understaffed phases", async () => {
+    const seeded = await seedEvent();
+    for (const [id, role] of [["judge", "JUDGE"], ["jury", "JURY"]] as const) {
+      await insertUser(ctx.database, { id, role: "USER" });
+      await ctx.database.insertInto("ScheduledAssignment").values({ id: `assignment-${id}`, scheduledPhaseId: seeded.phaseId!, userId: id, role }).execute();
+    }
+    const response = await call("GET", `/api/v1/events/${seeded.eventId}/go-live-checklist`);
+    expect(response.statusCode, response.body).toBe(200);
+    const checklist = response.json();
+    expect(checklist.tournamentsWithoutFighters).toEqual([{ id: seeded.t2, name: "Sabre" }]);
+    const t1Unscheduled = checklist.unscheduledStages.filter((stage: { tournamentId: string }) => stage.tournamentId === seeded.t1);
+    expect(t1Unscheduled.map((stage: { stageId: string }) => stage.stageId)).toEqual([seeded.eliminationStageId]);
+    expect(checklist.understaffedPhases).toEqual([expect.objectContaining({
+      scheduledPhaseId: seeded.phaseId, tournamentName: "Longsword", arenaName: "Ring 1", startTime: "09:30", role: "TABLE", assigned: 0, required: 1,
+    })]);
+    expect(checklist.scheduleOverrunsEnd).toBe(false);
+    expect(checklist.scheduledPhaseCount).toBe(1);
+
+    expect((await call("PATCH", `/api/v1/events/${seeded.eventId}`, { minimumOfficials: { TABLE: 0 } })).statusCode).toBe(200);
+    expect((await call("GET", `/api/v1/events/${seeded.eventId}/go-live-checklist`)).json().understaffedPhases).toEqual([]);
+    expect((await call("PATCH", `/api/v1/events/${seeded.eventId}`, { endTimeMinutes: 600 })).statusCode).toBe(200);
+    expect((await call("GET", `/api/v1/events/${seeded.eventId}/go-live-checklist`)).json().scheduleOverrunsEnd).toBe(true);
+  });
+
+  it("back to check-in removes live scoring when nothing was fought and keeps the ring links", async () => {
+    const seeded = await seedEvent();
+    const before = (await call("GET", `/api/v1/events/${seeded.eventId}/arena-rings`)).json().rings;
+    expect((await transition(seeded.eventId, "GO_LIVE")).statusCode).toBe(200);
+    const back = await transition(seeded.eventId, "BACK_TO_CHECK_IN");
+    expect(back.statusCode, back.body).toBe(200);
+    expect(back.json().status).toBe("CHECK_IN");
+    expect((await liveOf(seeded.t1)).active).toBe(false);
+    const after = (await call("GET", `/api/v1/events/${seeded.eventId}/arena-rings`)).json().rings;
+    expect(after.map((ring: { keeperToken: string }) => ring.keeperToken)).toEqual(before.map((ring: { keeperToken: string }) => ring.keeperToken));
+    expect((await transition(seeded.eventId, "GO_LIVE")).statusCode).toBe(200);
+  });
+
+  it("back to check-in is refused once a bout has started (RUNNING, no exchanges)", async () => {
+    const seeded = await seedEvent();
+    await transition(seeded.eventId, "GO_LIVE");
+    const [bout] = await liveBouts(seeded.eventId);
+    await ctx.database.updateTable("LiveBout").set({ status: "RUNNING" }).where("id", "=", bout!.id).execute();
+    const response = await transition(seeded.eventId, "BACK_TO_CHECK_IN");
+    expect(response.statusCode).toBe(409);
+    expect(response.json().reason).toBe("BOUTS_STARTED");
+  });
+
+  it("finish is refused while a bout is running", async () => {
+    const seeded = await seedEvent();
+    await transition(seeded.eventId, "GO_LIVE");
+    const [bout] = await liveBouts(seeded.eventId);
+    await ctx.database.updateTable("LiveBout").set({ status: "RUNNING" }).where("id", "=", bout!.id).execute();
+    const response = await transition(seeded.eventId, "FINISH");
+    expect(response.statusCode).toBe(409);
+    expect(response.json().reason).toBe("BOUT_RUNNING");
+    await ctx.database.updateTable("LiveBout").set({ status: "DONE" }).where("id", "=", bout!.id).execute();
+    expect((await transition(seeded.eventId, "FINISH")).json().status).toBe("FINISHED");
+  });
+
+  it("reopen requires a reason and records who and why", async () => {
+    const seeded = await seedEvent();
+    await transition(seeded.eventId, "GO_LIVE");
+    await transition(seeded.eventId, "FINISH");
+    expect((await transition(seeded.eventId, "REOPEN")).statusCode).toBe(400);
+    expect((await transition(seeded.eventId, "REOPEN", { reason: "" })).statusCode).toBe(400);
+    expect((await transition(seeded.eventId, "REOPEN", { reason: "   " })).statusCode).toBe(400);
+    const reopened = await transition(seeded.eventId, "REOPEN", { reason: "Wrong score in the final" });
+    expect(reopened.statusCode, reopened.body).toBe(200);
+    expect(reopened.json().status).toBe("LIVE");
+    const row = await ctx.database.selectFrom("Event").select(["reopenedAt", "reopenedByUserId", "reopenReason"]).where("id", "=", seeded.eventId).executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ reopenedByUserId: admin.id, reopenReason: "Wrong score in the final" });
+    expect(row.reopenedAt).not.toBeNull();
+  });
+
+  it("concurrent GO_LIVE: exactly one wins and every tournament has one live tournament", async () => {
+    const seeded = await seedEvent();
+    const responses = await Promise.all([transition(seeded.eventId, "GO_LIVE"), transition(seeded.eventId, "GO_LIVE")]);
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    expect(responses.find((response) => response.statusCode === 409)!.json().reason).toBe("TRANSITION_NOT_ALLOWED");
+    const live = await ctx.database.selectFrom("LiveTournament").select("sourceTournamentId").execute();
+    expect(live.map((row) => row.sourceTournamentId).sort()).toEqual([seeded.t1, seeded.t2].sort());
+  });
+
+  it("a tournament created while LIVE is live at once", async () => {
+    const seeded = await seedEvent();
+    await transition(seeded.eventId, "GO_LIVE");
+    const created = await call("POST", "/api/v1/tournaments", { eventId: seeded.eventId, name: "Rapier" });
+    expect(created.statusCode, created.body).toBe(200);
+    expect((await liveOf(created.json().id)).active).toBe(true);
+  });
+
+  it("the per-tournament activation route is gone", async () => {
+    const seeded = await seedEvent();
+    expect((await call("POST", `/api/v1/tournaments/${seeded.t1}/live`)).statusCode).toBe(404);
+  });
+
+  it("only event admins may transition, and the detail lists the allowed actions", async () => {
+    const seeded = await seedEvent();
+    const tournamentAdmin = await insertUser(ctx.database, { id: "tournament-admin", role: "USER" });
+    await ctx.database.insertInto("TournamentAdmin").values({ tournamentId: seeded.t1, userId: tournamentAdmin.id, addedByUserId: admin.id, createdAt: "2026-12-09T10:00:00.000Z" }).execute();
+    expect((await transition(seeded.eventId, "GO_LIVE", {}, tournamentAdmin)).statusCode).toBe(403);
+    expect((await call("GET", `/api/v1/events/${seeded.eventId}/go-live-checklist`, undefined, tournamentAdmin)).statusCode).toBe(403);
+    expect((await call("GET", `/api/v1/events/${seeded.eventId}`)).json().allowedActions).toEqual(["CLOSE_CHECK_IN", "GO_LIVE"]);
+    expect((await transition(seeded.eventId, "FLY")).statusCode).toBe(400);
+  });
+});

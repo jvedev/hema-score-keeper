@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { liveTournamentIdOf, goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 /**
  * Spec 2026-10-25 section 11.1: bracket matches with both fighters known get a ring placement
@@ -132,9 +132,9 @@ describe("bracket auto ring placement", () => {
     });
 
   async function activate() {
-    const response = await ctx.app.inject({ method: "POST", url: "/api/v1/tournaments/t/live", headers: bearer(admin) });
-    expect(response.statusCode).toBe(200);
-    return response.json().id as string;
+    const response = await goLive(ctx, "ev", admin);
+    expect(response.statusCode, response.body).toBe(200);
+    return liveTournamentIdOf(ctx, "t");
   }
 
   beforeEach(async () => {

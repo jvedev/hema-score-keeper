@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { insertDefaultEventColors } from "../src/events/event-colors.js";
-import { bearer, type TestContext, type TestUser } from "./helpers.js";
+import { liveTournamentIdOf, goLive, bearer, type TestContext, type TestUser } from "./helpers.js";
 
 /** One ring of the fixture; it becomes an Event-admin Arena with one scheduled phase. */
 export interface LiveFixtureRing {
@@ -56,13 +56,13 @@ const entryIdOf = (user: TestUser) => `entry-${user.id}`;
 
 /**
  * Seeds an Event-admin tournament (one bracket stage, one time slot, one phase per ring) and activates live scoring
- * through `POST /api/v1/tournaments/:id/live`, the only way a live tournament comes into being.
+ * by taking the Event live (`goLive`), the only way a live tournament comes into being.
  */
 export async function createLiveTournament(ctx: TestContext, input: LiveFixtureInput): Promise<LiveFixture> {
   await seedSource(ctx, input);
-  const activation = await ctx.app.inject({ method: "POST", url: `/api/v1/tournaments/${TOURNAMENT_ID}/live`, headers: bearer(input.admin) });
+  const activation = await goLive(ctx, EVENT_ID, input.admin);
   expect(activation.statusCode, activation.body).toBe(200);
-  const liveTournamentId = (activation.json() as { id: string }).id;
+  const liveTournamentId = await liveTournamentIdOf(ctx, TOURNAMENT_ID);
   await pinRingTokens(ctx, input.rings);
 
   const rings = await ctx.database.selectFrom("LiveRing").select(["id", "sourceArenaId"]).where("tournamentId", "=", liveTournamentId).execute();

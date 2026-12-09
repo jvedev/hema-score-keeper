@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { goLive, bearer, createTestContext, insertUser, type TestContext, type TestUser } from "./helpers.js";
 
 const RING_TOKEN = "database-ring-token";
 const DEVICE_ID = "table-device";
@@ -123,7 +123,7 @@ describe("database-mode ring access", () => {
 
     await ctx.database.insertInto("ScheduledMatch").values({ matchId: "match-two", scheduledPhaseId: "phase-two", order: 2 }).execute();
 
-    const activation = await post("/api/v1/tournaments/source-tournament/live", admin);
+    const activation = await goLive(ctx, "event", admin);
     expect(activation.statusCode, activation.body).toBe(200);
     await ctx.database.updateTable("LiveRing").set({ keeperToken: RING_TOKEN }).where("sourceArenaId", "=", "arena-one").execute();
     ringId = (await ctx.database.selectFrom("LiveRing").select("id").where("sourceArenaId", "=", "arena-one").executeTakeFirstOrThrow()).id;

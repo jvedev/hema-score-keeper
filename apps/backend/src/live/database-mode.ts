@@ -67,6 +67,7 @@ export async function activateDatabaseTournament(
   sourceTournamentId: string,
   userId: string,
   now: string,
+  options: { allowEmpty?: boolean } = {},
 ): Promise<{ id: string; projection: DatabaseProjectionResult }> {
   const source = await executor
     .selectFrom("Tournament")
@@ -82,6 +83,9 @@ export async function activateDatabaseTournament(
     .where("sourceTournamentId", "=", sourceTournamentId)
     .executeTakeFirst();
   if (existing) throw new HttpError(409, "Live scoring is already active for this tournament.");
+  if (!options.allowEmpty && (await loadScheduledPhases(executor, sourceTournamentId)).length === 0) {
+    throw new HttpError(409, "Schedule at least one tournament phase before activating live scoring.");
+  }
 
   const id = randomUUID();
   await executor.insertInto("LiveTournament").values({
@@ -116,8 +120,8 @@ export async function projectDatabaseTournament(
     .executeTakeFirst();
   if (!sourceTournament) throw new HttpError(409, "The source tournament no longer exists.");
 
+  // An Event that goes live activates unplanned tournaments too; they project nothing until they are planned.
   const phases = await loadScheduledPhases(executor, sourceTournamentId);
-  if (phases.length === 0) throw new HttpError(409, "Schedule at least one tournament phase before activating live scoring.");
   for (const phase of phases) {
     if (phase.arenaEventId !== sourceTournament.eventId || phase.scheduleEventId !== sourceTournament.eventId) {
       throw new HttpError(409, "A scheduled phase references an arena or time slot from another event.");

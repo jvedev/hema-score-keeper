@@ -12,7 +12,7 @@ import { rulesOf } from "./bout-display.js";
 import { groupBoutsByPool, poolNameIn, poolNamesOf, type PoolNames } from "./bout-pools.js";
 import { boutScores, ringBouts } from "./bout-routes.js";
 import { scoreOf } from "./bout-score.js";
-import { activateDatabaseTournament, projectDatabaseTournament } from "./database-mode.js";
+import { projectDatabaseTournament } from "./database-mode.js";
 import { activeExchanges } from "./live-store.js";
 import { registerPushRoutes } from "./push-notifications.js";
 import { broadcastToRing } from "./websocket.js";
@@ -57,15 +57,6 @@ export function registerLiveRoutes(app: FastifyInstance, database: Kysely<Backen
       result.push({ ...publicRing(ring), keeperToken: ring.keeperToken, scoreboardToken: ring.scoreboardToken, activeKeeper: await activeKeeperOf(database, ring) });
     }
     return { rings: result };
-  });
-
-  app.post("/api/v1/tournaments/:id/live", async (request) => {
-    const user = await requireUser(request, database);
-    const sourceTournamentId = requirePathParam(request, "id");
-    return database.transaction().execute(async (trx) => {
-      await requireEventTournamentAdmin(trx, sourceTournamentId, user);
-      return activateDatabaseTournament(trx, sourceTournamentId, user.id, app.now().toISOString());
-    });
   });
 
   app.get("/api/v1/tournaments/:id/live", async (request) => {
