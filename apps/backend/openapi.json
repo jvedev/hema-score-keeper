@@ -81,6 +81,14 @@
       "description": "Tournament entries (fighters and volunteers)."
     },
     {
+      "name": "Event Participants",
+      "description": "People taking part in an Event: registration status, volunteering, preferences, assessed skills."
+    },
+    {
+      "name": "My Skills",
+      "description": "A person's own self-assessed judge and jury levels."
+    },
+    {
       "name": "Matches",
       "description": "Generated matches and their scheduling."
     },
@@ -11947,7 +11955,7 @@
       "post": {
         "operationId": "postEntries",
         "summary": "Create a tournament entry",
-        "description": "Requires tournament admin access for the tournament. Accepts the legacy \"rating\" alias for \"seed\". When the event's allFightersAreVolunteers flag is set, a requested FIGHTER kind is forced to BOTH.",
+        "description": "Requires tournament admin access for the tournament. Accepts the legacy \"rating\" alias for \"seed\". The person's event participant is created when missing (CONFIRMED); a \"kind\" field is refused (400), because volunteering is Event-level (PATCH /event-participants/{id}). 409 PARTICIPANT_WITHDRAWN when the person withdrew from the Event.",
         "tags": [
           "Entries"
         ],
@@ -11972,14 +11980,6 @@
                   },
                   "userId": {
                     "type": "string"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "FIGHTER",
-                      "VOLUNTEER",
-                      "BOTH"
-                    ]
                   },
                   "seed": {
                     "type": "integer",
@@ -12007,7 +12007,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body or entry kind.",
+            "description": "Invalid request body, or a \"kind\" field (entries no longer have a kind).",
             "content": {
               "application/json": {
                 "schema": {
@@ -12038,6 +12038,16 @@
           },
           "404": {
             "description": "Tournament, event or user not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused; see `reason`: PARTICIPANT_WITHDRAWN or EVENT_READ_ONLY.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12084,14 +12094,6 @@
                   },
                   "userId": {
                     "type": "string"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "FIGHTER",
-                      "VOLUNTEER",
-                      "BOTH"
-                    ]
                   },
                   "seed": {
                     "nullable": true,
@@ -12225,13 +12227,13 @@
         }
       }
     },
-    "/api/v1/entries/{id}/participant": {
-      "patch": {
-        "operationId": "patchEntryParticipantById",
-        "summary": "Update a participant and its entry together",
-        "description": "Scoped participant save used by the participants editor: updates the entry's linked user (username and volunteer flags), its JUDGE/JURY skills, and the entry (tournament, kind, seed; \"rating\" is accepted as a legacy alias for seed) in one transaction. Requires tournament admin access; moving to another tournament follows the same 409 guards as PATCH /entries/{id}. Skills are limited to JUDGE and JURY; a null skillLevel clears the skill.",
+    "/api/v1/events/{id}/participants": {
+      "get": {
+        "operationId": "getEventsByIdParticipants",
+        "summary": "List an Event's participants",
+        "description": "Event admins see every participant; a tournament admin sees the participants who have an entry in one of their tournaments. Sorted by user name. Skills carry the self-assessed level, this Event's assessed level and a suggestion.",
         "tags": [
-          "Entries"
+          "Event Participants"
         ],
         "security": [
           {
@@ -12245,7 +12247,77 @@
             "required": true,
             "schema": {
               "type": "string"
+            },
+            "description": "Event id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The participants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiEventParticipant"
+                  }
+                }
+              }
             }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin or tournament admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postEventsByIdParticipants",
+        "summary": "Add a person to an Event",
+        "description": "Event admins only. Creates the event participant (CONFIRMED, role preferences copied from the user's defaults, a volunteer when the Event says all fighters are volunteers), optionally with entries in the given tournaments. 409 with `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event) or PARTICIPANT_EXISTS (the person already takes part).",
+        "tags": [
+          "Event Participants"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Event id."
           }
         ],
         "requestBody": {
@@ -12254,67 +12326,22 @@
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "userId"
+                ],
                 "properties": {
-                  "username": {
+                  "userId": {
                     "type": "string"
                   },
-                  "judgeVolunteer": {
+                  "isVolunteer": {
                     "type": "boolean"
                   },
-                  "juryVolunteer": {
-                    "type": "boolean"
-                  },
-                  "tableVolunteer": {
-                    "type": "boolean"
-                  },
-                  "otherVolunteer": {
-                    "type": "boolean"
-                  },
-                  "skills": {
+                  "tournamentIds": {
                     "type": "array",
                     "items": {
-                      "type": "object",
-                      "required": [
-                        "skillName",
-                        "skillLevel"
-                      ],
-                      "properties": {
-                        "skillName": {
-                          "type": "string",
-                          "enum": [
-                            "JUDGE",
-                            "JURY"
-                          ]
-                        },
-                        "skillLevel": {
-                          "nullable": true,
-                          "type": "integer",
-                          "minimum": 1
-                        }
-                      }
-                    }
-                  },
-                  "tournamentId": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "FIGHTER",
-                      "VOLUNTEER",
-                      "BOTH"
-                    ]
-                  },
-                  "seed": {
-                    "nullable": true,
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "rating": {
-                    "nullable": true,
-                    "type": "integer",
-                    "minimum": 1,
-                    "description": "Legacy alias for seed."
+                      "type": "string"
+                    },
+                    "description": "Tournaments of this Event to enter the person in."
                   }
                 }
               }
@@ -12323,17 +12350,17 @@
         },
         "responses": {
           "200": {
-            "description": "The updated entry.",
+            "description": "The created participant.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiEntry"
+                  "$ref": "#/components/schemas/ApiEventParticipant"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid field value, entry kind, or skills payload (skills must be a list of JUDGE/JURY entries).",
+            "description": "Invalid body, or a tournament does not belong to the Event.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12353,7 +12380,7 @@
             }
           },
           "403": {
-            "description": "Tournament admin access required.",
+            "description": "Event admin access required.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12363,7 +12390,7 @@
             }
           },
           "404": {
-            "description": "Entry, tournament or user not found.",
+            "description": "Event or user not found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12373,7 +12400,307 @@
             }
           },
           "409": {
-            "description": "The participant already has an entry in the destination tournament, or the entry is still referenced by matches or stage official assignments and cannot be moved.",
+            "description": "Refused; see `reason`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/event-participants/{id}": {
+      "patch": {
+        "operationId": "patchEventParticipantsById",
+        "summary": "Update an event participant",
+        "description": "Event admins, and admins of a tournament the participant has an entry in, may change isVolunteer, preferences and assessedSkills (this Event's assessed levels; null clears one). Only Event admins may change `status`: WITHDRAWN voids the participant's pool bouts (also in live scoring), re-seeds, walks over or replaces them in the elimination brackets and fills the places they held; moving back from WITHDRAWN undoes that. Refusals are 409 with `reason`: EVENT_READ_ONLY, BOUT_RUNNING (a bout of the participant is running), WITHDRAWAL_APPLIED (the withdrawal can no longer be undone).",
+        "tags": [
+          "Event Participants"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Event participant id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "$ref": "#/components/schemas/RegistrationStatus"
+                  },
+                  "isVolunteer": {
+                    "type": "boolean"
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "description": "Only the listed roles change.",
+                    "properties": {
+                      "JUDGE": {
+                        "type": "boolean"
+                      },
+                      "JURY": {
+                        "type": "boolean"
+                      },
+                      "TABLE": {
+                        "type": "boolean"
+                      },
+                      "OTHER": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "assessedSkills": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SkillLevelChange"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated participant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEventParticipant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid field value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin or tournament admin access required (status: Event admin only).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused; see `reason`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEventParticipantsById",
+        "summary": "Remove a participant from an Event",
+        "description": "Event admins only. Removes the participant and their entries while none of their matches has started. Refusals are 409 with `reason`: EVENT_READ_ONLY or ALREADY_FOUGHT.",
+        "tags": [
+          "Event Participants"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Event participant id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Participant removed."
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused; see `reason`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/skills": {
+      "get": {
+        "operationId": "getMeSkills",
+        "summary": "Get my self-assessed skills",
+        "description": "The caller's own judge and jury levels. Levels assessed by Event admins are never part of this.",
+        "tags": [
+          "My Skills"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's self-assessed levels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiSelfAssessedSkill"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putMeSkills",
+        "summary": "Set my self-assessed skills",
+        "description": "Body is a list of changes; a null skillLevel clears the skill, skills not listed stay as they are. Returns the caller's levels.",
+        "tags": [
+          "My Skills"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SkillLevelChange"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The caller's self-assessed levels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiSelfAssessedSkill"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid skills payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13927,7 +14254,9 @@
           "id",
           "tournamentId",
           "userId",
-          "kind",
+          "eventParticipantId",
+          "participantStatus",
+          "isVolunteer",
           "seed",
           "user"
         ],
@@ -13941,13 +14270,16 @@
           "userId": {
             "type": "string"
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "FIGHTER",
-              "VOLUNTEER",
-              "BOTH"
-            ]
+          "eventParticipantId": {
+            "type": "string"
+          },
+          "participantStatus": {
+            "$ref": "#/components/schemas/RegistrationStatus",
+            "description": "The event participant's registration status."
+          },
+          "isVolunteer": {
+            "type": "boolean",
+            "description": "Whether the event participant volunteers at this Event (volunteering is Event-level)."
           },
           "seed": {
             "type": "integer",
@@ -14089,7 +14421,9 @@
           "scheduledMatch",
           "bracketRound",
           "bracketPosition",
-          "bracketKind"
+          "bracketKind",
+          "withdrawnEntryId",
+          "awaitsBronzeWinner"
         ],
         "properties": {
           "id": {
@@ -14146,6 +14480,15 @@
               "BRONZE"
             ],
             "nullable": true
+          },
+          "withdrawnEntryId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The entry that withdrew from the Event before this match was fought, or null. In a pool the match is void; in the elimination the opponent won by walkover or a replacement took the place."
+          },
+          "awaitsBronzeWinner": {
+            "type": "boolean",
+            "description": "Gold final only: true while a withdrawn finalist's place waits for the bronze final's winner."
           }
         }
       },
@@ -14853,7 +15196,7 @@
             "description": "Machine-readable refusal code, when the refusal has one."
           }
         },
-        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), and the transition reasons on POST /events/{id}/transitions."
+        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished), and the transition reasons on POST /events/{id}/transitions."
       },
       "ChatMemberRole": {
         "type": "string",
@@ -17648,6 +17991,15 @@
             "nullable": true,
             "type": "string",
             "format": "date-time"
+          },
+          "withdrawnSide": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "RIGHT"
+            ],
+            "description": "The side whose fighter withdrew from the Event before the bout (a walkover), or null."
           }
         },
         "required": [
@@ -17676,7 +18028,8 @@
           "periodStartedAt",
           "warningsLeft",
           "warningsRight",
-          "timeoutStartedAt"
+          "timeoutStartedAt",
+          "withdrawnSide"
         ]
       },
       "LiveBoutWithScore": {
@@ -19639,6 +19992,281 @@
           "scheduledPhaseCount": {
             "type": "integer",
             "description": "0 blocks GO_LIVE (NO_SCHEDULED_PHASE)."
+          }
+        }
+      },
+      "RegistrationStatus": {
+        "type": "string",
+        "enum": [
+          "REGISTERED",
+          "CONFIRMED",
+          "WITHDRAWN"
+        ]
+      },
+      "ApiParticipantSkill": {
+        "type": "object",
+        "required": [
+          "self",
+          "assessed",
+          "suggestion"
+        ],
+        "description": "One skill of a person as the admins of an Event see it: the person's self-assessed level, this Event's assessed level (seen only by this Event's admins) and, when this Event has no assessment yet, a suggestion from the person's latest assessment in another Event.",
+        "properties": {
+          "self": {
+            "type": "integer",
+            "nullable": true
+          },
+          "assessed": {
+            "nullable": true,
+            "type": "object",
+            "required": [
+              "level",
+              "by",
+              "at"
+            ],
+            "properties": {
+              "level": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "by": {
+                "nullable": true,
+                "type": "object",
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "suggestion": {
+            "nullable": true,
+            "type": "object",
+            "required": [
+              "level",
+              "eventId",
+              "eventName",
+              "eventDate",
+              "assessedAt"
+            ],
+            "properties": {
+              "level": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "eventName": {
+                "type": "string"
+              },
+              "eventDate": {
+                "type": "string",
+                "nullable": true
+              },
+              "assessedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "ApiParticipantSkills": {
+        "type": "object",
+        "required": [
+          "JUDGE",
+          "JURY"
+        ],
+        "properties": {
+          "JUDGE": {
+            "$ref": "#/components/schemas/ApiParticipantSkill"
+          },
+          "JURY": {
+            "$ref": "#/components/schemas/ApiParticipantSkill"
+          }
+        }
+      },
+      "ApiSelfAssessedSkill": {
+        "type": "object",
+        "required": [
+          "skillName",
+          "skillLevel"
+        ],
+        "description": "A self-assessed skill level, as GET/PUT /api/v1/me/skills carry it.",
+        "properties": {
+          "skillName": {
+            "type": "string",
+            "enum": [
+              "JUDGE",
+              "JURY"
+            ]
+          },
+          "skillLevel": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "SkillLevelChange": {
+        "type": "object",
+        "required": [
+          "skillName",
+          "skillLevel"
+        ],
+        "description": "A skill level to set (a whole number of at least 1) or clear (null). Each skill may be listed once.",
+        "properties": {
+          "skillName": {
+            "type": "string",
+            "enum": [
+              "JUDGE",
+              "JURY"
+            ]
+          },
+          "skillLevel": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "ApiEventParticipant": {
+        "type": "object",
+        "description": "A person taking part in an Event: status, Event-level volunteering and role preferences, tournament entries and skills.",
+        "required": [
+          "id",
+          "eventId",
+          "userId",
+          "user",
+          "status",
+          "isVolunteer",
+          "preferences",
+          "entries",
+          "skills",
+          "withdrawnAt",
+          "withdrawnBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "user": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "username",
+              "clubId"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              },
+              "clubId": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/RegistrationStatus"
+          },
+          "isVolunteer": {
+            "type": "boolean"
+          },
+          "preferences": {
+            "type": "object",
+            "required": [
+              "JUDGE",
+              "JURY",
+              "TABLE",
+              "OTHER"
+            ],
+            "properties": {
+              "JUDGE": {
+                "type": "boolean"
+              },
+              "JURY": {
+                "type": "boolean"
+              },
+              "TABLE": {
+                "type": "boolean"
+              },
+              "OTHER": {
+                "type": "boolean"
+              }
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "tournamentId",
+                "seed"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "tournamentId": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "skills": {
+            "$ref": "#/components/schemas/ApiParticipantSkills"
+          },
+          "withdrawnAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "withdrawnBy": {
+            "nullable": true,
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
           }
         }
       }

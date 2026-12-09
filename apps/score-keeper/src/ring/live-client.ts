@@ -109,6 +109,8 @@ export interface LiveBoutRow {
   extension?: number;
   warningsLeft?: number;
   warningsRight?: number;
+  /** The side whose fighter withdrew from the Event before the bout (a walkover), or null. */
+  withdrawnSide?: "LEFT" | "RIGHT" | null;
 }
 
 export interface ServerExchange {

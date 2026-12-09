@@ -3,7 +3,9 @@ import { ApiError, ApiSession, type AuthResponse, type AuthUser, type Session, S
 export { ApiError };
 
 export type StageType = "POOL" | "ELIMINATION" | "SEMI_FINAL" | "BRONZE_FINAL" | "FINAL";
-export type EntryKind = "FIGHTER" | "VOLUNTEER" | "BOTH";
+export type RegistrationStatus = "REGISTERED" | "CONFIRMED" | "WITHDRAWN";
+export type ParticipantSkillName = "JUDGE" | "JURY";
+export type ParticipantPreferenceRole = "JUDGE" | "JURY" | "TABLE" | "OTHER";
 export type StageOfficialRole = "JUDGE" | "JURY" | "TABLE";
 export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR" | "FIGHTER";
 
@@ -90,9 +92,49 @@ export interface ApiEntry {
   id: string;
   tournamentId: string;
   userId: string;
-  kind: EntryKind;
+  eventParticipantId: string;
+  /** The event participant's registration status. */
+  participantStatus: RegistrationStatus;
+  /** Whether the event participant volunteers at this Event (volunteering is Event-level). */
+  isVolunteer: boolean;
   seed: number | null;
   user: ApiUser;
+}
+
+/** One skill of a person as the admins of an Event see it: self-assessed level, this Event's assessed level, and a suggestion. */
+export interface ApiParticipantSkill {
+  self: number | null;
+  assessed: { level: number; by: { id: string; name: string } | null; at: string } | null;
+  suggestion: { level: number; eventId: string; eventName: string; eventDate: string | null; assessedAt: string } | null;
+}
+
+export type ApiParticipantSkills = Record<ParticipantSkillName, ApiParticipantSkill>;
+
+/** A self-assessed skill level, as `GET/PUT /me/skills` carry it. */
+export interface ApiSelfAssessedSkill {
+  skillName: ParticipantSkillName;
+  skillLevel: number;
+}
+
+/** A skill level to set (a whole number of at least 1) or clear (null). */
+export interface ApiSkillLevelChange {
+  skillName: ParticipantSkillName;
+  skillLevel: number | null;
+}
+
+/** A person taking part in an Event: status, Event-level volunteering and preferences, tournament entries and skills. */
+export interface ApiEventParticipant {
+  id: string;
+  eventId: string;
+  userId: string;
+  user: { id: string; name: string; username: string; clubId: string | null };
+  status: RegistrationStatus;
+  isVolunteer: boolean;
+  preferences: Record<ParticipantPreferenceRole, boolean>;
+  entries: Array<{ id: string; tournamentId: string; seed: number | null }>;
+  skills: ApiParticipantSkills;
+  withdrawnAt: string | null;
+  withdrawnBy: { id: string; name: string } | null;
 }
 
 export interface ApiStageOfficial {
@@ -124,6 +166,10 @@ export interface ApiMatch {
   bracketRound: number | null;
   bracketPosition: number | null;
   bracketKind: "MAIN" | "BRONZE" | null;
+  /** The entry that withdrew from the Event before this match was fought, or null (void in a pool; walkover or replacement in the elimination). */
+  withdrawnEntryId: string | null;
+  /** Gold final only: true while a withdrawn finalist's place waits for the bronze final's winner. */
+  awaitsBronzeWinner: boolean;
 }
 
 export interface ApiScheduledMatch {
@@ -704,7 +750,6 @@ export interface ApiClient {
   createEntry(body: {
     tournamentId: string;
     userId: string;
-    kind?: EntryKind;
     seed?: number;
       rating?: number;
   }): Promise<ApiEntry>;
@@ -713,28 +758,31 @@ export interface ApiClient {
     body: {
       tournamentId?: string;
       userId?: string;
-      kind?: EntryKind;
       seed?: number | null;
       rating?: number | null;
     },
   ): Promise<ApiEntry>;
   listEntries(): Promise<ApiEntry[]>;
   deleteEntry(id: string): Promise<void>;
-  updateEntryParticipant(
+  /** The Event's participants (all for Event admins; those with an entry in their tournaments for tournament admins). */
+  listEventParticipants(eventId: string): Promise<ApiEventParticipant[]>;
+  /** Adds a person to the Event (409 `PARTICIPANT_EXISTS` when already in), optionally with entries in tournaments. */
+  addEventParticipant(eventId: string, body: { userId: string; isVolunteer?: boolean; tournamentIds?: string[] }): Promise<ApiEventParticipant>;
+  /** `status` is for Event admins; WITHDRAWN and its undo have Event-wide effects. Refusals carry `body.reason`. */
+  updateEventParticipant(
     id: string,
     body: {
-      username?: string;
-      judgeVolunteer?: boolean;
-      juryVolunteer?: boolean;
-      tableVolunteer?: boolean;
-      otherVolunteer?: boolean;
-      skills?: Array<{ skillName: string; skillLevel: number | null }>;
-      tournamentId?: string;
-      kind?: EntryKind;
-      seed?: number | null;
-      rating?: number | null;
+      status?: RegistrationStatus;
+      isVolunteer?: boolean;
+      preferences?: Partial<Record<ParticipantPreferenceRole, boolean>>;
+      assessedSkills?: ApiSkillLevelChange[];
     },
-  ): Promise<ApiEntry>;
+  ): Promise<ApiEventParticipant>;
+  deleteEventParticipant(id: string): Promise<void>;
+  /** The caller's own self-assessed judge and jury levels. */
+  getMySkills(): Promise<ApiSelfAssessedSkill[]>;
+  /** Replaces the given self-assessed levels (null clears one) and returns the caller's levels. */
+  setMySkills(skills: ApiSkillLevelChange[]): Promise<ApiSelfAssessedSkill[]>;
   createStage(body: {
     tournamentId: string;
     type: StageType;
@@ -992,7 +1040,14 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     updateEntry: (id, body) => requestJson<ApiEntry>(baseUrl, `/entries/${id}`, { method: "PATCH", body }),
     listEntries: () => requestJson<ApiEntry[]>(baseUrl, "/entries"),
     deleteEntry: (id) => requestJson<void>(baseUrl, `/entries/${id}`, { method: "DELETE" }),
-    updateEntryParticipant: (id, body) => requestJson<ApiEntry>(baseUrl, `/entries/${id}/participant`, { method: "PATCH", body }),
+    listEventParticipants: (eventId) => requestJson<ApiEventParticipant[]>(baseUrl, `/events/${encodeURIComponent(eventId)}/participants`),
+    addEventParticipant: (eventId, body) =>
+      requestJson<ApiEventParticipant>(baseUrl, `/events/${encodeURIComponent(eventId)}/participants`, { method: "POST", body }),
+    updateEventParticipant: (id, body) =>
+      requestJson<ApiEventParticipant>(baseUrl, `/event-participants/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+    deleteEventParticipant: (id) => requestJson<void>(baseUrl, `/event-participants/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    getMySkills: () => requestJson<ApiSelfAssessedSkill[]>(baseUrl, "/me/skills"),
+    setMySkills: (skills) => requestJson<ApiSelfAssessedSkill[]>(baseUrl, "/me/skills", { method: "PUT", body: skills }),
     createStage: (body) => requestJson<ApiStage>(baseUrl, "/stages", { method: "POST", body }),
     updateStage: (id, body) => requestJson<ApiStage>(baseUrl, `/stages/${id}`, { method: "PATCH", body }),
     listStages: () => requestJson<ApiStage[]>(baseUrl, "/stages"),
