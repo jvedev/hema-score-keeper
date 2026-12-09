@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requireEventWritable } from "./event-guards.js";
 import type { FastifyInstance } from "fastify";
 import type { Kysely, Selectable } from "kysely";
 import { requirePathParam } from "../access-user.js";
@@ -79,6 +80,7 @@ export function registerEventColorRoutes(app: FastifyInstance, database: Kysely<
     const user = await requireUser(request, database);
     const eventId = requirePathParam(request, "id");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const body = ensureObject(request.body, "Colour");
     const name = optionalName(body.name);
     if (name === undefined) throw new HttpError(400, "Colour name is required.");
@@ -96,6 +98,7 @@ export function registerEventColorRoutes(app: FastifyInstance, database: Kysely<
     const user = await requireUser(request, database);
     const existing = await requireColorRow(database, requirePathParam(request, "id"));
     await requireEventAdmin(database, existing.eventId, user);
+    await requireEventWritable(database, existing.eventId);
     const body = ensureObject(request.body, "Colour");
     const name = optionalName(body.name);
     const hex = body.hex === undefined ? undefined : requireHexColor(body.hex, "hex");
@@ -114,6 +117,7 @@ export function registerEventColorRoutes(app: FastifyInstance, database: Kysely<
     const user = await requireUser(request, database);
     const existing = await requireColorRow(database, requirePathParam(request, "id"));
     await requireEventAdmin(database, existing.eventId, user);
+    await requireEventWritable(database, existing.eventId);
     return database.transaction().execute(async (trx) => {
       const palette = await eventPalette(trx, existing.eventId);
       if (palette.length <= MIN_EVENT_COLORS) throw new HttpError(409, `An event keeps at least ${MIN_EVENT_COLORS} colours.`, undefined, { reason: "TOO_FEW_COLORS" });
@@ -130,6 +134,7 @@ export function registerEventColorRoutes(app: FastifyInstance, database: Kysely<
     const user = await requireUser(request, database);
     const eventId = requirePathParam(request, "id");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const colorIds = requireColorIds(ensureObject(request.body, "Colour order").colorIds);
     return database.transaction().execute(async (trx) => {
       const current = await eventPalette(trx, eventId);

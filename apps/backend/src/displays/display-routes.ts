@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requireEventWritable } from "../events/event-guards.js";
 import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import { isScreenKind } from "@hema/display-domain";
@@ -72,6 +73,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
     const body = ensureObject(request.body, "Screen");
     const result = await database.transaction().execute(async (trx) => {
       await requireEventAdmin(trx, eventId, user);
+      await requireEventWritable(trx, eventId);
       const name = screenName(body.name);
       if (!isScreenKind(body.kind)) throw new HttpError(400, "kind must be HALL or OVERLAY.");
       const kind = body.kind;
@@ -98,6 +100,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
     return database.transaction().execute(async (trx) => {
       const screen = await getScreen(trx, screenId);
       await requireEventAdmin(trx, screen.eventId, user);
+      await requireEventWritable(trx, screen.eventId);
       const changes: { name?: string; arenaId?: string | null } = {};
       if (body.name !== undefined) {
         changes.name = screenName(body.name);
@@ -119,6 +122,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
     await database.transaction().execute(async (trx) => {
       const screen = await getScreen(trx, screenId);
       await requireEventAdmin(trx, screen.eventId, user);
+      await requireEventWritable(trx, screen.eventId);
       await trx.deleteFrom("DisplayScreen").where("id", "=", screen.id).execute();
     });
     reply.code(204).send();
@@ -131,6 +135,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
     return database.transaction().execute(async (trx) => {
       const screen = await getScreen(trx, screenId);
       await requireEventAdmin(trx, screen.eventId, user);
+      await requireEventWritable(trx, screen.eventId);
       await trx.updateTable("DisplayScreen").set({ token: newScreenToken(), lastSeenAt: null }).where("id", "=", screen.id).execute();
       return screenJson(trx, await getScreen(trx, screen.id));
     });
@@ -140,6 +145,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
     const user = await requireUser(request, database);
     const eventId = requirePathParam(request, "id");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const contentType = (request.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase() as LogoContentType;
     const bytes = request.body;
     if (!LOGO_CONTENT_TYPES.includes(contentType) || !Buffer.isBuffer(bytes)) {
@@ -167,6 +173,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
     const logo = await database.selectFrom("EventLogo").select(["id", "eventId"]).where("id", "=", logoId).executeTakeFirst();
     if (!logo) throw new HttpError(404, "Logo not found.");
     await requireEventAdmin(database, logo.eventId, user);
+    await requireEventWritable(database, logo.eventId);
     await database.deleteFrom("EventLogo").where("id", "=", logo.id).execute();
     await logoFiles.remove([logo.id]);
     reply.code(204).send();

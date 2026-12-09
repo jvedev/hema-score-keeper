@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { requireTournamentWritable } from "../events/event-guards.js";
 import type { Kysely } from "kysely";
 import {
   DEFAULT_BRACKET_SETTINGS,
@@ -34,6 +35,7 @@ export function registerBracketRoutes(app: FastifyInstance, database: Kysely<Bac
     const stageId = requirePathParam(request, "id");
     const stage = await requireStageRow(database, stageId);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     await database.transaction().execute((trx) => fillBracket(trx, stageId));
     return requireStageApi(database, stageId);
   });

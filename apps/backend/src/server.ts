@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { requireEventWritable, requireTournamentWritable } from "./events/event-guards.js";
 import Fastify from "fastify";
 import type { Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, EntryKind, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
@@ -894,6 +895,7 @@ registerWebSocket(app, database);
     const targetUserId = requireString(body.userId, "User ID");
     await database.transaction().execute(async (trx) => {
       await requireEventAdminTargetAssignmentAccess(trx, eventId, user);
+      await requireEventWritable(trx, eventId);
       const target = await requireUserRow(trx, targetUserId);
       if (target.status !== "ACTIVE") {
         throw new HttpError(409, "An inactive account cannot be assigned as an event admin.");
@@ -914,6 +916,7 @@ registerWebSocket(app, database);
     const targetUserId = requirePathParam(request, "userId");
     await database.transaction().execute(async (trx) => {
       await requireEventAdmin(trx, eventId, user);
+      await requireEventWritable(trx, eventId);
       const membership = await trx
         .selectFrom("EventAdmin")
         .select("userId")
@@ -944,6 +947,8 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     await requireEventAdmin(database, id, user);
     const body = ensureObject(request.body, "Event");
+    // Only the isPublic flag may change on a finished Event (spec section 3.2).
+    if (Object.keys(body).some((key) => key !== "isPublic")) await requireEventWritable(database, id);
     const changes: Updateable<BackendDatabase["Event"]> = {};
     if (body.status !== undefined) {
       throw new HttpError(400, "The status changes through POST /api/v1/events/:id/transitions.");
@@ -1012,6 +1017,7 @@ registerWebSocket(app, database);
     const user = await requireUser(request, database);
     const eventId = requirePathParam(request, "id");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const body = ensureObject(request.body, "Ruleset");
     const sourceRulesetId = body.baseRulesetId === undefined ? undefined : optionalString(body.baseRulesetId);
     const source = sourceRulesetId
@@ -1046,6 +1052,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const existing = await requireRulesetDetail(database, id);
     await requireEventAdmin(database, existing.eventId, user);
+    await requireEventWritable(database, existing.eventId);
     if (existing.locked) {
       throw new HttpError(409, "A ruleset that is already used in a match cannot be altered.");
     }
@@ -1092,6 +1099,7 @@ registerWebSocket(app, database);
     const user = await requireUser(request, database);
     const eventId = requirePathParam(request, "id");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const body = ensureObject(request.body, "Event schedule");
     const schedule = await ensureSchedule(database, eventId);
     const changes: Partial<BackendDatabase["EventSchedule"]> = {};
@@ -1130,6 +1138,7 @@ registerWebSocket(app, database);
     const user = await requireUser(request, database);
     const eventId = requirePathParam(request, "id");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const body = ensureObject(request.body, "Schedule time slot");
     const schedule = await ensureSchedule(database, eventId);
     const slots = await database
@@ -1175,6 +1184,7 @@ registerWebSocket(app, database);
       .where("id", "=", timeSlot.scheduleId)
       .executeTakeFirstOrThrow();
     await requireEventAdmin(database, schedule.eventId, user);
+    await requireEventWritable(database, schedule.eventId);
     const body = ensureObject(request.body, "Schedule time slot");
     const changes: Updateable<BackendDatabase["ScheduleTimeSlot"]> = {};
     if (timeSlot.isCheckIn && (body.order !== undefined || body.isBreak !== undefined)) {
@@ -1252,6 +1262,7 @@ registerWebSocket(app, database);
       .where("id", "=", timeSlot.scheduleId)
       .executeTakeFirstOrThrow();
     await requireEventAdmin(database, schedule.eventId, user);
+    await requireEventWritable(database, schedule.eventId);
     if (timeSlot.isCheckIn) {
       throw checkInSlotError("The check-in time slot cannot be deleted.");
     }
@@ -1277,6 +1288,7 @@ registerWebSocket(app, database);
     return database.transaction().execute(async (trx) => {
       const stage = await requireStageRow(trx, stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
+      await requireTournamentWritable(trx, stage.tournamentId);
       await validateScheduledPhase(trx, stageId, arenaId, timeSlotId);
       await trx.insertInto("ScheduledPhase").values({ id, stageId, arenaId, timeSlotId }).execute();
       await syncStageArtifacts(trx, [stageId]);
@@ -1293,6 +1305,7 @@ registerWebSocket(app, database);
       const stageId = body.stageId === undefined ? existing.stageId : requireString(body.stageId, "Stage ID");
       const currentStage = await requireStageRow(trx, existing.stageId);
       await requireEventOrTournamentAdmin(trx, currentStage.tournamentId, user);
+      await requireTournamentWritable(trx, currentStage.tournamentId);
       const nextStage = await requireStageRow(trx, stageId);
       await requireEventOrTournamentAdmin(trx, nextStage.tournamentId, user);
       const arenaId = body.arenaId === undefined ? existing.arenaId : requireString(body.arenaId, "Arena ID");
@@ -1311,6 +1324,7 @@ registerWebSocket(app, database);
       const existing = await requireScheduledPhaseRow(trx, id);
       const stage = await requireStageRow(trx, existing.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
+      await requireTournamentWritable(trx, stage.tournamentId);
       const assignedMatch = await trx
         .selectFrom("ScheduledMatch")
         .select("matchId")
@@ -1332,6 +1346,7 @@ registerWebSocket(app, database);
     const scheduledPhase = await requireScheduledPhaseRow(database, scheduledPhaseId);
     const stage = await requireStageRow(database, scheduledPhase.stageId);
     await requireEventOrTournamentAdmin(database, stage.tournamentId, adminUser);
+    await requireTournamentWritable(database, stage.tournamentId);
     const tournament = await requireTournamentRow(database, stage.tournamentId);
     const arena = await requireArenaRow(database, scheduledPhase.arenaId);
     const userId = requireString(body.userId, "User ID");
@@ -1399,6 +1414,7 @@ registerWebSocket(app, database);
       const phase = await requireScheduledPhaseRow(trx, assignment.scheduledPhaseId);
       const stage = await requireStageRow(trx, phase.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
+      await requireTournamentWritable(trx, stage.tournamentId);
       await trx.deleteFrom("ScheduledAssignment").where("id", "=", id).execute();
       await syncStageArtifacts(trx, [phase.stageId]);
     });
@@ -1410,6 +1426,7 @@ registerWebSocket(app, database);
     const body = ensureObject(request.body, "Tournament");
     const eventId = requireString(body.eventId, "Event ID");
     await requireEventAdmin(database, eventId, creator);
+    await requireEventWritable(database, eventId);
     const rulesetId = body.rulesetId === undefined
       ? undefined
       : body.rulesetId === null
@@ -1506,6 +1523,7 @@ registerWebSocket(app, database);
     const targetUserId = requireString(body.userId, "User ID");
     await database.transaction().execute(async (trx) => {
       await requireTournamentRow(trx, tournamentId);
+      await requireTournamentWritable(trx, tournamentId);
       const adminCount = await trx
         .selectFrom("TournamentAdmin")
         .select((eb) => eb.fn.count<number>("userId").as("count"))
@@ -1541,6 +1559,7 @@ registerWebSocket(app, database);
     const targetUserId = requirePathParam(request, "userId");
     await database.transaction().execute(async (trx) => {
       await requireEventTournamentAdmin(trx, tournamentId, user);
+      await requireTournamentWritable(trx, tournamentId);
       const membership = await trx
         .selectFrom("TournamentAdmin")
         .select("userId")
@@ -1570,6 +1589,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const currentTournament = await requireTournamentRow(database, id);
     await requireEventTournamentAdmin(database, id, user);
+    await requireTournamentWritable(database, id);
     const body = ensureObject(request.body, "Tournament");
     const changes: Updateable<BackendDatabase["Tournament"]> = {};
 
@@ -1653,6 +1673,7 @@ registerWebSocket(app, database);
     const user = await requireUser(request, database);
     const id = requirePathParam(request, "id");
     await requireEventTournamentAdmin(database, id, user);
+    await requireTournamentWritable(database, id);
     await database.deleteFrom("Tournament").where("id", "=", id).execute();
     reply.status(204).send();
   });
@@ -1662,6 +1683,7 @@ registerWebSocket(app, database);
     const body = ensureObject(request.body, "Arena");
     const eventId = requireString(body.eventId, "Event ID");
     await requireEventAdmin(database, eventId, user);
+    await requireEventWritable(database, eventId);
     const id = generateId();
     const name = requireString(body.name, "Arena name");
     const order = body.order === undefined ? 0 : requirePositiveInteger(body.order, "Arena order");
@@ -1679,6 +1701,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const existing = await requireArenaRow(database, id);
     await requireEventAdmin(database, existing.eventId, user);
+    await requireEventWritable(database, existing.eventId);
     const body = ensureObject(request.body, "Arena");
     const changes: Partial<BackendDatabase["Arena"]> = {};
 
@@ -1715,6 +1738,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const arena = await requireArenaRow(database, id);
     await requireEventAdmin(database, arena.eventId, user);
+    await requireEventWritable(database, arena.eventId);
     // Deleting would silently drop the arena's schedule (cascade) and unlink its matches, live rings and screens.
     const uses = await Promise.all([
       database.selectFrom("StageArena").select("id").where("arenaId", "=", id).executeTakeFirst(),
@@ -1739,6 +1763,7 @@ registerWebSocket(app, database);
     const seed = body.seed === undefined && body.rating === undefined ? undefined : requirePositiveInteger(body.seed !== undefined ? body.seed : body.rating, "Seed");
     const tournament = await requireTournamentRow(database, tournamentId);
     await requireEventTournamentAdmin(database, tournamentId, user);
+    await requireTournamentWritable(database, tournamentId);
     const event = await requireEventRow(database, tournament.eventId);
     await requireUserRow(database, userId);
     const kind = requestedKind === "FIGHTER" && event.allFightersAreVolunteers === 1 ? "BOTH" : requestedKind;
@@ -1758,6 +1783,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const existing = await requireEntryRow(database, id);
     await requireEventTournamentAdmin(database, existing.tournamentId, user);
+    await requireTournamentWritable(database, existing.tournamentId);
     const body = ensureObject(request.body, "Entry");
     const changes: Partial<BackendDatabase["Entry"]> = {};
     let targetTournamentId = existing.tournamentId;
@@ -1799,6 +1825,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const entry = await requireEntryRow(database, id);
     await requireEventTournamentAdmin(database, entry.tournamentId, user);
+    await requireTournamentWritable(database, entry.tournamentId);
     const body = ensureObject(request.body, "Participant");
 
     const userChanges: Updateable<BackendDatabase["User"]> = {};
@@ -1862,6 +1889,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const entry = await requireEntryRow(database, id);
     await requireEventTournamentAdmin(database, entry.tournamentId, user);
+    await requireTournamentWritable(database, entry.tournamentId);
     await database.deleteFrom("Entry").where("id", "=", id).execute();
     reply.status(204).send();
   });
@@ -1873,6 +1901,7 @@ registerWebSocket(app, database);
     const type = parseStageType(body.type);
     const tournament = await requireTournamentRow(database, tournamentId);
     await requireEventTournamentAdmin(database, tournamentId, user);
+    await requireTournamentWritable(database, tournamentId);
     const event = await requireEventRow(database, tournament.eventId);
     const rulesetId = body.rulesetId === undefined
       ? tournament.rulesetId ?? event.rulesetId ?? null
@@ -1927,6 +1956,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const currentStage = await requireStageRow(database, id);
     await requireEventTournamentAdmin(database, currentStage.tournamentId, user);
+    await requireTournamentWritable(database, currentStage.tournamentId);
     const body = ensureObject(request.body, "Stage");
     const nextType = body.type === undefined ? currentStage.type : parseStageType(body.type);
     const nextTournamentId = body.tournamentId === undefined ? currentStage.tournamentId : requireString(body.tournamentId, "Tournament ID");
@@ -2026,6 +2056,7 @@ registerWebSocket(app, database);
     const id = requirePathParam(request, "id");
     const stage = await requireStageRow(database, id);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     await database.deleteFrom("Stage").where("id", "=", id).execute();
     reply.status(204).send();
   });
@@ -2035,6 +2066,7 @@ registerWebSocket(app, database);
     const stageId = requirePathParam(request, "id");
     const stage = await requireStageRow(database, stageId);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     const body = ensureObject(request.body, "Stage arena");
     const arenaId = requireString(body.arenaId, "Arena ID");
     const arena = await requireArenaRow(database, arenaId);
@@ -2066,6 +2098,7 @@ registerWebSocket(app, database);
     }
     const stage = await requireStageRow(database, assignment.stageId);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     await database.deleteFrom("StageArena").where("id", "=", assignment.id).execute();
     reply.status(204).send();
   });
@@ -2075,6 +2108,7 @@ registerWebSocket(app, database);
     const stageId = requirePathParam(request, "id");
     const stage = await requireStageRow(database, stageId);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     const body = ensureObject(request.body, "Stage official");
     const entryId = requireString(body.entryId, "Entry ID");
     const entry = await requireEntryRow(database, entryId);
@@ -2105,6 +2139,7 @@ registerWebSocket(app, database);
     const official = await requireStageOfficialRow(database, id);
     const stage = await requireStageRow(database, official.stageId);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     await database.deleteFrom("StageOfficial").where("id", "=", id).execute();
     await syncStageArtifacts(database, [official.stageId]);
     reply.status(204).send();
@@ -2126,6 +2161,7 @@ registerWebSocket(app, database);
       const round = await trx.selectFrom("Round").selectAll().where("id", "=", match.roundId).executeTakeFirstOrThrow();
       const stage = await requireStageRow(trx, round.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
+      await requireTournamentWritable(trx, stage.tournamentId);
       await validateScheduledMatch(trx, matchId, scheduledPhaseId, order);
       await trx
         .insertInto("ScheduledMatch")
@@ -2144,6 +2180,7 @@ registerWebSocket(app, database);
       const round = await trx.selectFrom("Round").selectAll().where("id", "=", match.roundId).executeTakeFirstOrThrow();
       const stage = await requireStageRow(trx, round.stageId);
       await requireEventOrTournamentAdmin(trx, stage.tournamentId, user);
+      await requireTournamentWritable(trx, stage.tournamentId);
       if (stage.type === "POOL") {
         throw new HttpError(409, "Pool match orders cannot be removed; assign a different ring order.");
       }
@@ -2167,6 +2204,7 @@ registerWebSocket(app, database);
     }
     const stage = await requireStageRow(database, round.stageId);
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
+    await requireTournamentWritable(database, stage.tournamentId);
     const body = ensureObject(request.body, "Match completion");
     const scoreA = requireInteger(body.scoreA, "Score A");
     const scoreB = requireInteger(body.scoreB, "Score B");

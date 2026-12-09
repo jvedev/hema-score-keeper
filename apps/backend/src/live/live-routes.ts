@@ -1,4 +1,5 @@
 import { ringRulesProblems } from "@hema/competition-domain";
+import { requireLiveTournamentWritable } from "../events/event-guards.js";
 import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import { requirePathParam, type AccessUser } from "../access-user.js";
@@ -134,6 +135,7 @@ export function registerLiveRoutes(app: FastifyInstance, database: Kysely<Backen
     const liveTournamentId = requirePathParam(request, "id");
     const result = await database.transaction().execute(async (trx) => {
       await requireTournamentAdmin(trx, liveTournamentId, user);
+      await requireLiveTournamentWritable(trx, liveTournamentId);
       return projectDatabaseTournament(trx, liveTournamentId, app.now().toISOString());
     });
     const rings = await database.selectFrom("LiveRing").select("id").where("tournamentId", "=", liveTournamentId).execute();
@@ -227,6 +229,7 @@ export function registerLiveRoutes(app: FastifyInstance, database: Kysely<Backen
     const user = await requireUser(request, database);
     const tournamentId = requirePathParam(request, "id");
     await requireTournamentAdmin(database, tournamentId, user);
+    await requireLiveTournamentWritable(database, tournamentId);
     const body = ensureObject(request.body, "Rules");
     // Refuse invalid values instead of silently storing defaults for them.
     const problems = ringRulesProblems(body);

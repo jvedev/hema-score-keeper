@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { requireEventWritable } from "../events/event-guards.js";
 import type { Kysely } from "kysely";
 import { requirePathParam } from "../access-user.js";
 import { requireUser } from "../bouts/bout-routes.js";
@@ -122,6 +123,7 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
     const token = requirePathParam(request, "token");
     return database.transaction().execute(async (trx) => {
       const ring = await requireRingHolder(trx, token, user, request.headers["x-device-id"]);
+      await requireEventWritable(trx, ring.eventId);
       return { ring: publicRing(await saveRingColors(trx, ring.id, request.body)) };
     });
   });
@@ -131,6 +133,7 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
     const token = requirePathParam(request, "token");
     return database.transaction().execute(async (trx) => {
       const ring = await requireRingHolder(trx, token, user, request.headers["x-device-id"]);
+      await requireEventWritable(trx, ring.eventId);
       return { ring: publicRing(await saveScoreboardSettings(trx, ring.id, request.body)) };
     });
   });
@@ -146,6 +149,7 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
   app.post("/api/v1/live-rings/:id/rotate-scoreboard-token", async (request) => {
     const user = await requireUser(request, database);
     const ring = await adminRing(database, requirePathParam(request, "id"), user);
+    await requireEventWritable(database, ring.eventId);
     const scoreboardToken = newKeeperToken();
     await database.updateTable("LiveRing").set({ scoreboardToken }).where("id", "=", ring.id).execute();
     return { ring: { ...publicRing(ring), scoreboardToken } };
@@ -154,12 +158,14 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
   app.put("/api/v1/live-rings/:id/colors", async (request) => {
     const user = await requireUser(request, database);
     const ring = await adminRing(database, requirePathParam(request, "id"), user);
+    await requireEventWritable(database, ring.eventId);
     return database.transaction().execute(async (trx) => ({ ring: publicRing(await saveRingColors(trx, ring.id, request.body)) }));
   });
 
   app.put("/api/v1/live-rings/:id/scoreboard-settings", async (request) => {
     const user = await requireUser(request, database);
     const ring = await adminRing(database, requirePathParam(request, "id"), user);
+    await requireEventWritable(database, ring.eventId);
     return database.transaction().execute(async (trx) => ({ ring: publicRing(await saveScoreboardSettings(trx, ring.id, request.body)) }));
   });
 
@@ -167,10 +173,11 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
   app.post("/api/v1/live-rings/:id/rotate-token", async (request) => {
     const user = await requireUser(request, database);
     const ringId = requirePathParam(request, "id");
-    const found = await database.selectFrom("LiveRing").select("tournamentId").where("id", "=", ringId).executeTakeFirst();
+    const found = await database.selectFrom("LiveRing").select(["tournamentId", "eventId"]).where("id", "=", ringId).executeTakeFirst();
     if (!found) throw new HttpError(404, "Ring not found.");
     if (!found.tournamentId) throw new HttpError(404, "Ring not found.");
     await requireTournamentAdmin(database, found.tournamentId, user);
+    await requireEventWritable(database, found.eventId);
     return database.transaction().execute(async (trx) => {
       const now = app.now().toISOString();
       await trx
