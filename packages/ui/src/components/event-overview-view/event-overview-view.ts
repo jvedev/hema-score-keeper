@@ -1,4 +1,8 @@
 import css from "./event-overview-view.css?raw";
+import type { TournamentStructure } from "@hema/event-admin-api";
+import { previousTournament, structureChoiceFrom, type TournamentStructureChoice } from "./tournament-structure-defaults.js";
+
+const TOURNAMENT_STRUCTURES: readonly TournamentStructure[] = ["POOLS_ELIMINATION_FINALS", "POOLS_ELIMINATION", "POOLS_ONLY", "ELIMINATION_ONLY"];
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
@@ -705,6 +709,20 @@ export class EventOverviewView extends BaseComponent {
               <label for="tournamentNameInput">${t("events.nameLabel")}</label>
               <input id="tournamentNameInput" name="tournamentName" required autocomplete="off" />
             </div>
+            <div class="form-group">
+              <label for="tournamentStructureInput">${t("tournament.structure")}</label>
+              <select id="tournamentStructureInput" name="structure">
+                ${TOURNAMENT_STRUCTURES.map((value) => `<option value="${value}">${t(`tournament.structure.${value}`)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="structure-elimination-fields">
+              <div class="form-group structure-count-field">
+                <label for="tournamentEliminationCount">${t("tournament.eliminationCount")}</label>
+                <input id="tournamentEliminationCount" name="eliminationParticipantCount" type="number" min="2" step="1" placeholder="${t("tournament.eliminationEveryone")}" />
+              </div>
+              <label class="checkbox-row"><input type="checkbox" name="bronzeMatch" /> ${t("tournament.bronzeMatch")}</label>
+              <label class="checkbox-row structure-separate-field"><input type="checkbox" name="separateFinalStages" /> ${t("tournament.separateFinalStages")}</label>
+            </div>
             <div class="form-actions">
               <button type="button" class="btn-cancel cancel-tournament-btn">${t("events.cancel")}</button>
               <button type="submit" class="btn-submit">${t("events.createSubmit")}</button>
@@ -827,12 +845,17 @@ export class EventOverviewView extends BaseComponent {
 
     createTournamentBtn?.addEventListener("click", () => {
       tournamentForm?.reset();
+      this.#fillStructureFields(tournamentForm, structureChoiceFrom(previousTournament(this.#event?.tournaments ?? [])));
       tournamentDialog?.showModal();
       tournamentDialog?.querySelector<HTMLInputElement>("input[name='tournamentName']")?.focus();
     });
 
     cancelTournamentBtn?.addEventListener("click", () => {
       tournamentDialog?.close();
+    });
+
+    tournamentForm?.querySelector<HTMLSelectElement>("select[name='structure']")?.addEventListener("change", () => {
+      if (tournamentForm) this.#syncStructureFields(tournamentForm);
     });
 
     tournamentForm?.addEventListener("submit", (e) => {
@@ -843,7 +866,7 @@ export class EventOverviewView extends BaseComponent {
       tournamentDialog?.close();
       this.dispatchEvent(
         new CustomEvent("tournament-create-requested", {
-          detail: { eventId: this.#event.id, name },
+          detail: { eventId: this.#event.id, name, ...this.#readStructureFields(tournamentForm) },
           bubbles: true,
           composed: true,
         }),
@@ -913,6 +936,40 @@ export class EventOverviewView extends BaseComponent {
         }),
       );
     });
+  }
+
+  /** Puts a structure choice into the "New tournament" form. */
+  #fillStructureFields(form: HTMLFormElement | null, choice: TournamentStructureChoice): void {
+    if (!form) return;
+    form.querySelector<HTMLSelectElement>("select[name='structure']")!.value = choice.structure;
+    form.querySelector<HTMLInputElement>("input[name='eliminationParticipantCount']")!.value =
+      choice.eliminationParticipantCount === null ? "" : String(choice.eliminationParticipantCount);
+    form.querySelector<HTMLInputElement>("input[name='bronzeMatch']")!.checked = choice.bronzeMatch;
+    form.querySelector<HTMLInputElement>("input[name='separateFinalStages']")!.checked = choice.separateFinalStages;
+    this.#syncStructureFields(form);
+  }
+
+  /** Shows only the fields that apply to the chosen structure. */
+  #syncStructureFields(form: HTMLFormElement): void {
+    const structure = form.querySelector<HTMLSelectElement>("select[name='structure']")!.value as TournamentStructure;
+    form.querySelector<HTMLElement>(".structure-elimination-fields")!.hidden = structure === "POOLS_ONLY";
+    form.querySelector<HTMLElement>(".structure-count-field")!.hidden = structure === "ELIMINATION_ONLY";
+    form.querySelector<HTMLElement>(".structure-separate-field")!.hidden = structure !== "ELIMINATION_ONLY";
+  }
+
+  /** Reads the structure choice from the "New tournament" form. */
+  #readStructureFields(form: HTMLFormElement): TournamentStructureChoice {
+    const structure = form.querySelector<HTMLSelectElement>("select[name='structure']")!.value as TournamentStructure;
+    const countText = form.querySelector<HTMLInputElement>("input[name='eliminationParticipantCount']")!.value.trim();
+    const count = Number.parseInt(countText, 10);
+    return {
+      structure,
+      eliminationParticipantCount: structure === "ELIMINATION_ONLY" || countText === "" || !Number.isFinite(count) ? null : count,
+      bronzeMatch: form.querySelector<HTMLInputElement>("input[name='bronzeMatch']")!.checked,
+      separateFinalStages: structure === "ELIMINATION_ONLY"
+        ? form.querySelector<HTMLInputElement>("input[name='separateFinalStages']")!.checked
+        : structure === "POOLS_ELIMINATION_FINALS",
+    };
   }
 }
 

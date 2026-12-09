@@ -167,6 +167,46 @@ describe("event-overview-view", () => {
     expect(dialog.open).toBe(true);
   });
 
+  it("asks for the tournament structure and sends it with the name", () => {
+    let detail: any = null;
+    view.addEventListener("tournament-create-requested", (e: any) => (detail = e.detail));
+    $(".create-tournament-btn")!.click();
+    ($("input[name='tournamentName']") as HTMLInputElement).value = "Sabre";
+    const structure = $("select[name='structure']") as HTMLSelectElement;
+    structure.value = "POOLS_ELIMINATION";
+    structure.dispatchEvent(new Event("change"));
+    ($("input[name='eliminationParticipantCount']") as HTMLInputElement).value = "8";
+    ($("input[name='bronzeMatch']") as HTMLInputElement).checked = false;
+    ($("form.create-tournament-form") as HTMLFormElement).requestSubmit();
+    expect(detail).toEqual({
+      eventId: "evt-1",
+      name: "Sabre",
+      structure: "POOLS_ELIMINATION",
+      eliminationParticipantCount: 8,
+      bronzeMatch: false,
+      separateFinalStages: false,
+    });
+  });
+
+  it("hides the elimination fields for pools only and sends everyone for an empty count", () => {
+    let detail: any = null;
+    view.addEventListener("tournament-create-requested", (e: any) => (detail = e.detail));
+    $(".create-tournament-btn")!.click();
+    const structure = $("select[name='structure']") as HTMLSelectElement;
+    structure.value = "POOLS_ONLY";
+    structure.dispatchEvent(new Event("change"));
+    expect(($(".structure-elimination-fields") as HTMLElement).hidden).toBe(true);
+    structure.value = "ELIMINATION_ONLY";
+    structure.dispatchEvent(new Event("change"));
+    expect(($(".structure-count-field") as HTMLElement).hidden).toBe(true);
+    structure.value = "POOLS_ELIMINATION_FINALS";
+    structure.dispatchEvent(new Event("change"));
+    ($("input[name='tournamentName']") as HTMLInputElement).value = "Rapier";
+    ($("input[name='eliminationParticipantCount']") as HTMLInputElement).value = "";
+    ($("form.create-tournament-form") as HTMLFormElement).requestSubmit();
+    expect(detail).toMatchObject({ structure: "POOLS_ELIMINATION_FINALS", eliminationParticipantCount: null, separateFinalStages: true });
+  });
+
   it("creates a new competition from the add-competition dialog", () => {
     let detail: any = null;
     view.addEventListener("competition-create-requested", (e: any) => (detail = e.detail));

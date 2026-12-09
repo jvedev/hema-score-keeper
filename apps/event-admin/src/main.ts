@@ -320,7 +320,14 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
       const targetView = container.querySelector<EventOverviewView>("event-overview-view");
       if (targetView) targetView.loading = true;
       try {
-        await api.createTournament({ eventId, name: e.detail.name });
+        await api.createTournament({
+          eventId,
+          name: e.detail.name,
+          structure: e.detail.structure,
+          eliminationParticipantCount: e.detail.eliminationParticipantCount,
+          bronzeMatch: e.detail.bronzeMatch,
+          separateFinalStages: e.detail.separateFinalStages,
+        });
         renderEventOverview(container, eventId);
       } catch (err: any) {
         if (targetView) {
