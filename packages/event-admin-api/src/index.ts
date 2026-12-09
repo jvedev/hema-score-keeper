@@ -408,6 +408,39 @@ export interface ApiEventLifecycleFields {
   endTimeMinutes: number | null;
 }
 
+/** The lifecycle actions (spec 2026-12-08 section 3.2); `ApiEvent.allowedActions` lists those that would succeed now. */
+export type EventAction =
+  | "PUBLISH"
+  | "UNPUBLISH"
+  | "OPEN_CHECK_IN"
+  | "CLOSE_CHECK_IN"
+  | "GO_LIVE"
+  | "BACK_TO_CHECK_IN"
+  | "FINISH"
+  | "REOPEN"
+  | "ARCHIVE"
+  | "RESTORE";
+
+export type OfficialRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR";
+
+/** What the go-live dialog warns about; only `scheduledPhaseCount === 0` blocks GO_LIVE. */
+export interface ApiGoLiveChecklist {
+  tournamentsWithoutFighters: { id: string; name: string }[];
+  unscheduledStages: { tournamentId: string; tournamentName: string; stageId: string; stageName: string }[];
+  scheduleOverrunsEnd: boolean;
+  understaffedPhases: {
+    scheduledPhaseId: string;
+    tournamentName: string;
+    stageName: string;
+    arenaName: string;
+    startTime: string;
+    role: OfficialRole;
+    assigned: number;
+    required: number;
+  }[];
+  scheduledPhaseCount: number;
+}
+
 /** Date, venue and address as a create or update body accepts them (`null` clears a field). */
 export interface ApiEventPlaceInput {
   date?: string | null;
@@ -427,6 +460,8 @@ export interface ApiEvent extends ApiEventLifecycleFields {
   rulesets: ApiRuleset[];
   /** The event's fighter colour palette, in order (at least two). */
   colors: ApiEventColor[];
+  /** Lifecycle actions that would succeed now; filled by `getEvent` and `transitionEvent`, empty in `listEvents`. */
+  allowedActions: EventAction[];
 }
 
 export type ApiDisplayKind = "HALL" | "OVERLAY";
@@ -537,6 +572,9 @@ export interface ApiClient {
     body: { eventName?: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean; isPublic?: boolean; minimumOfficials?: Partial<ApiMinimumOfficials>; startTimeMinutes?: number; endTimeMinutes?: number | null } & ApiEventPlaceInput,
   ): Promise<ApiEventMutationResult>;
   deleteEvent(id: string): Promise<void>;
+  /** Moves the Event through its lifecycle; `reason` is required for REOPEN. Refusals carry `body.reason`. */
+  transitionEvent(id: string, action: EventAction, reason?: string): Promise<ApiEvent>;
+  goLiveChecklist(id: string): Promise<ApiGoLiveChecklist>;
   listEventCompetitions(eventId: string): Promise<ApiEventCompetition[]>;
   /** The rating Competitions the signed-in user manages (needs a Competition- or system-admin account). */
   listManagedCompetitions(): Promise<ApiEventCompetition[]>;
@@ -636,7 +674,6 @@ export interface ApiClient {
   databaseLiveStatus(id: string): Promise<ApiDatabaseLiveStatus>;
   databaseLiveResults(id: string): Promise<ApiDatabaseLiveResult[]>;
   arenaRings(eventId: string): Promise<{ rings: ApiLiveRing[] }>;
-  activateDatabaseLive(id: string): Promise<{ id: string; projection: { rings: number; bouts: number; removedBouts: number } }>;
   projectDatabaseLive(id: string): Promise<{ rings: number; bouts: number; removedBouts: number }>;
   correctDatabaseLiveResult(id: string, body: ApiDatabaseLiveCorrectionInput): Promise<{ revision: number }>;
   /** The rings of a live tournament with their keeper and scoreboard tokens (tournament admins only). */
@@ -797,6 +834,11 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     deleteSkill: (id) => requestJson<void>(baseUrl, `/skills/${id}`, { method: "DELETE" }),
     listEvents: (options) => requestJson<ApiEvent[]>(baseUrl, options?.includeArchived ? "/events?includeArchived=true" : "/events"),
     getEvent: (id) => requestJson<ApiEvent>(baseUrl, `/events/${id}`),
+    transitionEvent: (id, action, reason) => requestJson<ApiEvent>(baseUrl, `/events/${id}/transitions`, {
+      method: "POST",
+      body: reason === undefined ? { action } : { action, reason },
+    }),
+    goLiveChecklist: (id) => requestJson<ApiGoLiveChecklist>(baseUrl, `/events/${id}/go-live-checklist`),
     createEvent: (body) => requestJson<ApiEventMutationResult>(baseUrl, "/events", {
       method: "POST",
       body,
@@ -897,12 +939,6 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     arenaRings: (eventId) => requestJson<{ rings: ApiLiveRing[] }>(baseUrl, `/events/${eventId}/arena-rings`),
     databaseLiveResults: async (id) =>
       (await requestJson<{ results: ApiDatabaseLiveResult[] }>(baseUrl, `/tournaments/${id}/live/results`)).results,
-    activateDatabaseLive: (id) =>
-      requestJson<{ id: string; projection: { rings: number; bouts: number; removedBouts: number } }>(
-        baseUrl,
-        `/tournaments/${id}/live`,
-        { method: "POST" },
-      ),
     projectDatabaseLive: async (id) => {
       const result = await requestJson<{ rings: number; bouts: number; removedBouts: number }>(
         baseUrl,

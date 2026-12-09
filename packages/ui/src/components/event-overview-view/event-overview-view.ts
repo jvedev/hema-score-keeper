@@ -6,7 +6,17 @@ const TOURNAMENT_STRUCTURES: readonly TournamentStructure[] = ["POOLS_ELIMINATIO
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
-import { createApiClient, type ApiArena, type ApiEvent, type ApiEventColor, type ApiEventCompetition } from "@hema/event-admin-api";
+import {
+  ApiError,
+  createApiClient,
+  type ApiArena,
+  type ApiEvent,
+  type ApiEventColor,
+  type ApiEventCompetition,
+  type ApiGoLiveChecklist,
+  type EventAction,
+  type OfficialRole,
+} from "@hema/event-admin-api";
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import "../invite-share/invite-share.js";
 import "../displays-view/displays-view.js";
@@ -28,6 +38,39 @@ import {
   renderEventColors,
 } from "../../admin-forms/event-colors.js";
 
+const OFFICIAL_ROLES: readonly OfficialRole[] = ["JUDGE", "JURY", "TABLE", "FACILITATOR"];
+
+/** Refusal reasons with their own explanation in `events.refusal.*`. */
+const KNOWN_REFUSALS = [
+  "TRANSITION_NOT_ALLOWED",
+  "PLACE_AND_DATE_REQUIRED",
+  "NO_SCHEDULED_PHASE",
+  "BOUTS_STARTED",
+  "BOUT_RUNNING",
+  "EVENT_READ_ONLY",
+  "ALREADY_FOUGHT",
+  "CHECK_IN_SLOT",
+] as const;
+
+/** The server's refusal in words: by its reason code when there is one, else its message. */
+export function refusalMessage(error: unknown): string {
+  const reason = error instanceof ApiError ? error.body.reason : undefined;
+  const known = KNOWN_REFUSALS.find((candidate) => candidate === reason);
+  if (known) return t(`events.refusal.${known}`);
+  return error instanceof Error ? error.message : String(error);
+}
+
+function timeOfDay(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function minutesOf(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+type LifecycleDialog = { kind: "go-live"; checklist: ApiGoLiveChecklist | null } | { kind: "reopen" };
+
 export class EventOverviewView extends BaseComponent {
   static get observedAttributes(): string[] {
     return ["score-keeper-url"];
@@ -35,8 +78,10 @@ export class EventOverviewView extends BaseComponent {
   #scoreKeeperUrl: string | null = null;
   #liveStatusByTournament: Map<string, { active: boolean; liveTournamentId: string | null; rings: number; bouts: number }> = new Map();
   #liveRingsByTournament: Map<string, any[]> = new Map();
-  #startingLive = false;
-  #startLivePublic = false;
+  /** The lifecycle header: a running transition, its refusal and the open dialog. */
+  #lifecycle: { busy: boolean; error: string | null; dialog: LifecycleDialog | null } = { busy: false, error: null, dialog: null };
+  /** The details form (date, venue, times, minimum officials). */
+  #details: { busy: boolean; notice: string | null; error: string | null } = { busy: false, notice: null, error: null };
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
   #attachableCompetitions: ApiEventCompetition[] = [];
@@ -52,6 +97,10 @@ export class EventOverviewView extends BaseComponent {
   }
 
   set event(value: ApiEvent | null) {
+    if (value?.id !== this.#event?.id) {
+      this.#lifecycle = { busy: false, error: null, dialog: null };
+      this.#details = { busy: false, notice: null, error: null };
+    }
     this.#event = value;
     this.#liveRingsByTournament = new Map();
     this.#liveStatusByTournament = new Map();
@@ -120,6 +169,12 @@ export class EventOverviewView extends BaseComponent {
         return;
       }
     });
+    // The reopen button stays disabled until a reason is typed (spec section 3.2: reopening needs a reason).
+    this.registerEvent(this.root, "input", (event) => {
+      if (!(event.target instanceof HTMLTextAreaElement) || !event.target.classList.contains("reopen-reason")) return;
+      const confirm = this.root.querySelector<HTMLButtonElement>(".reopen-confirm");
+      if (confirm) confirm.disabled = event.target.value.trim() === "" || this.#lifecycle.busy;
+    });
     this.registerEvent(this.root, "submit", (event) => {
       const form = event.target instanceof HTMLFormElement ? event.target : null;
       if (form?.dataset.action === "event-color-save") {
@@ -134,6 +189,9 @@ export class EventOverviewView extends BaseComponent {
       } else if (form?.dataset.action === "arena-add") {
         event.preventDefault();
         void this.addArena(form);
+      } else if (form?.dataset.action === "event-details-save") {
+        event.preventDefault();
+        void this.saveDetails(form);
       }
     });
     this.registerEvent(this.root, "click", (event) => {
@@ -150,39 +208,23 @@ export class EventOverviewView extends BaseComponent {
         return;
       }
 
-      const startBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-tournament-btn") : null;
-      if (startBtn) {
-        const evt = this.#event;
-        this.#startingLive = true;
-        this.#startLivePublic = evt?.isPublic ?? false;
-        this.renderView();
+      const transitionButton = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-transition]") : null;
+      if (transitionButton?.dataset.transition) {
+        void this.startTransition(transitionButton.dataset.transition as EventAction);
         return;
       }
-      const startOk = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-live-ok") : null;
-      if (startOk) {
-        const checkbox = this.root.querySelector<HTMLInputElement>(".start-live-public");
-        this.#startLivePublic = checkbox?.checked ?? this.#startLivePublic;
-        const tourn = (this.#event?.tournaments ?? []).find((t) => !this.#liveStatusByTournament.get(t.id)?.active);
-        if (tourn) {
-          if (this.#startLivePublic !== (this.#event?.isPublic ?? false)) {
-            void this.#togglePublic();
-          }
-          void this.#activateLiveForTournament(tourn.id);
-        }
-        this.#startingLive = false;
-        this.renderView();
+      if (event.target instanceof Element && event.target.closest(".go-live-confirm")) {
+        void this.runTransition("GO_LIVE");
         return;
       }
-      const startCancel = event.target instanceof Element ? event.target.closest<HTMLButtonElement>(".start-live-cancel") : null;
-      if (startCancel) {
-        this.#startingLive = false;
-        this.renderView();
+      if (event.target instanceof Element && event.target.closest(".reopen-confirm")) {
+        const reason = this.root.querySelector<HTMLTextAreaElement>(".reopen-reason")?.value.trim() ?? "";
+        if (reason) void this.runTransition("REOPEN", reason);
         return;
       }
-      const activateBtn = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-action='activate-live-event']") : null;
-      const activateTournamentId = activateBtn?.dataset.tournamentId;
-      if (activateBtn && activateTournamentId) {
-        void this.#activateLiveForTournament(activateTournamentId);
+      if (event.target instanceof Element && event.target.closest(".lifecycle-cancel")) {
+        this.#lifecycle = { ...this.#lifecycle, dialog: null };
+        this.renderView();
         return;
       }
       const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button[data-color-id]") : null;
@@ -191,6 +233,176 @@ export class EventOverviewView extends BaseComponent {
       if (button.dataset.action === "event-color-move") void this.moveColor(colorId, button.dataset.direction === "up" ? "up" : "down");
       else if (button.dataset.action === "event-color-remove") void this.removeColor(colorId);
     });
+  }
+
+  /**
+   * Starts a lifecycle action: GO_LIVE first shows the go-live checklist and REOPEN asks for a reason; the others run
+   * at once. The server decides; a refusal is shown by its reason.
+   */
+  private async startTransition(action: EventAction): Promise<void> {
+    const event = this.#event;
+    if (!event || this.#lifecycle.busy) return;
+    if (action === "REOPEN") {
+      this.#lifecycle = { busy: false, error: null, dialog: { kind: "reopen" } };
+      this.renderView();
+      return;
+    }
+    if (action !== "GO_LIVE") {
+      await this.runTransition(action);
+      return;
+    }
+    this.#lifecycle = { busy: false, error: null, dialog: { kind: "go-live", checklist: null } };
+    this.renderView();
+    try {
+      const checklist = await createApiClient().goLiveChecklist(event.id);
+      if (this.#event?.id !== event.id || this.#lifecycle.dialog?.kind !== "go-live") return;
+      this.#lifecycle = { ...this.#lifecycle, dialog: { kind: "go-live", checklist } };
+    } catch (error) {
+      this.#lifecycle = { busy: false, error: refusalMessage(error), dialog: null };
+    }
+    this.renderView();
+  }
+
+  private async runTransition(action: EventAction, reason?: string): Promise<void> {
+    const event = this.#event;
+    if (!event || this.#lifecycle.busy) return;
+    this.#lifecycle = { ...this.#lifecycle, busy: true, error: null };
+    this.renderView();
+    try {
+      const updated = await createApiClient().transitionEvent(event.id, action, reason);
+      if (this.#event?.id !== event.id) return;
+      this.#lifecycle = { busy: false, error: null, dialog: null };
+      this.event = updated;
+      this.dispatchEvent(new CustomEvent("event-updated", { detail: { event: updated }, bubbles: true, composed: true }));
+    } catch (error) {
+      this.#lifecycle = { busy: false, error: refusalMessage(error), dialog: null };
+      this.renderView();
+    }
+  }
+
+  /** Saves date, venue, address, start and end time and the minimum officials per role. */
+  private async saveDetails(form: HTMLFormElement): Promise<void> {
+    const event = this.#event;
+    if (!event || this.#details.busy) return;
+    const data = new FormData(form);
+    const text = (name: string): string | null => {
+      const value = String(data.get(name) ?? "").trim();
+      return value === "" ? null : value;
+    };
+    const startTimeMinutes = minutesOf(String(data.get("startTime") ?? ""));
+    const endText = text("endTime");
+    const endTimeMinutes = endText === null ? null : minutesOf(endText);
+    const minimumOfficials = Object.fromEntries(OFFICIAL_ROLES.map((role) => [role, Number(data.get(`min-${role}`) ?? 0)])) as Record<OfficialRole, number>;
+    this.#details = { busy: true, notice: null, error: null };
+    this.renderView();
+    try {
+      const updated = await createApiClient().updateEvent(event.id, {
+        date: text("date"),
+        venueName: text("venueName"),
+        address: text("address"),
+        ...(startTimeMinutes === null ? {} : { startTimeMinutes }),
+        endTimeMinutes,
+        minimumOfficials,
+      });
+      if (this.#event?.id !== event.id) return;
+      this.#event = {
+        ...event,
+        date: updated.date,
+        venueName: updated.venueName,
+        address: updated.address,
+        startTimeMinutes: updated.startTimeMinutes,
+        endTimeMinutes: updated.endTimeMinutes,
+        minimumOfficials: updated.minimumOfficials,
+      };
+      this.#details = { busy: false, notice: t("events.detailsSaved"), error: null };
+    } catch (error) {
+      this.#details = { busy: false, notice: null, error: refusalMessage(error) };
+    }
+    this.renderView();
+  }
+
+  #renderLifecycleDialog(): string {
+    const dialog = this.#lifecycle.dialog;
+    if (!dialog) return "";
+    const busy = this.#lifecycle.busy ? " disabled" : "";
+    if (dialog.kind === "reopen") {
+      return `
+        <div class="modal-backdrop">
+          <div class="modal reopen-dialog" role="dialog" aria-modal="true">
+            <h3>${escapeHtml(t("events.reopenTitle"))}</h3>
+            <label class="modal-field">${escapeHtml(t("events.reopenReason"))}
+              <textarea class="reopen-reason" rows="3" required></textarea>
+            </label>
+            <div class="modal-actions">
+              <button type="button" class="btn-secondary lifecycle-cancel">${escapeHtml(t("events.cancel"))}</button>
+              <button type="button" class="btn-primary-action reopen-confirm" disabled>${escapeHtml(t("events.action.REOPEN"))}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    const checklist = dialog.checklist;
+    const list = (title: string, items: string[]) => items.length === 0 ? "" : `
+      <h4>${escapeHtml(title)}</h4>
+      <ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+    `;
+    const body = !checklist
+      ? `<p>${escapeHtml(t("events.goLiveChecklist.loading"))}</p>`
+      : (() => {
+        const warnings = [
+          list(t("events.goLiveChecklist.tournamentsWithoutFighters"), checklist.tournamentsWithoutFighters.map((item) => item.name)),
+          list(t("events.goLiveChecklist.unscheduledStages"), checklist.unscheduledStages.map((item) => `${item.tournamentName} · ${item.stageName}`)),
+          checklist.scheduleOverrunsEnd ? `<p class="checklist-warning">${escapeHtml(t("events.goLiveChecklist.scheduleOverrunsEnd"))}</p>` : "",
+          list(t("events.goLiveChecklist.understaffed"), checklist.understaffedPhases.map((item) => t("events.goLiveChecklist.understaffedItem", {
+            time: item.startTime,
+            arena: item.arenaName,
+            tournament: item.tournamentName,
+            stage: item.stageName,
+            role: t(`events.officialRole.${item.role}`),
+            assigned: item.assigned,
+            required: item.required,
+          }))),
+        ].join("");
+        return warnings.trim() === ""
+          ? `<p>${escapeHtml(t("events.goLiveChecklist.allClear"))}</p>`
+          : `<p>${escapeHtml(t("events.goLiveChecklist.intro"))}</p>${warnings}`;
+      })();
+    return `
+      <div class="modal-backdrop">
+        <div class="modal go-live-dialog" role="dialog" aria-modal="true">
+          <h3>${escapeHtml(t("events.goLiveChecklist.title"))}</h3>
+          ${body}
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary lifecycle-cancel">${escapeHtml(t("events.cancel"))}</button>
+            <button type="button" class="btn-primary-action go-live-confirm"${checklist ? busy : " disabled"}>${escapeHtml(t("events.goLiveChecklist.confirm"))}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  #renderDetails(evt: ApiEvent): string {
+    const busy = this.#details.busy ? " disabled" : "";
+    return `
+      <form class="event-details-form" data-action="event-details-save">
+        <div class="details-grid">
+          <label>${escapeHtml(t("events.date"))} <input name="date" type="date" value="${escapeHtml(evt.date ?? "")}"></label>
+          <label>${escapeHtml(t("events.venueName"))} <input name="venueName" value="${escapeHtml(evt.venueName ?? "")}"></label>
+          <label class="details-wide">${escapeHtml(t("events.address"))} <input name="address" value="${escapeHtml(evt.address ?? "")}"></label>
+          <label>${escapeHtml(t("events.startTime"))} <input name="startTime" type="time" required value="${timeOfDay(evt.startTimeMinutes)}"></label>
+          <label>${escapeHtml(t("events.endTime"))} <input name="endTime" type="time" value="${evt.endTimeMinutes === null ? "" : timeOfDay(evt.endTimeMinutes)}"></label>
+        </div>
+        <fieldset class="details-officials">
+          <legend>${escapeHtml(t("events.minimumOfficials"))}</legend>
+          ${OFFICIAL_ROLES.map((role) => `
+            <label>${escapeHtml(t(`events.officialRole.${role}`))} <input name="min-${role}" type="number" min="0" step="1" required value="${evt.minimumOfficials[role]}"></label>
+          `).join("")}
+        </fieldset>
+        ${this.#details.error ? `<p class="event-details-error" role="alert">${escapeHtml(this.#details.error)}</p>` : ""}
+        ${this.#details.notice ? `<p class="event-details-notice" role="status">${escapeHtml(this.#details.notice)}</p>` : ""}
+        <button type="submit" class="btn-primary-action"${busy}>${escapeHtml(t("events.saveDetails"))}</button>
+      </form>
+    `;
   }
 
   /**
@@ -395,10 +607,7 @@ export class EventOverviewView extends BaseComponent {
           return `
             <div class="monitors-tournament">
               <h3>${escapeHtml(tournament.name)}</h3>
-              <p class="empty-state">${t("events.noMonitorsYet")}</p>
-              <button type="button" class="btn-primary" data-action="activate-live-event" data-tournament-id="${escapeHtml(tournament.id)}">
-                ${t("events.activateLive")}
-              </button>
+              <p class="empty-state">${t("tournament.liveStartsWithEvent")}</p>
             </div>
           `;
         }
@@ -451,27 +660,6 @@ export class EventOverviewView extends BaseComponent {
     }
   }
 
-  async #activateLiveForTournament(tournamentId: string): Promise<void> {
-    try {
-      const api = createApiClient();
-      const result = await api.activateDatabaseLive(tournamentId);
-      const status = await api.databaseLiveStatus(tournamentId);
-      this.#liveStatusByTournament.set(tournamentId, {
-        active: true,
-        liveTournamentId: result.id,
-        rings: result.projection.rings,
-        bouts: result.projection.bouts,
-      });
-      if (status?.active && status.liveTournamentId) {
-        const rings = await api.liveRings(status.liveTournamentId);
-        this.#liveRingsByTournament.set(tournamentId, rings);
-      }
-    } catch (error) {
-      this.#error = error instanceof Error ? error.message : "Failed to activate live";
-    }
-    this.renderView();
-  }
-
   #sectionsStorageKey(): string {
     return `event-overview-sections:${this.#event?.id ?? ""}`;
   }
@@ -521,8 +709,6 @@ export class EventOverviewView extends BaseComponent {
     const compList = this.#competitions;
     const attachable = this.#attachableCompetitions.filter((cmp) => cmp.eventId === null);
     const totalComponents = tournamentList.length + compList.length;
-    const isLive = [...this.#liveStatusByTournament.values()].some((status) => status.active);
-    const firstNonLiveTournament = (evt.tournaments ?? []).find((t) => !this.#liveStatusByTournament.get(t.id)?.active);
 
     const arenaCount = evt.arenas?.length ?? 0;
     const arenaText =
@@ -540,17 +726,29 @@ export class EventOverviewView extends BaseComponent {
             </div>
           </div>
           <div class="header-actions">
-            <span class="event-status ${isLive ? "live" : "preparation"}">${isLive ? t("events.statusLive") : t("events.statusPreparation")}</span>
-            ${firstNonLiveTournament ? `<button type="button" class="btn-primary-action start-tournament-btn">${t("events.startTournamentNow")}</button>` : ""}
-            ${isLive ? `<button type="button" class="btn-primary-action public-toggle-btn ${this.#event?.isPublic ? "is-private" : "is-public"}">
+            <span class="event-status status-${evt.status.toLowerCase()}">${escapeHtml(t(`events.status.${evt.status}`))}</span>
+            ${(evt.allowedActions ?? []).map((action) => `
+              <button type="button" class="${action === "GO_LIVE" || action === "PUBLISH" ? "btn-primary-action" : "btn-secondary-action"} transition-btn" data-transition="${action}"${this.#lifecycle.busy ? " disabled" : ""}>
+                ${escapeHtml(t(`events.action.${action}`))}
+              </button>
+            `).join("")}
+            <button type="button" class="btn-primary-action public-toggle-btn ${this.#event?.isPublic ? "is-private" : "is-public"}">
               ${this.#event?.isPublic ? t("events.makePrivate") : t("events.makePublic")}
-            </button>` : ""}
+            </button>
             <button type="button" class="planning-link-btn">
               ${t("events.planningLink")}
             </button>
           </div>
         </header>
+        ${this.#lifecycle.error ? `<p class="transition-error" role="alert">${escapeHtml(this.#lifecycle.error)}</p>` : ""}
+        ${this.#renderLifecycleDialog()}
 
+        <details class="collapsible-section" data-section="details" ${this.#isSectionOpen("details", evt.status === "DRAFT") ? "open" : ""}>
+          <summary class="section-summary">${t("events.detailsSection")}${evt.date ? ` — ${escapeHtml(evt.date)}` : ""}${evt.venueName ? `, ${escapeHtml(evt.venueName)}` : ""}</summary>
+          <section class="details-section">
+            ${this.#renderDetails(evt)}
+          </section>
+        </details>
 
         <details class="collapsible-section" data-section="program" ${this.#isSectionOpen("program", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.programSection")} — ${tournamentList.length} ${t("events.tournaments")}, ${compList.length} ${t("events.competitions")}</summary>
@@ -653,23 +851,6 @@ export class EventOverviewView extends BaseComponent {
             ${this.#renderMonitors()}
           </section>
         </details>
-
-        ${this.#startingLive ? `
-          <div class="modal-backdrop">
-            <div class="modal">
-              <h3>${escapeHtml(t("events.startTournamentNow"))}</h3>
-              <p>${escapeHtml(t("events.startTournamentConfirm"))}</p>
-              <label class="modal-checkbox">
-                <input type="checkbox" class="start-live-public" ${this.#startLivePublic ? "checked" : ""} />
-                ${escapeHtml(t("events.makePublic"))}
-              </label>
-              <div class="modal-actions">
-                <button type="button" class="btn-secondary start-live-cancel">Cancel</button>
-                <button type="button" class="btn-primary-action start-live-ok">OK</button>
-              </div>
-            </div>
-          </div>
-        ` : ""}
 
         <details class="collapsible-section" data-section="displays" ${this.#isSectionOpen("displays", false) ? "open" : ""}>
           <summary class="section-summary">${t("events.additionalDisplaysSection")}</summary>

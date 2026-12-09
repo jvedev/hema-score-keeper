@@ -265,9 +265,6 @@ function onAppClick(event: MouseEvent): void {
     case "remove-tournament-admin":
       void removeTournamentAdmin(target.dataset.userId);
       return;
-    case "activate-database-live":
-      void activateDatabaseLive();
-      return;
     case "project-database-live":
       void projectDatabaseLive();
       return;
@@ -2090,8 +2087,7 @@ function renderDatabaseLive(): string {
     return `
       <div class="info-card">
         <div class="info-card-title">Live scoring</div>
-        <div class="info-card-subtitle">Activeer live scoring op basis van dit toernooi en de huidige planning. Poolbouts zonder arena worden overgeslagen.</div>
-        <button type="button" class="button" data-action="activate-database-live">Live scoring activeren</button>
+        <div class="info-card-subtitle">${escapeHtml(t("tournament.liveStartsWithEvent"))}</div>
       </div>
     `;
   }
@@ -2198,35 +2194,6 @@ async function loadDatabaseLiveStatus(): Promise<void> {
     state.databaseLiveStatus = status;
     state.databaseLiveResults = results;
     state.liveRingAdmin = ringAdmin;
-  } catch (error) {
-    if (currentTournament(currentEvent())?.id !== tournament.id) return;
-    state.databaseLiveError = toErrorMessage(error);
-  } finally {
-    if (currentTournament(currentEvent())?.id === tournament.id) {
-      state.databaseLiveLoading = false;
-      render();
-    }
-  }
-}
-
-async function activateDatabaseLive(): Promise<void> {
-  const tournament = currentTournament(currentEvent());
-  if (!tournament) return;
-  state.databaseLiveLoading = true;
-  state.databaseLiveError = null;
-  render();
-  try {
-    const result = await api.activateDatabaseLive(tournament.id);
-    const ringAdmin = await fetchLiveRingAdmin(result.id);
-    if (currentTournament(currentEvent())?.id !== tournament.id) return;
-    state.liveRingAdmin = ringAdmin;
-    state.databaseLiveStatus = {
-      active: true,
-      liveTournamentId: result.id,
-      rings: result.projection.rings,
-      bouts: result.projection.bouts,
-    };
-    state.databaseLiveResults = [];
   } catch (error) {
     if (currentTournament(currentEvent())?.id !== tournament.id) return;
     state.databaseLiveError = toErrorMessage(error);

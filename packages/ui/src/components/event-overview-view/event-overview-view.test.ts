@@ -14,7 +14,7 @@ const mockEvent: ApiEvent = {
     version: 1,
     definition: null,
   },
-  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
+  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
   tournaments: [
     {
       id: "trn-1",
@@ -440,5 +440,113 @@ describe("event arenas", () => {
     ($("[data-action='arena-remove'][data-arena-id='a-1']") as HTMLButtonElement).click();
     await vi.waitFor(() => expect($$("form[data-action='arena-save']")).toHaveLength(1));
     expect(window.confirm).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("event lifecycle", () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const checklist = {
+    tournamentsWithoutFighters: [],
+    unscheduledStages: [],
+    scheduleOverrunsEnd: false,
+    understaffedPhases: [{ scheduledPhaseId: "p1", tournamentName: "Open Longsword", stageName: "Pools", arenaName: "Arena Red", startTime: "09:30", role: "TABLE", assigned: 0, required: 1 }],
+    scheduledPhaseCount: 1,
+  };
+  let calls: Array<{ url: string; method: string; body: unknown }>;
+
+  function stubFetch(transition: (body: any) => Response) {
+    calls = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string | Request, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url, method, body });
+      if (url.endsWith("/go-live-checklist")) return json(checklist);
+      if (url.endsWith("/transitions")) return transition(body);
+      if (url.includes("/arena-rings")) return json({ rings: [] });
+      if (url.match(/\/tournaments\/[^/]+\/live$/)) return json({ active: false, liveTournamentId: null, rings: 0, bouts: 0 });
+      if (url.endsWith("/events/evt-1") && method === "PATCH") return json({ ...mockEvent, ...body, minimumOfficials: { ...mockEvent.minimumOfficials, ...(body?.minimumOfficials ?? {}) } });
+      return json({});
+    }));
+  }
+
+  const transitionCalls = () => calls.filter((call) => call.url.endsWith("/transitions"));
+  const actions = () => $$("button[data-transition]").map((button) => button.dataset.transition);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the status badge and a button for exactly the allowed actions", () => {
+    stubFetch(() => json({}));
+    view.event = { ...mockEvent, status: "CHECK_IN", allowedActions: ["CLOSE_CHECK_IN", "GO_LIVE"] };
+    expect($(".event-status")?.textContent?.trim()).toBe("Check-in");
+    expect(actions()).toEqual(["CLOSE_CHECK_IN", "GO_LIVE"]);
+    expect($(".start-tournament-btn")).toBeNull();
+    expect($("[data-action='activate-live-event']")).toBeNull();
+  });
+
+  it("shows the go-live checklist and only goes live after confirmation", async () => {
+    stubFetch(() => json({ ...mockEvent, status: "LIVE", allowedActions: ["FINISH"] }));
+    view.event = { ...mockEvent, status: "CHECK_IN", allowedActions: ["CLOSE_CHECK_IN", "GO_LIVE"] };
+    $("button[data-transition='GO_LIVE']")!.click();
+    await vi.waitFor(() => expect($(".go-live-dialog")?.textContent).toContain("Phases short of officials"));
+    expect($(".go-live-dialog")?.textContent).toContain("09:30 Arena Red · Open Longsword Pools: Table 0/1");
+    expect(transitionCalls()).toEqual([]);
+    $(".go-live-confirm")!.click();
+    await vi.waitFor(() => expect($(".event-status")?.textContent?.trim()).toBe("Live"));
+    expect(transitionCalls().map((call) => call.body)).toEqual([{ action: "GO_LIVE" }]);
+    expect(actions()).toEqual(["FINISH"]);
+  });
+
+  it("only reopens with a reason", async () => {
+    stubFetch(() => json({ ...mockEvent, status: "LIVE", allowedActions: ["FINISH"] }));
+    view.event = { ...mockEvent, status: "FINISHED", allowedActions: ["REOPEN", "ARCHIVE"] };
+    $("button[data-transition='REOPEN']")!.click();
+    const confirm = () => $(".reopen-confirm") as HTMLButtonElement;
+    const reason = $(".reopen-reason") as HTMLTextAreaElement;
+    expect(confirm().disabled).toBe(true);
+    reason.value = "   ";
+    reason.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    expect(confirm().disabled).toBe(true);
+    reason.value = "Wrong score in the final";
+    reason.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    expect(confirm().disabled).toBe(false);
+    confirm().click();
+    await vi.waitFor(() => expect(transitionCalls()).toHaveLength(1));
+    expect(transitionCalls()[0]!.body).toEqual({ action: "REOPEN", reason: "Wrong score in the final" });
+  });
+
+  it("explains a refusal by its reason", async () => {
+    stubFetch(() => json({ error: "Bouts have already been fought.", reason: "BOUTS_STARTED" }, 409));
+    view.event = { ...mockEvent, status: "LIVE", allowedActions: ["BACK_TO_CHECK_IN", "FINISH"] };
+    $("button[data-transition='BACK_TO_CHECK_IN']")!.click();
+    await vi.waitFor(() => expect($(".transition-error")?.textContent).toContain("Bouts have already been fought, so the event cannot go back to check-in."));
+    expect($(".event-status")?.textContent?.trim()).toBe("Live");
+  });
+
+  it("edits date, venue, address, times and minimum officials in the details section", async () => {
+    stubFetch(() => json({}));
+    view.event = { ...mockEvent, allowedActions: [] };
+    const form = $("form[data-action='event-details-save']") as HTMLFormElement;
+    form.querySelector<HTMLInputElement>("[name='date']")!.value = "2027-04-10";
+    form.querySelector<HTMLInputElement>("[name='venueName']")!.value = "Sporthal De Brug";
+    form.querySelector<HTMLInputElement>("[name='address']")!.value = "Brugweg 12, Utrecht";
+    form.querySelector<HTMLInputElement>("[name='startTime']")!.value = "08:30";
+    form.querySelector<HTMLInputElement>("[name='endTime']")!.value = "18:00";
+    form.querySelector<HTMLInputElement>("[name='min-TABLE']")!.value = "2";
+    form.requestSubmit();
+    await vi.waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
+    expect(calls.find((call) => call.method === "PATCH")!.body).toEqual({
+      date: "2027-04-10",
+      venueName: "Sporthal De Brug",
+      address: "Brugweg 12, Utrecht",
+      startTimeMinutes: 510,
+      endTimeMinutes: 1080,
+      minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 2, FACILITATOR: 0 },
+    });
+    await vi.waitFor(() => expect($(".event-details-notice")?.textContent).toContain("Details saved."));
   });
 });

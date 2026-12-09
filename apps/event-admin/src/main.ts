@@ -23,6 +23,7 @@ import {
   type EventAdminSession,
   type ApiEvent,
   type ApiEventCompetition,
+  type ApiEventPlaceInput,
 } from "@hema/event-admin-api";
 import "./auth.css";
 
@@ -255,7 +256,9 @@ function renderEventsIndex(container: HTMLElement): void {
       const targetView = container.querySelector<EventsIndexView>("events-index-view");
       if (targetView) targetView.loading = true;
       try {
-        const created = await api.createEvent({ eventName: e.detail.eventName });
+        // The index view only puts filled-in date, venue and address in the detail.
+        const detail = e.detail as { eventName: string } & ApiEventPlaceInput;
+        const created = await api.createEvent(detail);
         navigateTo({ kind: "event-overview", eventId: created.id });
       } catch (err: any) {
         if (targetView) {
@@ -264,12 +267,14 @@ function renderEventsIndex(container: HTMLElement): void {
         }
       }
     });
+
+    view.addEventListener("events-include-archived-changed", () => renderEventsIndex(container));
   }
 
   const activeView = view;
   activeView.loading = true;
   api
-    .listEvents()
+    .listEvents({ includeArchived: activeView.includeArchived })
     .then((events) => {
       currentEventsList = events;
       activeView.events = events;

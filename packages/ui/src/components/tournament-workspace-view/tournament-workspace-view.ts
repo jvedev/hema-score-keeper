@@ -138,7 +138,6 @@ export class TournamentWorkspaceView extends BaseComponent {
   #liveStatus: ApiDatabaseLiveStatus | null = null;
   #liveRings: ApiLiveRing[] = [];
   #liveResults: ApiDatabaseLiveResult[] = [];
-  #activatingLive = false;
   #loadingLive = false;
   #liveError: string | null = null;
   #editingRingId: string | null = null;
@@ -447,8 +446,6 @@ export class TournamentWorkspaceView extends BaseComponent {
         if (userId && window.confirm(t("tournament.removeAdminConfirm", { name: userName }))) {
           void this.removeTournamentAdmin(userId);
         }
-      } else if (action === "activate-live") {
-        void this.activateLiveTournament();
       } else if (action === "reproject-live") {
         void this.reprojectLiveTournament();
       } else if (action === "rotate-keeper") {
@@ -1077,40 +1074,6 @@ export class TournamentWorkspaceView extends BaseComponent {
     }
   }
 
-  private async activateLiveTournament(): Promise<void> {
-    const tournamentId = this.#tournamentId;
-    if (!tournamentId) return;
-
-    this.#activatingLive = true;
-    this.#liveError = null;
-    this.renderView();
-
-    const current = () => this.#tournamentId === tournamentId;
-    try {
-      const api = createApiClient();
-      const result = await api.activateDatabaseLive(tournamentId);
-      this.#liveStatus = {
-        active: true,
-        liveTournamentId: result.id,
-        rings: result.projection.rings,
-        bouts: result.projection.bouts,
-      };
-      this.#liveStageId = this.currentTournament()?.currentStageId ?? null;
-      if (current() && this.#liveStatus.liveTournamentId) {
-        this.#liveRings = await api.liveRings(this.#liveStatus.liveTournamentId);
-        this.#liveResults = await api.databaseLiveResults(tournamentId);
-        this.setLiveRules(await api.liveRingRules(this.#liveStatus.liveTournamentId));
-      }
-    } catch (error) {
-      if (current()) {
-        this.#liveError = error instanceof Error ? error.message : t("tournament.activateLiveError");
-      }
-    } finally {
-      this.#activatingLive = false;
-      this.renderView();
-    }
-  }
-
   private async reprojectLiveTournament(): Promise<void> {
     const tournamentId = this.#tournamentId;
     if (!tournamentId) return;
@@ -1135,7 +1098,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       }
     } catch (error) {
       if (this.#tournamentId === tournamentId) {
-        this.#liveError = error instanceof Error ? error.message : t("tournament.activateLiveError");
+        this.#liveError = error instanceof Error ? error.message : t("tournament.liveReprojectError");
       }
     } finally {
       this.#loadingLive = false;
@@ -2689,9 +2652,7 @@ export class TournamentWorkspaceView extends BaseComponent {
           <h3>${t("tournament.tabs.live")}</h3>
           ${liveStatus?.active
             ? `<button type="button" class="btn-secondary" data-action="reproject-live">${t("tournament.liveReproject")}</button>`
-            : `<button type="button" class="btn-primary" data-action="activate-live" ${this.#activatingLive ? "disabled" : ""}>
-                ${t("tournament.liveActivate")}
-              </button>`}
+            : `<p class="live-starts-with-event">${t("tournament.liveStartsWithEvent")}</p>`}
         </div>
         ${this.#liveError ? `<p role="alert">${escapeHtml(this.#liveError)}</p>` : ""}
         ${this.#loadingLive

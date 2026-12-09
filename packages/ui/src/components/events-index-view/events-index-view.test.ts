@@ -9,7 +9,7 @@ const mockEvents: ApiEvent[] = [
     id: "evt-1",
     eventName: "HEMA Autumn Open 2026",
     ruleset: null,
-    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
+    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
     tournaments: [
       {
         id: "trn-1",
@@ -30,7 +30,7 @@ const mockEvents: ApiEvent[] = [
     id: "evt-2",
     eventName: "Winter Sabre Cup",
     ruleset: null,
-    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
+    allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
     tournaments: [],
     arenas: [],
     rulesets: [],
@@ -106,6 +106,37 @@ describe("events-index-view", () => {
 
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(createPayload).toEqual({ eventName: "New Championship 2027" });
+  });
+
+  it("sends date, venue and address with a new event when they are filled in", () => {
+    let createPayload: any = null;
+    view.addEventListener("event-create-requested", (e: any) => (createPayload = e.detail));
+    $("button.create-event-btn")!.click();
+    const form = $("form.create-event-form") as HTMLFormElement;
+    form.querySelector<HTMLInputElement>('input[name="eventName"]')!.value = "Spring Open";
+    form.querySelector<HTMLInputElement>('input[name="date"]')!.value = "2027-04-10";
+    form.querySelector<HTMLInputElement>('input[name="venueName"]')!.value = "Sporthal De Brug";
+    form.querySelector<HTMLInputElement>('input[name="address"]')!.value = "Brugweg 12, Utrecht";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(createPayload).toEqual({ eventName: "Spring Open", date: "2027-04-10", venueName: "Sporthal De Brug", address: "Brugweg 12, Utrecht" });
+  });
+
+  it("shows each event's status and date", () => {
+    view.events = [{ ...mockEvents[0]!, status: "LIVE", date: "2027-04-10" }, { ...mockEvents[1]!, status: "DRAFT" }];
+    expect($$(".event-card .event-status").map((badge) => badge.textContent?.trim())).toEqual(["Live", "Draft"]);
+    expect($(".event-card .event-card-date")?.textContent).toContain("2027-04-10");
+  });
+
+  it("asks for archived events with the Show archived toggle", () => {
+    const requests: boolean[] = [];
+    view.addEventListener("events-include-archived-changed", (e: any) => requests.push(e.detail.includeArchived));
+    const toggle = $("input.show-archived") as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(requests).toEqual([true]);
+    expect(view.includeArchived).toBe(true);
+    expect(($("input.show-archived") as HTMLInputElement).checked).toBe(true);
   });
 
   it("renders empty state when no events exist", () => {

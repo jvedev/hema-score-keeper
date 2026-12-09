@@ -306,7 +306,7 @@ describe("event-view", () => {
     expect(mock.scheduledMatches).toEqual([{ id: "pool-match", scheduledPhaseId: "pool-phase", order: 3 }]);
   });
 
-  it("activates and refreshes live scoring from the tournament tab", async () => {
+  it("has no per-tournament activation; it refreshes live scoring once the event is live", async () => {
     const mock = installEventViewMock();
     await import("./event-view");
     const element = document.createElement("event-view");
@@ -317,10 +317,22 @@ describe("event-view", () => {
     liveTab.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
     await waitForText(element, "Live scoring");
 
-    const activate = await waitForElement<HTMLButtonElement>(element, 'button[data-action="activate-database-live"]');
-    activate.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    expect(element.shadowRoot?.querySelector('button[data-action="activate-database-live"]')).toBeNull();
+    await waitForText(element, "Live scoring starts when the event goes live.");
+    expect(mock.databaseLiveStatus.active).toBe(false);
+  });
+
+  it("re-projects an active live tournament from the tournament tab", async () => {
+    const mock = installEventViewMock();
+    Object.assign(mock.databaseLiveStatus, { active: true, liveTournamentId: "live-1", rings: 2, bouts: 3 });
+    await import("./event-view");
+    const element = document.createElement("event-view");
+    document.body.appendChild(element);
+    await flush();
+
+    const liveTab = await waitForElement<HTMLButtonElement>(element, 'button[data-action="set-tournament-tab"][data-tab="live"]');
+    liveTab.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
     await waitForText(element, "Live scoring actief");
-    expect(mock.databaseLiveStatus).toMatchObject({ active: true, liveTournamentId: "live-1", rings: 2, bouts: 3 });
 
     const project = await waitForElement<HTMLButtonElement>(element, 'button[data-action="project-database-live"]');
     project.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
@@ -1066,7 +1078,7 @@ function installEventViewMock() {
       id: eventId,
       eventName: "Test event",
       ruleset: null,
-      allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
+      allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
       rulesets: [],
       tournaments: [
         {

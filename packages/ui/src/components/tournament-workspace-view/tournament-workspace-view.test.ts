@@ -14,7 +14,7 @@ const mockEvent: ApiEvent = {
     version: 1,
     definition: null,
   },
-  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null,
+  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
   tournaments: [
     {
       id: "trn-1",
@@ -719,9 +719,9 @@ describe("tournament-workspace-view", () => {
       view.activeTab = "live";
     });
 
-    it("shows activate live button when not active", () => {
-      expect($("[data-action='activate-live']")).not.toBeNull();
-      expect($("[data-action='activate-live']")?.textContent).toContain("Activate live tournament");
+    it("has no activate button: live scoring starts when the event goes live", () => {
+      expect($("[data-action='activate-live']")).toBeNull();
+      expect($(".live-starts-with-event")?.textContent).toContain("Live scoring starts when the event goes live.");
     });
 
     it("shows empty state when not active", () => {
@@ -909,21 +909,6 @@ describe("stage and tournament actions", () => {
     await vi.waitFor(() => expect($("form[data-form='edit-tournament'] [role='alert']")).not.toBeNull());
     expect($("form[data-form='edit-tournament']")).not.toBeNull();
     expect($("form[data-form='edit-tournament'] [role='alert']")?.textContent).toContain("Name already used.");
-  });
-
-  it("asks before activating live scoring", () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    const fetchMock = vi.fn().mockResolvedValue(json({ active: false, liveTournamentId: null, rings: [], bouts: [] }));
-    vi.stubGlobal("fetch", fetchMock);
-    let requested = false;
-    view.addEventListener("live-activate-requested", () => (requested = true));
-    view.activeTab = "live";
-    const button = $("[data-action='activate-live']");
-    if (button) {
-      button.click();
-      expect(window.confirm).toHaveBeenCalled();
-    }
-    expect(requested).toBe(false);
   });
 });
 

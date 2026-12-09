@@ -9,6 +9,8 @@ export class EventsIndexView extends BaseComponent {
   #loading = false;
   #error: string | null = null;
   #baseUrl = "";
+  /** Archived events are hidden unless asked for (plan decision 5). */
+  #includeArchived = false;
 
   static get observedAttributes() {
     return ["base-url"];
@@ -27,6 +29,15 @@ export class EventsIndexView extends BaseComponent {
 
   set events(value: ApiEvent[]) {
     this.#events = value;
+    this.renderView();
+  }
+
+  get includeArchived(): boolean {
+    return this.#includeArchived;
+  }
+
+  set includeArchived(value: boolean) {
+    this.#includeArchived = value;
     this.renderView();
   }
 
@@ -58,9 +69,15 @@ export class EventsIndexView extends BaseComponent {
       <div class="events-index-container">
         <header class="events-header">
           <h1>${t("events.title")}</h1>
-          <button type="button" class="create-event-btn">
-            + ${t("events.create")}
-          </button>
+          <div class="events-header-actions">
+            <label class="show-archived-label">
+              <input type="checkbox" class="show-archived"${this.#includeArchived ? " checked" : ""}>
+              ${t("events.showArchived")}
+            </label>
+            <button type="button" class="create-event-btn">
+              + ${t("events.create")}
+            </button>
+          </div>
         </header>
 
         ${this.#error ? `<div class="events-error" role="alert">${escapeHtml(this.#error)}</div>` : ""}
@@ -100,7 +117,13 @@ export class EventsIndexView extends BaseComponent {
                           role="button"
                           tabindex="0"
                         >
-                          <h2 class="event-card-title">${escapeHtml(evt.eventName)}</h2>
+                          <div class="event-card-heading">
+                            <h2 class="event-card-title">${escapeHtml(evt.eventName)}</h2>
+                            <span class="event-status status-${evt.status.toLowerCase()}">${escapeHtml(t(`events.status.${evt.status}`))}</span>
+                          </div>
+                          ${evt.date || evt.venueName
+                            ? `<p class="event-card-date">${escapeHtml([evt.date, evt.venueName].filter(Boolean).join(" · "))}</p>`
+                            : ""}
                           <div class="event-card-counts">
                             <span class="badge">${escapeHtml(tournamentText)}</span>
                             <span class="badge">${escapeHtml(arenaText)}</span>
@@ -119,6 +142,18 @@ export class EventsIndexView extends BaseComponent {
             <div class="form-group">
               <label for="eventNameInput">${t("events.nameLabel")}</label>
               <input id="eventNameInput" name="eventName" required autocomplete="off" />
+            </div>
+            <div class="form-group">
+              <label for="eventDateInput">${t("events.date")}</label>
+              <input id="eventDateInput" name="date" type="date" />
+            </div>
+            <div class="form-group">
+              <label for="eventVenueInput">${t("events.venueName")}</label>
+              <input id="eventVenueInput" name="venueName" autocomplete="off" />
+            </div>
+            <div class="form-group">
+              <label for="eventAddressInput">${t("events.address")}</label>
+              <input id="eventAddressInput" name="address" autocomplete="off" />
             </div>
             <div class="form-actions">
               <button type="button" class="btn-secondary cancel-dialog-btn">${t("events.cancel")}</button>
@@ -158,14 +193,26 @@ export class EventsIndexView extends BaseComponent {
       const input = form.querySelector<HTMLInputElement>("input[name='eventName']");
       const eventName = input?.value.trim();
       if (!eventName) return;
+      // Date, venue and address are optional for a draft; only filled-in ones are sent.
+      const place: Record<string, string> = {};
+      for (const name of ["date", "venueName", "address"]) {
+        const value = form.querySelector<HTMLInputElement>(`input[name='${name}']`)?.value.trim();
+        if (value) place[name] = value;
+      }
       dialog?.close();
       this.dispatchEvent(
         new CustomEvent("event-create-requested", {
-          detail: { eventName },
+          detail: { eventName, ...place },
           bubbles: true,
           composed: true,
         }),
       );
+    });
+
+    this.root.querySelector<HTMLInputElement>("input.show-archived")?.addEventListener("change", (event) => {
+      const includeArchived = (event.target as HTMLInputElement).checked;
+      this.#includeArchived = includeArchived;
+      this.dispatchEvent(new CustomEvent("events-include-archived-changed", { detail: { includeArchived }, bubbles: true, composed: true }));
     });
 
     const cards = this.root.querySelectorAll<HTMLElement>(".event-card");
