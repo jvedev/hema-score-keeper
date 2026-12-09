@@ -377,8 +377,11 @@ CREATE TABLE "Match" (
   "bracketRound" INTEGER,
   "bracketPosition" INTEGER,
   "bracketKind" TEXT CHECK ("bracketKind" IN ('MAIN', 'BRONZE')),
-  -- The entry that withdrew from this match (its opponent advances); null when nobody withdrew.
-  "withdrawnEntryId" TEXT REFERENCES "Entry" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+  -- The entry that withdrew from the Event before this match was fought; null when nobody withdrew. In a pool the
+  -- match is void; in the elimination the opponent wins by walkover, or a replacement took the withdrawn place.
+  "withdrawnEntryId" TEXT REFERENCES "Entry" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+  -- 1 on the gold final while a finalist's place waits for the bronze final's winner (a finalist withdrew).
+  "awaitsBronzeWinner" INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX "Match_roundId_idx" ON "Match" ("roundId");
 CREATE INDEX "Match_arenaId_idx" ON "Match" ("arenaId");
@@ -636,7 +639,9 @@ CREATE TABLE "LiveBout" (
   "periodStartedAt" TEXT,
   "warningsLeft" INTEGER NOT NULL DEFAULT 0,
   "warningsRight" INTEGER NOT NULL DEFAULT 0,
-  "timeoutStartedAt" TEXT
+  "timeoutStartedAt" TEXT,
+  -- The side whose fighter withdrew from the Event before this bout was fought; such a bout cannot be started.
+  "withdrawnSide" TEXT CHECK ("withdrawnSide" IN ('LEFT', 'RIGHT'))
 );
 CREATE INDEX "LiveBout_ringId_order_idx" ON "LiveBout" ("ringId", "order");
 

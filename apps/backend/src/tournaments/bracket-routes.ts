@@ -41,7 +41,11 @@ export function registerBracketRoutes(app: FastifyInstance, database: Kysely<Bac
   });
 }
 
-async function fillBracket(executor: DbExecutor, stageId: string): Promise<void> {
+/**
+ * Fills (or fills again) an elimination stage's bracket; refused once any of its matches has a result, exchanges or a
+ * live bout. Withdrawal re-seeds through it too (after removing the bracket's waiting live bouts).
+ */
+export async function fillBracket(executor: DbExecutor, stageId: string): Promise<void> {
   const stage = await requireStageRow(executor, stageId);
   if (stage.type !== "ELIMINATION") {
     throw new HttpError(409, "Only an elimination stage holds a bracket.");
@@ -85,55 +89,9 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
   const bracketStageIds = [...new Set([stage.id, finalStage?.id, bronzeStage?.id, ...ownStageIds].filter((id): id is string => id !== undefined))];
   await requireBracketUntouched(executor, bracketStageIds);
 
-  // Seeds: by entry seed plus the stored draw, or from the pool standings (pools in arena order).
-  let seeds: Seed[];
-  if (settings.seeding === "by-entry-seed") {
-    const fighters = await executor
-      .selectFrom("Entry")
-      .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
-      .select(["Entry.id as id", "Entry.seed as seed"])
-      .where("Entry.tournamentId", "=", tournament.id)
-      .where("EventParticipant.status", "!=", "WITHDRAWN")
-      .execute();
-    const unseeded = fighters.filter((entry) => entry.seed === null).map((entry) => entry.id);
-    const draw = extendDraw(stage.drawOrderJson ? (JSON.parse(stage.drawOrderJson) as string[]) : [], unseeded, Math.random);
-    await executor.updateTable("Stage").set({ drawOrderJson: JSON.stringify(draw) }).where("id", "=", stage.id).execute();
-    seeds = seedsByEntrySeed(fighters.map((entry) => ({ entryId: entry.id, seed: entry.seed })), draw);
-  } else {
-    // The pools this bracket is seeded from: the last pool stage before it.
-    const poolStage = stages.slice(0, position).reverse().find((item) => item.type === "POOL");
-    if (!poolStage) {
-      throw new HttpError(409, "There is no pool stage before this bracket to seed it from.");
-    }
-    const poolMatches = await executor
-      .selectFrom("Match")
-      .innerJoin("Round", "Round.id", "Match.roundId")
-      .selectAll("Match")
-      .where("Round.stageId", "=", poolStage.id)
-      .execute();
-    if (poolMatches.length === 0) {
-      throw new HttpError(409, "The pools have no matches yet.");
-    }
-    const played = poolMatches.filter(poolMatchFinished).length;
-    if (played < poolMatches.length) {
-      throw new HttpError(409, `The pools are not finished yet: ${played} of ${poolMatches.length} matches fought.`);
-    }
-    // Seeds: standings per pool (pools in arena order), then the ruleset's seeding and pairing rules.
-    const entries = await executor.selectFrom("Entry").select(["id", "seed"]).where("tournamentId", "=", tournament.id).execute();
-    const seedOf = new Map(entries.map((entry) => [entry.id, entry.seed] as const));
-    const arenas = await executor.selectFrom("Arena").select(["id", "order"]).where("eventId", "=", event.id).execute();
-    const pools = groupPools(poolMatches, new Map(arenas.map((arena) => [arena.id, arena.order] as const))).map((pool) => {
-      const fighterIds = new Set(pool.matches.flatMap((match) => [match.entryAId, match.entryBId]).filter((id): id is string => id !== null));
-      return {
-        number: pool.number,
-        standings: poolStandings(
-          [...fighterIds].map((entryId) => ({ entryId, seed: seedOf.get(entryId) ?? null })),
-          pool.matches,
-        ),
-      };
-    });
-    seeds = SEEDING_RULES[settings.seeding]!(pools);
-  }
+  // Seeds: by entry seed plus the stored draw, or from the pool standings (pools in arena order); withdrawn fighters
+  // are left out (plan 2026-12-09 decision 3), so the next-ranked fighter moves up.
+  const seeds = await bracketSeeds(executor, stage, stages, position, event.id, settings, "fill");
   const wanted = stage.eliminationParticipantCount ?? seeds.length;
   const qualified = seeds.slice(0, Math.min(wanted, seeds.length));
   if (qualified.length < 2) {
@@ -180,6 +138,95 @@ async function fillBracket(executor: DbExecutor, stageId: string): Promise<void>
   // First-round matches with both fighters (direct seeds) get their ring placement right away;
   // the rest is placed by advancement, and later by the live projection's catch-up.
   await placeUnscheduledBracketMatches(executor, tournament.id);
+}
+
+type StageRow = Awaited<ReturnType<typeof requireStageRow>>;
+
+/**
+ * The seed list of a bracket, best first. "fill" seeds a new bracket: withdrawn fighters are left out (the rest are
+ * renumbered) and an entry-seed bracket's draw is extended for new unseeded entries and stored. "rank" only ranks
+ * every fighter (withdrawn ones included) for choosing a replacement: nothing is written.
+ */
+async function bracketSeeds(
+  executor: DbExecutor,
+  stage: StageRow,
+  stages: StageRow[],
+  position: number,
+  eventId: string,
+  settings: BracketSettings,
+  mode: "fill" | "rank",
+): Promise<Seed[]> {
+  const entries = await executor
+    .selectFrom("Entry")
+    .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
+    .select(["Entry.id as id", "Entry.seed as seed", "EventParticipant.status as status"])
+    .where("Entry.tournamentId", "=", stage.tournamentId)
+    .execute();
+  const withdrawn = new Set(entries.filter((entry) => entry.status === "WITHDRAWN").map((entry) => entry.id));
+
+  if (settings.seeding === "by-entry-seed") {
+    const stored = stage.drawOrderJson ? (JSON.parse(stage.drawOrderJson) as string[]) : [];
+    if (mode === "rank") {
+      const unseeded = entries.filter((entry) => entry.seed === null).map((entry) => entry.id).sort();
+      return seedsByEntrySeed(entries.map((entry) => ({ entryId: entry.id, seed: entry.seed })), [...stored, ...unseeded.filter((id) => !stored.includes(id))]);
+    }
+    const fighters = entries.filter((entry) => !withdrawn.has(entry.id));
+    const unseeded = fighters.filter((entry) => entry.seed === null).map((entry) => entry.id);
+    const draw = extendDraw(stored, unseeded, Math.random);
+    await executor.updateTable("Stage").set({ drawOrderJson: JSON.stringify(draw) }).where("id", "=", stage.id).execute();
+    return seedsByEntrySeed(fighters.map((entry) => ({ entryId: entry.id, seed: entry.seed })), draw);
+  }
+
+  // The pools this bracket is seeded from: the last pool stage before it.
+  const poolStage = stages.slice(0, position).reverse().find((item) => item.type === "POOL");
+  if (!poolStage) {
+    throw new HttpError(409, "There is no pool stage before this bracket to seed it from.");
+  }
+  const poolMatches = (
+    await executor
+      .selectFrom("Match")
+      .innerJoin("Round", "Round.id", "Match.roundId")
+      .selectAll("Match")
+      .where("Round.stageId", "=", poolStage.id)
+      .execute()
+  ).map((match) => ({ ...match, withdrawn: match.withdrawnEntryId !== null }));
+  if (poolMatches.length === 0) {
+    throw new HttpError(409, "The pools have no matches yet.");
+  }
+  const played = poolMatches.filter(poolMatchFinished).length;
+  if (played < poolMatches.length) {
+    throw new HttpError(409, `The pools are not finished yet: ${played} of ${poolMatches.length} matches fought.`);
+  }
+  // Seeds: standings per pool (pools in arena order), then the ruleset's seeding and pairing rules.
+  const seedOf = new Map(entries.map((entry) => [entry.id, entry.seed] as const));
+  const arenas = await executor.selectFrom("Arena").select(["id", "order"]).where("eventId", "=", eventId).execute();
+  const pools = groupPools(poolMatches, new Map(arenas.map((arena) => [arena.id, arena.order] as const))).map((pool) => {
+    const fighterIds = new Set(pool.matches.flatMap((match) => [match.entryAId, match.entryBId]).filter((id): id is string => id !== null));
+    return {
+      number: pool.number,
+      standings: poolStandings(
+        [...fighterIds].map((entryId) => ({ entryId, seed: seedOf.get(entryId) ?? null })),
+        pool.matches,
+      ),
+    };
+  });
+  const seeds = SEEDING_RULES[settings.seeding]!(pools);
+  if (mode === "rank") return seeds;
+  // Seeded with everyone, then the withdrawn are taken out: the best fighter who did not qualify comes in last.
+  return seeds.filter((seed) => !withdrawn.has(seed.entryId)).map((seed, index) => ({ ...seed, seed: index + 1 }));
+}
+
+/**
+ * Every fighter of an elimination stage's tournament, best first, as the bracket was seeded: by pool ranking, or in an
+ * elimination-only tournament by entry seed and then the stored draw. Withdrawn fighters are included.
+ */
+export async function bracketRanking(executor: DbExecutor, stageId: string): Promise<string[]> {
+  const stage = await requireStageRow(executor, stageId);
+  const tournament = await requireTournamentRow(executor, stage.tournamentId);
+  const stages = (await executor.selectFrom("Stage").selectAll().where("tournamentId", "=", tournament.id).execute()).sort(compareStageRows);
+  const position = stages.findIndex((item) => item.id === stage.id);
+  const seeds = await bracketSeeds(executor, stage, stages, position, tournament.eventId, bracketSettingsOfStage(stage), "rank");
+  return seeds.map((seed) => seed.entryId);
 }
 
 /** The bracket settings of an elimination stage; a column that is not set falls back to the default. */

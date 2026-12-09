@@ -2355,8 +2355,8 @@ function rejectEntryKind(body: Record<string, unknown>): void {
 
 /**
  * The event participant an entry must hang under once it belongs to `targetUserId` in `targetTournamentId`: its
- * current one when neither the person nor the Event changes, otherwise that person's participant in the target
- * Event (created when missing; refused when withdrawn).
+ * current one when neither the person nor the Event changes (refused when withdrawn and the tournament changes),
+ * otherwise that person's participant in the target Event (created when missing; refused when withdrawn).
  */
 async function entryParticipantFor(
   executor: DbExecutor,
@@ -2367,7 +2367,14 @@ async function entryParticipantFor(
 ): Promise<string> {
   const source = await requireTournamentRow(executor, entry.tournamentId);
   const targetEventId = targetTournamentId === entry.tournamentId ? source.eventId : (await requireTournamentRow(executor, targetTournamentId)).eventId;
-  if (targetUserId === entry.userId && targetEventId === source.eventId) return entry.eventParticipantId;
+  if (targetUserId === entry.userId && targetEventId === source.eventId) {
+    // A withdrawn person's entry stays where it is: it may not move to another tournament of the Event.
+    if (targetTournamentId !== entry.tournamentId) {
+      const current = await executor.selectFrom("EventParticipant").selectAll().where("id", "=", entry.eventParticipantId).executeTakeFirstOrThrow();
+      requireParticipantNotWithdrawn(current);
+    }
+    return entry.eventParticipantId;
+  }
   const participant = await ensureEventParticipant(executor, targetEventId, targetUserId, now);
   requireParticipantNotWithdrawn(participant);
   return participant.id;

@@ -196,6 +196,14 @@ export interface ApiMatch {
   bracketRound: number | null;
   bracketPosition: number | null;
   bracketKind: "MAIN" | "BRONZE" | null;
+  /**
+   * The entry that withdrew from the Event before this match was fought, or null. In a pool the match is void (pass
+   * `withdrawn: true` to the pool standings); in the elimination the opponent won by walkover or a replacement took
+   * the place.
+   */
+  withdrawnEntryId: string | null;
+  /** Gold final only: true while a withdrawn finalist's place waits for the bronze final's winner. */
+  awaitsBronzeWinner: boolean;
 }
 
 export interface ApiScheduledMatch {

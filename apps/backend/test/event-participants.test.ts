@@ -207,13 +207,14 @@ describe("event participants", () => {
       expect((await callAs(fighter, "PATCH", `/api/v1/event-participants/${inA.id}`, { preferences: { TABLE: false } })).status).toBe(403);
     });
 
-    it("event admin changes status and volunteering; withdrawal is not available yet", async () => {
+    it("event admin changes status and volunteering, and can withdraw a participant", async () => {
       const { eventId } = await createEvent();
       const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id });
       const patched = await ok("PATCH", `/api/v1/event-participants/${added.id}`, { status: "REGISTERED", isVolunteer: true });
       expect(patched).toMatchObject({ status: "REGISTERED", isVolunteer: true });
-      expect((await call("PATCH", `/api/v1/event-participants/${added.id}`, { status: "WITHDRAWN" })).status).toBe(400);
       expect((await call("PATCH", `/api/v1/event-participants/${added.id}`, { status: "BOGUS" })).status).toBe(400);
+      const withdrawn = await ok("PATCH", `/api/v1/event-participants/${added.id}`, { status: "WITHDRAWN" });
+      expect(withdrawn).toMatchObject({ status: "WITHDRAWN", withdrawnBy: { id: admin.id }, withdrawnAt: expect.any(String) });
     });
 
     it("editing preferences does not change the person's default", async () => {

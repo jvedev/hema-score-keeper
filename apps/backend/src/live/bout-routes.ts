@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { requireLiveTournamentWritable } from "../events/event-guards.js";
+import { requireBoutNotWithdrawn, requireLiveTournamentWritable } from "../events/event-guards.js";
 import type { FastifyInstance } from "fastify";
 import type { Kysely, Selectable } from "kysely";
 import { requirePathParam } from "../access-user.js";
@@ -217,6 +217,7 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       const bout = await getBout(trx, boutId);
       // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
       await requireLiveTournamentWritable(trx, bout.tournamentId);
+      requireBoutNotWithdrawn(bout);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       await requireKeeper(trx, request, bout.ringId);
       if (bout.status === "DONE") throw new HttpError(409, "This bout is finished.");
@@ -241,6 +242,7 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
           const bout = await getBout(trx, boutId);
           // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
           await requireLiveTournamentWritable(trx, bout.tournamentId);
+          requireBoutNotWithdrawn(bout);
           await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
           const keeper = await checkRingToken(trx, request, bout.ringId);
           // A resend of an exchange we already stored returns it, whatever the bout's state is now, and even from a
@@ -363,6 +365,7 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       const bout = await getBout(trx, boutId);
       // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
       await requireLiveTournamentWritable(trx, bout.tournamentId);
+      requireBoutNotWithdrawn(bout);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       await requireKeeper(trx, request, bout.ringId);
       if (bout.status !== "DONE") {

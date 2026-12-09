@@ -583,6 +583,8 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
       bracketRound: row.bracketRound,
       bracketPosition: row.bracketPosition,
       bracketKind: row.bracketKind,
+      withdrawnEntryId: row.withdrawnEntryId,
+      awaitsBronzeWinner: row.awaitsBronzeWinner === 1,
     };
     const bucket = matchesByRoundId.get(row.roundId);
     if (bucket) {

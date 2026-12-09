@@ -10,6 +10,7 @@ import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { isEventAdmin, requireEventAdmin } from "./access.js";
 import { applyAssessedSkills, loadParticipantSkills, parseSkillLevelChanges } from "./event-skills.js";
 import { matchIdsOfEntry, requireEventWritable, requireMatchesNotStarted } from "./event-guards.js";
+import { undoWithdrawal, withdrawParticipant } from "./withdrawal.js";
 
 export type EventParticipantRow = Selectable<BackendDatabase["EventParticipant"]>;
 
@@ -244,13 +245,20 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
     const body = ensureObject(request.body, "Participant");
 
     const changes: Partial<Pick<EventParticipantRow, "status" | "isVolunteer" | "judgeVolunteer" | "juryVolunteer" | "tableVolunteer" | "otherVolunteer">> = {};
+    // Withdrawal and its undo are Event-wide transitions with side effects (withdrawal.ts); other statuses are a plain set.
+    let transition: "withdraw" | "undo" | null = null;
     if (body.status !== undefined) {
       if (!rights.isEventAdmin) throw new HttpError(403, "Event admin access required to change the status.");
       const status = requireString(body.status, "Status");
-      if (status === "WITHDRAWN") throw new HttpError(400, "Withdrawing a participant is not available yet.");
-      if (status !== "REGISTERED" && status !== "CONFIRMED") throw new HttpError(400, "Status must be REGISTERED, CONFIRMED or WITHDRAWN.");
-      if (participant.status === "WITHDRAWN") throw new HttpError(400, "Undoing a withdrawal is not available yet.");
-      changes.status = status;
+      if (status !== "REGISTERED" && status !== "CONFIRMED" && status !== "WITHDRAWN") {
+        throw new HttpError(400, "Status must be REGISTERED, CONFIRMED or WITHDRAWN.");
+      }
+      if (status === "WITHDRAWN") {
+        if (participant.status !== "WITHDRAWN") transition = "withdraw";
+      } else {
+        if (participant.status === "WITHDRAWN") transition = "undo";
+        changes.status = status;
+      }
     }
     if (body.isVolunteer !== undefined) {
       changes.isVolunteer = toSqliteBoolean(requireBoolean(body.isVolunteer, "Volunteer"));
@@ -261,12 +269,15 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
       }
     }
     const assessedSkills = body.assessedSkills === undefined ? [] : parseSkillLevelChanges(body.assessedSkills, "Assessed skills");
-    if (Object.keys(changes).length > 0 || assessedSkills.length > 0) {
+    if (Object.keys(changes).length > 0 || assessedSkills.length > 0 || transition !== null) {
       await database.transaction().execute(async (trx) => {
+        const now = app.now().toISOString();
+        if (transition === "withdraw") await withdrawParticipant(trx, id, user.id, now);
+        if (transition === "undo") await undoWithdrawal(trx, id);
         if (Object.keys(changes).length > 0) {
           await trx.updateTable("EventParticipant").set(changes).where("id", "=", id).execute();
         }
-        await applyAssessedSkills(trx, id, assessedSkills, user.id, app.now().toISOString());
+        await applyAssessedSkills(trx, id, assessedSkills, user.id, now);
       });
     }
     return requireEventParticipantApi(database, participant.eventId, id);

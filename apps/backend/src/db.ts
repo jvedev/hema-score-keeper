@@ -255,6 +255,7 @@ interface MatchTable {
   bracketPosition: Generated<number | null>;
   bracketKind: Generated<"MAIN" | "BRONZE" | null>;
   withdrawnEntryId: Generated<string | null>;
+  awaitsBronzeWinner: Generated<number>;
 }
 
 interface ScheduledMatchTable {
@@ -478,6 +479,8 @@ interface LiveBoutTable {
   warningsRight: Generated<number>;
   /** Server time the table called a timeout; null when there is none. Screens show "Timeout" while it is set. */
   timeoutStartedAt: Generated<string | null>;
+  /** The side whose fighter withdrew from the Event before the bout was fought; the bout cannot be started. */
+  withdrawnSide: Generated<"LEFT" | "RIGHT" | null>;
 }
 
 interface LiveBoutRevisionTable {

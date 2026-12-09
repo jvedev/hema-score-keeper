@@ -44,6 +44,16 @@ export async function requireLiveTournamentWritable(executor: DbExecutor, liveTo
 }
 
 /**
+ * Refuses (409 FIGHTER_WITHDRAWN) starting, scoring or finishing a live bout whose fighter withdrew from the Event
+ * before it was fought (plan 2026-12-09 decision 1): the bout is void or decided by walkover.
+ */
+export function requireBoutNotWithdrawn(bout: { withdrawnSide: "LEFT" | "RIGHT" | null }): void {
+  if (bout.withdrawnSide !== null) {
+    throw new HttpError(409, "A fighter of this bout has withdrawn from the event.", undefined, { reason: "FIGHTER_WITHDRAWN" });
+  }
+}
+
+/**
  * Refuses (409 ALREADY_FOUGHT) when any of these matches has started: a result, a winner or exchanges on the match,
  * or a live bout of it that is running, done or has exchanges (spec 2026-12-08 section 3.2: while LIVE, nothing that
  * was already fought changes). The same notion as `loadEventFacts`' `boutsStarted`, per match.

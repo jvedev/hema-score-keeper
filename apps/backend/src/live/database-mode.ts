@@ -38,6 +38,8 @@ interface MatchSource {
   entryBTournamentId: string | null;
   /** 1 when the match already has a score, winner or exchanges (entered in Event-admin, or a projected live result). */
   hasResult: number;
+  /** The entry that withdrew from the Event before this match was fought (plan 2026-12-09 decision 1), or null. */
+  withdrawnEntryId: string | null;
 }
 
 interface ProjectedBout extends MatchSource {
@@ -192,9 +194,10 @@ function toProjectedBout(
 }
 
 /**
- * Brings one live bout up to date with its source match after the match's fighters changed (bracket advancing),
- * exactly as a full projection would for that bout: fighter names, identities and the schedule signature. Only a
- * bout that has not started (PENDING, no exchanges) is touched; a match without a live bout is left alone.
+ * Brings one live bout up to date with its source match after the match's fighters changed (bracket advancing) or
+ * a fighter withdrew, exactly as a full projection would for that bout: fighter names, identities, the withdrawn side
+ * and the schedule signature. Only a bout that has not started (PENDING, no exchanges) is touched; a match without a
+ * live bout is left alone.
  */
 export async function refreshLiveBoutForMatch(executor: DbExecutor, matchId: string, now: string): Promise<void> {
   const bout = await executor.selectFrom("LiveBout").select(["id", "tournamentId", "status"]).where("sourceMatchId", "=", matchId).executeTakeFirst();
@@ -215,6 +218,7 @@ export async function refreshLiveBoutForMatch(executor: DbExecutor, matchId: str
       fighterRight: projected.entryBName ?? "",
       fighterLeftId: projected.fighterLeftId,
       fighterRightId: projected.fighterRightId,
+      withdrawnSide: withdrawnSideOf(projected),
       sourceScheduleSignature: sourceSignature(projected),
     })
     .where("id", "=", bout.id)
@@ -340,7 +344,8 @@ async function placeBracketMatch(
   await executor.insertInto("ScheduledMatch").values({ matchId: match.id, scheduledPhaseId: phase.id, order }).execute();
 }
 
-async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Promise<MatchSource[]> {  return executor
+async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Promise<MatchSource[]> {
+  return executor
     .selectFrom("Match")
     .innerJoin("Round", "Round.id", "Match.roundId")
     .innerJoin("Stage", "Stage.id", "Round.stageId")
@@ -365,6 +370,7 @@ async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Pr
       "UserB.name as entryBName",
       "EntryB.seed as entryBSeed",
       "EntryB.tournamentId as entryBTournamentId",
+      "Match.withdrawnEntryId as withdrawnEntryId",
       sql<number>`(CASE WHEN "Match"."scoreA" IS NOT NULL OR "Match"."scoreB" IS NOT NULL OR "Match"."winnerEntryId" IS NOT NULL
         OR EXISTS (SELECT 1 FROM "Exchange" WHERE "Exchange"."matchId" = "Match"."id") THEN 1 ELSE 0 END)`.as("hasResult"),
     ])
@@ -645,6 +651,7 @@ async function reconcileBouts(
         fighterRight: source.entryBName ?? "",
         fighterLeftId: source.fighterLeftId,
         fighterRightId: source.fighterRightId,
+        withdrawnSide: withdrawnSideOf(source),
         sourceScheduleSignature: signature,
       }).where("id", "=", current.id).execute();
       if (source.hasResult === 1 && current.status === "PENDING" && current.sourceResultSignature === null) {
@@ -676,6 +683,7 @@ async function reconcileBouts(
       periodStartedAt: null,
       warningsLeft: 0,
       warningsRight: 0,
+      withdrawnSide: withdrawnSideOf(source),
       sourceScheduleSignature: signature,
     }).execute();
   }
@@ -708,6 +716,14 @@ async function requireUnscored(
   if (status !== "PENDING") throw new HttpError(409, message);
   const exchange = await executor.selectFrom("LiveExchange").select("id").where("boutId", "=", boutId).executeTakeFirst();
   if (exchange) throw new HttpError(409, message);
+}
+
+/** The side of a bout whose fighter withdrew, while that fighter still holds it (a replacement clears it). */
+function withdrawnSideOf(source: MatchSource): "LEFT" | "RIGHT" | null {
+  if (source.withdrawnEntryId === null) return null;
+  if (source.withdrawnEntryId === source.entryAId) return "LEFT";
+  if (source.withdrawnEntryId === source.entryBId) return "RIGHT";
+  return null;
 }
 
 function sourceSignature(source: ProjectedBout): string {
