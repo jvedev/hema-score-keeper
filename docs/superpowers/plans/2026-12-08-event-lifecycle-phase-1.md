@@ -276,3 +276,7 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   Event-level assignment to that slot and their rights come with the check-in desk (phase 4).
   Decision 3 confirmed (all tournaments go live). Decision 4 confirmed (ring links and tokens are kept). Decision 5 confirmed: in the management list archived events are hidden unless "Show archived" (public ones too); public visibility for visitors is the public page (phase 5); a draft is never shown to non-admins. Decision 6 confirmed: withdrawal moves to phase 2. **Review of the decisions is complete; next: the user picks an execution approach and phase 1 starts.**
 - Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
+- 2026-12-09: execution started inline (executing-plans). Done: Task 1 (`4169bbc`), Task 1b (`0b4b136`), Task 2
+  (`22865b6`), Task 3 (`d368179`; lifecycle transitions, go-live checklist, `POST /tournaments/:id/live` removed).
+  Backend suite: only the 4 known failures. The dev database is still on schema 9: `npm run backend:db:reset` needs
+  the user's permission (it was refused once by the auto-mode classifier). **Next: Task 4 (`EVENT_READ_ONLY`).**
