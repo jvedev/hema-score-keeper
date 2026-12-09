@@ -140,9 +140,11 @@ tournament" dialog, elimination-only brackets seed by entry seed with a stored d
 editor no longer has bracket settings; manual and OpenAPI updated. Tests: backend and UI green
 except the known pre-existing failures (backend live-store ×2, live-bouts, display-data; UI "asks
 before activating live scoring").
-**Next:** with the user's OK, `npm run backend:db:reset` (backend stopped; the dev DB is still
-schema 8), `npm run dev:restart`, then the plan's browser check (Task 5 step 5) and the final
-review; after that the user reviews the phase 1 plan.
+The dev database was reset to schema 9 and the browser check passed (details and deferred minors
+in the plan's Status / next).
+**Next:** the user reviews the phase 1 plan
+([`plans/2026-12-08-event-lifecycle-phase-1.md`](plans/2026-12-08-event-lifecycle-phase-1.md)),
+then implement phase 1.
 
 ## Previous resume point (2026-12-08, event lifecycle designed):
 

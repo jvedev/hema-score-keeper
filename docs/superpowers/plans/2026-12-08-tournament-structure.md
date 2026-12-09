@@ -167,5 +167,20 @@
   confirm before removing final stages; ruleset editor without bracket settings). UI suite: only the
   pre-existing failure "asks before activating live scoring". Task 6: manual topics (tournaments, stages,
   brackets, rulesets), demo data, `openapi.json`, `db-strutuur.md`, spec and resume point updated.
-- Not yet verified: the browser check of Task 5 step 5 (needs the dev database reset to schema 9).
-- Next: dev DB reset (user's OK) and `npm run dev:restart`; browser check; final whole-branch review.
+- 2026-12-09: dev database reset to schema 9 (user's OK; backup `apps/backend/data/dev.db.bak-2026-12-09T07-13-17-576Z`).
+  Browser check in the Event-admin (:5182) passed: the create dialog prefills from the previous tournament;
+  "Pools → Elimination → Finals" with 8 gives POOL, ELIMINATION (by-pool-place, pools apart, bronze, separate),
+  FINAL and BRONZE_FINAL; "Elimination only" gives ELIMINATION (by-entry-seed, standard) as the current stage plus
+  the final stages; filling it with 6 fighters (2 seeded) gave the seeds the byes, put the final and bronze match in
+  their own stages, and a second fill gave the identical bracket and draw; switching separate finals off asked for
+  confirmation and removed both final stages. Polish from the check committed in `1d65178` (dialog labels, previous
+  tournament tie-break, "Fill bracket"/"Everyone" for entry-seed brackets, checkbox layout).
+- Final review (self-review of `77d6fc4~1..1d65178`): no blocking issues. Deferred minors:
+  - changing a stage's type away from ELIMINATION clears its bracket columns but leaves existing FINAL /
+    BRONZE_FINAL stages in place;
+  - auto-created stages have no name, so the UI shows "Unnamed stage" (pre-existing behaviour; showing the
+    type label as fallback would read better);
+  - the seed's admin `jeroen` is not an Event admin of the seeded Event, so creating a tournament is refused
+    until an EventAdmin row is added (phase 1's Event-admin rights fix covers this).
+- Phase 0 is complete. Next: the user reviews the phase 1 plan
+  (`plans/2026-12-08-event-lifecycle-phase-1.md`).

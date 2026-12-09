@@ -203,8 +203,8 @@ Transitions:
 
 0. **Tournament structure** (section 3.5a): bracket settings move from the ruleset to the
    ELIMINATION stage, structure choice and defaults at tournament creation, Structure block per
-   stage, elimination-only seeding with a stored draw. *Built 2026-12-09 (`77d6fc4`..`8a87e2e`);
-   browser check pending the dev database reset.*
+   stage, elimination-only seeding with a stored draw. *Built and browser-checked 2026-12-09
+   (`77d6fc4`..`1d65178`).*
 1. **Event lifecycle**: date, venue, status and transitions (including back-steps and reopen),
    Event as the only live switch (remove per-tournament live), pre-flight checklist (all stages
    scheduled, minimum officials per role), editing rules per status, Event-admin rights fix.
