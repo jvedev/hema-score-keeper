@@ -40,6 +40,9 @@ interface MatchSource {
   hasResult: number;
   /** The entry that withdrew from the Event before this match was fought (plan 2026-12-09 decision 1), or null. */
   withdrawnEntryId: string | null;
+  /** 1 when that side's fighter has withdrawn from the Event. */
+  entryAWithdrawn: number;
+  entryBWithdrawn: number;
 }
 
 interface ProjectedBout extends MatchSource {
@@ -353,6 +356,8 @@ async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Pr
     .leftJoin("User as UserA", "UserA.id", "EntryA.userId")
     .leftJoin("Entry as EntryB", "EntryB.id", "Match.entryBId")
     .leftJoin("User as UserB", "UserB.id", "EntryB.userId")
+    .leftJoin("EventParticipant as ParticipantA", "ParticipantA.id", "EntryA.eventParticipantId")
+    .leftJoin("EventParticipant as ParticipantB", "ParticipantB.id", "EntryB.eventParticipantId")
     .select([
       "Match.id as matchId",
       "Match.roundId as roundId",
@@ -371,6 +376,8 @@ async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Pr
       "EntryB.seed as entryBSeed",
       "EntryB.tournamentId as entryBTournamentId",
       "Match.withdrawnEntryId as withdrawnEntryId",
+      sql<number>`(CASE WHEN "ParticipantA"."status" = 'WITHDRAWN' THEN 1 ELSE 0 END)`.as("entryAWithdrawn"),
+      sql<number>`(CASE WHEN "ParticipantB"."status" = 'WITHDRAWN' THEN 1 ELSE 0 END)`.as("entryBWithdrawn"),
       sql<number>`(CASE WHEN "Match"."scoreA" IS NOT NULL OR "Match"."scoreB" IS NOT NULL OR "Match"."winnerEntryId" IS NOT NULL
         OR EXISTS (SELECT 1 FROM "Exchange" WHERE "Exchange"."matchId" = "Match"."id") THEN 1 ELSE 0 END)`.as("hasResult"),
     ])
@@ -718,11 +725,16 @@ async function requireUnscored(
   if (exchange) throw new HttpError(409, message);
 }
 
-/** The side of a bout whose fighter withdrew, while that fighter still holds it (a replacement clears it). */
+/**
+ * The side of a bout whose fighter withdrew: the marked entry while it still holds a side (a replacement clears it),
+ * else, for a match without a result, a side whose fighter has withdrawn (e.g. both finalists withdrew).
+ */
 function withdrawnSideOf(source: MatchSource): "LEFT" | "RIGHT" | null {
-  if (source.withdrawnEntryId === null) return null;
-  if (source.withdrawnEntryId === source.entryAId) return "LEFT";
-  if (source.withdrawnEntryId === source.entryBId) return "RIGHT";
+  if (source.withdrawnEntryId !== null && source.withdrawnEntryId === source.entryAId) return "LEFT";
+  if (source.withdrawnEntryId !== null && source.withdrawnEntryId === source.entryBId) return "RIGHT";
+  if (source.hasResult === 1) return null;
+  if (source.entryAId !== null && source.entryAWithdrawn === 1) return "LEFT";
+  if (source.entryBId !== null && source.entryBWithdrawn === 1) return "RIGHT";
   return null;
 }
 

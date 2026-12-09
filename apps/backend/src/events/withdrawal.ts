@@ -1,9 +1,11 @@
 import type { DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
-import { autoPlaceBracketMatch, projectDatabaseTournament, refreshLiveBoutForMatch } from "../live/database-mode.js";
+import { projectDatabaseTournament, refreshLiveBoutForMatch } from "../live/database-mode.js";
 import { syncStageArtifacts } from "../read-model.js";
-import { entryWithdrawn, walkover } from "../tournaments/bracket-advance.js";
-import { bracketRanking, fillBracket } from "../tournaments/bracket-routes.js";
+import { placeReplacement, resolveWithdrawnPlaces, walkover } from "../tournaments/bracket-advance.js";
+import { fillBracket } from "../tournaments/bracket-routes.js";
+
+export { bestLoserFrom } from "../tournaments/bracket-advance.js";
 
 /**
  * Withdrawal from an Event (plan 2026-12-09 decisions 1–5). Event-wide: it applies to every tournament entry and
@@ -62,34 +64,6 @@ export async function undoWithdrawal(executor: DbExecutor, participantId: string
     .set({ status: "CONFIRMED", withdrawnAt: null, withdrawnByUserId: null })
     .where("id", "=", participantId)
     .execute();
-}
-
-/**
- * The best-ranked loser of main-bracket round `bracketRound` of the elimination stage's bracket who has not withdrawn
- * and is not in `exclude`; when that round has none, the round before it, and so on. Ranking: the pool ranking the
- * bracket was seeded from, or in an elimination-only tournament the entry seed and then the stored draw. Null when no
- * loser is left in any round.
- */
-export async function bestLoserFrom(executor: DbExecutor, stageId: string, bracketRound: number, exclude: string[]): Promise<string | null> {
-  const stage = await executor.selectFrom("Stage").select("tournamentId").where("id", "=", stageId).executeTakeFirstOrThrow();
-  const bracket = await loadBracket(executor, stage.tournamentId);
-  const ranking = await bracketRanking(executor, stageId);
-  const rankOf = (entryId: string) => {
-    const index = ranking.indexOf(entryId);
-    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
-  };
-  for (let round = bracketRound; round >= 0; round -= 1) {
-    const losers: string[] = [];
-    for (const match of bracket.filter((item) => item.bracketKind === "MAIN" && item.bracketRound === round && item.winnerEntryId !== null)) {
-      const loser = match.winnerEntryId === match.entryAId ? match.entryBId : match.entryAId;
-      if (loser === null || exclude.includes(loser) || (await entryWithdrawn(executor, loser))) continue;
-      losers.push(loser);
-    }
-    if (losers.length > 0) {
-      return losers.sort((left, right) => rankOf(left) - rankOf(right) || left.localeCompare(right))[0]!;
-    }
-  }
-  return null;
 }
 
 interface BracketMatch {
@@ -200,7 +174,7 @@ async function withdrawFromTournament(executor: DbExecutor, entryId: string, tou
       }
       return;
     }
-    await withdrawFromRunningElimination(executor, entryId, tournamentId);
+    await withdrawFromRunningElimination(executor, entryId, tournamentId, now);
     return;
   }
 
@@ -239,9 +213,10 @@ async function reseedBracket(executor: DbExecutor, tournamentId: string, bracket
 /**
  * During the elimination: each undecided bracket match of the fighter is resolved by walkover or replacement. A
  * walkover in a semi-final sends the withdrawn fighter into the bronze match as its loser, so this repeats until
- * nothing of the fighter is left to resolve.
+ * nothing of the fighter is left to resolve. A final that already carries a withdrawal (the other finalist withdrew
+ * earlier) gets no replacement: both withdrew, nobody advances.
  */
-async function withdrawFromRunningElimination(executor: DbExecutor, entryId: string, tournamentId: string): Promise<void> {
+async function withdrawFromRunningElimination(executor: DbExecutor, entryId: string, tournamentId: string, now: string): Promise<void> {
   const handled = new Set<string>();
   for (;;) {
     const bracket = await loadBracket(executor, tournamentId);
@@ -257,65 +232,35 @@ async function withdrawFromRunningElimination(executor: DbExecutor, entryId: str
 
     const lastRound = Math.max(...bracket.filter((item) => item.bracketKind === "MAIN").map((item) => item.bracketRound ?? 0));
     const side = match.entryAId === entryId ? "A" : "B";
-    const opponent = side === "A" ? match.entryBId : match.entryAId;
-    const eliminationStageId = await eliminationStageOf(executor, tournamentId);
+    const isFinal = match.bracketKind === "MAIN" && match.bracketRound === lastRound;
 
-    if (match.bracketKind === "MAIN" && match.bracketRound === lastRound) {
-      // The gold final: the bronze final's winner takes the place (now, or once it is decided); without a bronze match
-      // the best-ranked semi-final loser.
-      const bronze = bracket.find((item) => item.bracketKind === "BRONZE");
-      if (bronze) {
-        if (bronze.winnerEntryId !== null) {
-          await replaceFighter(executor, tournamentId, match.id, side, entryId, bronze.winnerEntryId);
-        } else {
-          await executor.updateTable("Match").set({ withdrawnEntryId: entryId, awaitsBronzeWinner: 1 }).where("id", "=", match.id).execute();
-          await refreshLiveBoutForMatch(executor, match.id, new Date().toISOString());
-        }
+    if (isFinal || match.bracketKind === "BRONZE") {
+      if (match.withdrawnEntryId !== null) {
+        // The other finalist withdrew before: both withdrew, nobody advances (a waiting bronze winner no longer moves up).
+        await executor.updateTable("Match").set({ awaitsBronzeWinner: 0 }).where("id", "=", match.id).execute();
+        await refreshLiveBoutForMatch(executor, match.id, now);
         continue;
       }
-      const replacement = await bestLoserFrom(executor, eliminationStageId, lastRound - 1, [entryId, ...(opponent ? [opponent] : [])]);
-      if (replacement) await replaceFighter(executor, tournamentId, match.id, side, entryId, replacement);
-      else await walkover(executor, match.id, entryId);
-      continue;
-    }
-
-    if (match.bracketKind === "BRONZE") {
-      // The bronze final: the best-ranked quarter-final loser (or of an earlier round) takes the place.
-      const replacement = lastRound >= 2 ? await bestLoserFrom(executor, eliminationStageId, lastRound - 2, [entryId, ...(opponent ? [opponent] : [])]) : null;
-      if (replacement) await replaceFighter(executor, tournamentId, match.id, side, entryId, replacement);
-      else await walkover(executor, match.id, entryId);
+      const bronze = isFinal ? bracket.find((item) => item.bracketKind === "BRONZE") : undefined;
+      if (bronze && bronze.winnerEntryId !== null) {
+        // The gold final after the bronze final: its winner moves up at once.
+        await executor.updateTable("Match").set({ withdrawnEntryId: entryId }).where("id", "=", match.id).execute();
+        await placeReplacement(executor, tournamentId, match.id, side, bronze.winnerEntryId, now);
+        continue;
+      }
+      // The gold final before the bronze final waits for its winner; otherwise (no bronze match, or the bronze final)
+      // the best-ranked loser of the semi-finals or quarter-finals takes the place once that round is decided.
+      await executor
+        .updateTable("Match")
+        .set({ withdrawnEntryId: entryId, awaitsBronzeWinner: bronze ? 1 : 0 })
+        .where("id", "=", match.id)
+        .execute();
+      await refreshLiveBoutForMatch(executor, match.id, now);
+      await resolveWithdrawnPlaces(executor, tournamentId);
       continue;
     }
 
     // Any earlier round: the opponent wins by walkover and the bracket advances.
     await walkover(executor, match.id, entryId);
   }
-}
-
-async function eliminationStageOf(executor: DbExecutor, tournamentId: string): Promise<string> {
-  const stage = await executor
-    .selectFrom("Stage")
-    .select("id")
-    .where("tournamentId", "=", tournamentId)
-    .where("type", "=", "ELIMINATION")
-    .executeTakeFirstOrThrow();
-  return stage.id;
-}
-
-/** Puts `replacementEntryId` into the withdrawn fighter's side of an unfought bracket match; the mark stays as a record. */
-async function replaceFighter(
-  executor: DbExecutor,
-  tournamentId: string,
-  matchId: string,
-  side: "A" | "B",
-  withdrawnEntryId: string,
-  replacementEntryId: string,
-): Promise<void> {
-  await executor
-    .updateTable("Match")
-    .set({ ...(side === "A" ? { entryAId: replacementEntryId } : { entryBId: replacementEntryId }), withdrawnEntryId, awaitsBronzeWinner: 0 })
-    .where("id", "=", matchId)
-    .execute();
-  await autoPlaceBracketMatch(executor, tournamentId, matchId);
-  await refreshLiveBoutForMatch(executor, matchId, new Date().toISOString());
 }
