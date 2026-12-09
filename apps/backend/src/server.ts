@@ -1351,6 +1351,7 @@ registerWebSocket(app, database);
         ? null
         : (await requireRulesetForEvent(database, requireString(body.rulesetId, "Ruleset ID"), eventId, "Tournament ruleset")).id;
     const order = body.order === undefined ? 0 : requirePositiveInteger(body.order, "Tournament order");
+    const structure = parseTournamentStructure(body);
     const usedColors = await database.selectFrom("Tournament").select(["color"]).where("eventId", "=", eventId).execute();
     const used = new Set(usedColors.map((row) => row.color));
     const color = tournamentColors.find((candidate) => !used.has(candidate))
@@ -1377,39 +1378,33 @@ registerWebSocket(app, database);
         createdAt: app.now().toISOString(),
       }).execute();
 
-      const eliminationStageId = generateId();
+      const stageRow = (id: string, type: "POOL" | "ELIMINATION") => ({
+        id,
+        tournamentId,
+        type,
+        name: null,
+        rulesetId: null,
+        minPoolSize: type === "POOL" ? 4 : null,
+        maxPoolSize: type === "POOL" ? 6 : null,
+        preferredPoolSize: type === "POOL" ? 5 : null,
+        eliminationParticipantCount: type === "ELIMINATION" ? structure.eliminationParticipantCount : null,
+        timeBetweenMatchesMinutes: 2,
+        ...(type === "ELIMINATION" ? bracketColumns(structure.bracket) : {}),
+      });
+      const eliminationStageId = structure.elimination ? generateId() : null;
       await trx.insertInto("Stage").values([
-        {
-          id: poolStageId,
-          tournamentId,
-          type: "POOL",
-          name: null,
-          rulesetId: null,
-          minPoolSize: 4,
-          maxPoolSize: 6,
-          preferredPoolSize: 5,
-          eliminationParticipantCount: null,
-          timeBetweenMatchesMinutes: 2,
-        },
-        {
-          id: eliminationStageId,
-          tournamentId,
-          type: "ELIMINATION",
-          name: null,
-          rulesetId: null,
-          minPoolSize: null,
-          maxPoolSize: null,
-          preferredPoolSize: null,
-          eliminationParticipantCount: null,
-          timeBetweenMatchesMinutes: 2,
-          ...bracketColumns({ ...DEFAULT_BRACKET_SETTINGS, separateFinalStages: true }),
-        },
+        ...(structure.pools ? [stageRow(poolStageId, "POOL")] : []),
+        ...(eliminationStageId ? [stageRow(eliminationStageId, "ELIMINATION")] : []),
       ]).execute();
 
-      await trx.updateTable("Tournament").set({ currentStageId: poolStageId }).where("id", "=", tournamentId).execute();
+      await trx
+        .updateTable("Tournament")
+        .set({ currentStageId: structure.pools ? poolStageId : eliminationStageId })
+        .where("id", "=", tournamentId)
+        .execute();
       // Separate Final / Bronze final stages (per the elimination stage's settings) exist from the start, so
       // their time slots can be planned in the Event planner before the bracket is generated.
-      await syncFinalStages(trx, eliminationStageId);
+      if (eliminationStageId) await syncFinalStages(trx, eliminationStageId);
     });
     return requireTournamentApi(database, tournamentId);
   });
@@ -2417,6 +2412,41 @@ function validateStagePoolRange(minPoolSize: number, maxPoolSize: number, prefer
   if (preferredPoolSize < minPoolSize || preferredPoolSize > maxPoolSize) {
     throw new HttpError(400, "Preferred pool size must be between the minimum and maximum pool size.");
   }
+}
+
+const TOURNAMENT_STRUCTURES = ["POOLS_ELIMINATION_FINALS", "POOLS_ELIMINATION", "POOLS_ONLY", "ELIMINATION_ONLY"] as const;
+type TournamentStructure = (typeof TOURNAMENT_STRUCTURES)[number];
+
+/** The stages a new tournament gets (spec 2026-12-08 section 3.5a), from the request body and the defaults. */
+function parseTournamentStructure(body: Record<string, unknown>): {
+  pools: boolean;
+  elimination: boolean;
+  eliminationParticipantCount: number | null;
+  bracket: BracketSettings;
+} {
+  const structure = (body.structure === undefined ? "POOLS_ELIMINATION_FINALS" : requireString(body.structure, "Structure")) as TournamentStructure;
+  if (!TOURNAMENT_STRUCTURES.includes(structure)) {
+    throw new HttpError(400, `Unknown tournament structure "${structure}".`);
+  }
+  let eliminationParticipantCount: number | null = 16;
+  if (body.eliminationParticipantCount !== undefined) {
+    eliminationParticipantCount = body.eliminationParticipantCount === null
+      ? null
+      : requirePositiveInteger(body.eliminationParticipantCount, "Elimination participant count");
+    if (eliminationParticipantCount !== null && eliminationParticipantCount < 2) {
+      throw new HttpError(400, "Elimination participant count must be at least 2.");
+    }
+  }
+  const pools = structure !== "ELIMINATION_ONLY";
+  const bracket: BracketSettings = {
+    seeding: pools ? "by-pool-place" : "by-entry-seed",
+    pairing: pools ? "standard-pools-apart" : "standard",
+    bronzeMatch: body.bronzeMatch === undefined ? true : requireBoolean(body.bronzeMatch, "Bronze match"),
+    separateFinalStages: body.separateFinalStages === undefined
+      ? structure !== "POOLS_ELIMINATION"
+      : requireBoolean(body.separateFinalStages, "Separate final stages"),
+  };
+  return { pools, elimination: structure !== "POOLS_ONLY", eliminationParticipantCount, bracket };
 }
 
 const BRACKET_FIELDS = ["seeding", "pairing", "bronzeMatch", "separateFinalStages"] as const;

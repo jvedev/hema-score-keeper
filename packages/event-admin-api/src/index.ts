@@ -164,6 +164,9 @@ export interface ApiRound {
   matches: ApiMatch[];
 }
 
+/** The stage set a new tournament gets (spec 2026-12-08 section 3.5a). */
+export type TournamentStructure = "POOLS_ELIMINATION_FINALS" | "POOLS_ELIMINATION" | "POOLS_ONLY" | "ELIMINATION_ONLY";
+
 export type StageSeeding = "by-pool-place" | "by-entry-seed";
 export type StagePairing = "standard" | "standard-pools-apart";
 
@@ -585,6 +588,10 @@ export interface ApiClient {
     name: string;
     order?: number;
     rulesetId?: string | null;
+    structure?: TournamentStructure;
+    eliminationParticipantCount?: number | null;
+    bronzeMatch?: boolean;
+    separateFinalStages?: boolean;
   }): Promise<ApiTournament>;
   updateTournament(
     id: string,
