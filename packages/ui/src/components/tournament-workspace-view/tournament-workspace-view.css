@@ -434,6 +434,27 @@ p[role="alert"] {
   color: var(--admin-text);
 }
 
+/* A checkbox sits before its label text, on one line. */
+.stage-form label.checkbox-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stage-form label.checkbox-row input {
+  width: auto;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.stage-form .form-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--admin-muted);
+}
+
 .stage-form input,
 .stage-form select {
   padding: 0.45rem 0.6rem;

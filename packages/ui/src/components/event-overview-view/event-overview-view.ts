@@ -706,7 +706,7 @@ export class EventOverviewView extends BaseComponent {
           <form method="dialog" class="create-tournament-form">
             <h2>${t("events.addTournament")}</h2>
             <div class="form-group">
-              <label for="tournamentNameInput">${t("events.nameLabel")}</label>
+              <label for="tournamentNameInput">${t("tournament.nameLabel")}</label>
               <input id="tournamentNameInput" name="tournamentName" required autocomplete="off" />
             </div>
             <div class="form-group">
@@ -725,7 +725,7 @@ export class EventOverviewView extends BaseComponent {
             </div>
             <div class="form-actions">
               <button type="button" class="btn-cancel cancel-tournament-btn">${t("events.cancel")}</button>
-              <button type="submit" class="btn-submit">${t("events.createSubmit")}</button>
+              <button type="submit" class="btn-submit">${t("tournament.createSubmit")}</button>
             </div>
           </form>
         </dialog>

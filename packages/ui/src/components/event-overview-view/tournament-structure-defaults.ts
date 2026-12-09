@@ -16,9 +16,9 @@ export const DEFAULT_STRUCTURE_CHOICE: Readonly<TournamentStructureChoice> = {
   separateFinalStages: true,
 };
 
-/** The Event's previously created tournament: the one with the highest order. */
+/** The Event's previous tournament: the one with the highest order; with equal orders the last one listed. */
 export function previousTournament(tournaments: readonly ApiTournament[]): ApiTournament | undefined {
-  return [...tournaments].sort((left, right) => right.order - left.order)[0];
+  return tournaments.reduce<ApiTournament | undefined>((best, tournament) => (!best || tournament.order >= best.order ? tournament : best), undefined);
 }
 
 /** Prefills the dialog with the structure of `previous`, or the defaults when there is none. */

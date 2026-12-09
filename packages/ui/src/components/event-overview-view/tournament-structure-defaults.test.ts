@@ -54,5 +54,7 @@ describe("structureChoiceFrom", () => {
   it("picks the tournament with the highest order as the previous one", () => {
     expect(previousTournament([tournament(1, []), tournament(3, []), tournament(2, [])])?.order).toBe(3);
     expect(previousTournament([])).toBeUndefined();
+    const [first, second] = [tournament(0, []), { ...tournament(0, []), id: "later" } as ApiTournament];
+    expect(previousTournament([first!, second!])?.id).toBe("later");
   });
 });

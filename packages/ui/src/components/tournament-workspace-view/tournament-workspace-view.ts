@@ -1608,7 +1608,7 @@ export class TournamentWorkspaceView extends BaseComponent {
     const disabled = this.#savingStage || form.started ? "disabled" : "";
     const options = (values: readonly string[], selected: string, prefix: string) =>
       values.map((value) => `<option value="${value}" ${value === selected ? "selected" : ""}>${t(`${prefix}.${value}` as never)}</option>`).join("");
-    const count = numberField("eliminationParticipantCount", t("tournament.stageEliminationCount"), form.eliminationParticipantCount, t("tournament.stageEliminationCountAuto"), 2);
+    const count = numberField("eliminationParticipantCount", t("tournament.stageEliminationCount"), form.eliminationParticipantCount, t(form.seeding === "by-entry-seed" ? "tournament.eliminationEveryone" : "tournament.stageEliminationCountAuto"), 2);
     return `
       <fieldset class="stage-form-grid elimination-fields">
         <legend>${t("tournament.summaryBracket")}</legend>
@@ -2234,7 +2234,7 @@ export class TournamentWorkspaceView extends BaseComponent {
               stage.type === "ELIMINATION"
                 ? (() => {
                     const filled = (stage.rounds ?? []).some((round) => (round.matches ?? []).length > 0);
-                    return `<button type="button" class="${filled ? "btn-secondary" : "btn-primary"}" data-action="fill-bracket" data-stage-id="${escapeHtml(stage.id)}" data-filled="${filled}" ${this.#fillingBracket ? "disabled" : ""}>${t(filled ? "tournament.bracketRefill" : "tournament.bracketFill")}</button>`;
+                    return `<button type="button" class="${filled ? "btn-secondary" : "btn-primary"}" data-action="fill-bracket" data-stage-id="${escapeHtml(stage.id)}" data-filled="${filled}" ${this.#fillingBracket ? "disabled" : ""}>${t(filled ? "tournament.bracketRefill" : stage.seeding === "by-entry-seed" ? "tournament.bracketFillBySeed" : "tournament.bracketFill")}</button>`;
                   })()
                 : ""
             }
@@ -2305,7 +2305,7 @@ export class TournamentWorkspaceView extends BaseComponent {
           ? `<div><dt>${t("tournament.summaryBracket")}</dt><dd>${
               stage.eliminationParticipantCount
                 ? t("tournament.summaryBracketCount", { count: stage.eliminationParticipantCount })
-                : t("tournament.stageEliminationCountAuto")
+                : t(stage.seeding === "by-entry-seed" ? "tournament.eliminationEveryone" : "tournament.stageEliminationCountAuto")
             }</dd></div>
             <div><dt>${t("stage.seedingLabel")}</dt><dd>${t(`stage.seeding.${stage.seeding ?? "by-pool-place"}` as never)}</dd></div>`
           : "";
