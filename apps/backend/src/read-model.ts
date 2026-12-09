@@ -109,7 +109,7 @@ function toApiSkill(row: SkillRow): ApiSkill {
   };
 }
 
-function toApiUser(row: UserRow, skills: ApiSkill[]): ApiUser {
+function toApiUser(row: UserRow, skills: ApiSkill[] | undefined): ApiUser {
   return {
     id: row.id,
     clubId: row.clubId,
@@ -122,7 +122,7 @@ function toApiUser(row: UserRow, skills: ApiSkill[]): ApiUser {
     tableVolunteer: fromSqliteBoolean(row.tableVolunteer),
     otherVolunteer: fromSqliteBoolean(row.otherVolunteer),
     language: row.language,
-    skills,
+    ...(skills ? { skills } : {}),
   };
 }
 
@@ -162,7 +162,12 @@ function requireValue<T>(value: T | undefined, message: string): T {
   return value;
 }
 
-export async function loadUsers(executor: DbExecutor, userIds?: readonly string[]): Promise<ApiUser[]> {
+/**
+ * Users with their skills. The event payload (public screens) passes `includeSkills: false`: skills are personal
+ * and come only from the participants route (plan 2026-12-09 decision 10).
+ */
+export async function loadUsers(executor: DbExecutor, userIds?: readonly string[], options: { includeSkills?: boolean } = {}): Promise<ApiUser[]> {
+  const includeSkills = options.includeSkills ?? true;
   const ids = userIds ? unique(userIds) : undefined;
   if (ids && ids.length === 0) {
     return [];
@@ -177,6 +182,9 @@ export async function loadUsers(executor: DbExecutor, userIds?: readonly string[
     return [];
   }
 
+  if (!includeSkills) {
+    return userRows.map((row) => toApiUser(row, undefined));
+  }
   const skillRows = await executor
     .selectFrom("Skill")
     .selectAll()
@@ -525,7 +533,7 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     ...entryRows.map((row) => row.userId),
     ...assignmentRows.map((row) => row.userId),
   ]);
-  const users = await loadUsers(executor, userIds);
+  const users = await loadUsers(executor, userIds, { includeSkills: false });
   const userById = new Map(users.map((user) => [user.id, user] as const));
 
   const entriesById = new Map<string, ApiEntry>();

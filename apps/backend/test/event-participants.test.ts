@@ -134,4 +134,143 @@ describe("event participants", () => {
     expect(refused.status).toBe(400);
     expect(await ctx.database.selectFrom("Entry").select("id").execute()).toHaveLength(0);
   });
+  describe("participant routes", () => {
+    const callAs = async (user: TestUser | null, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) => {
+      const response = await ctx.app.inject({ method, url, ...(user ? { headers: bearer(user) } : {}), ...(payload ? { payload } : {}) });
+      return { status: response.statusCode, body: response.body && response.statusCode !== 204 ? (response.json() as any) : null, text: response.body };
+    };
+
+    it("lists participants with entries and preferences", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      await ok("POST", "/api/v1/entries", { tournamentId: tournamentIds[0], userId: fighter.id, seed: 2 });
+      await ok("POST", "/api/v1/entries", { tournamentId: tournamentIds[0], userId: other.id });
+      const helper = await insertUser(ctx.database, { id: "helper", role: "USER", name: "A Helper" });
+      await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: helper.id, isVolunteer: true });
+
+      const list = await ok("GET", `/api/v1/events/${eventId}/participants`);
+      expect(list).toHaveLength(3);
+      expect(list.map((row: any) => row.user.name)).toEqual(["A Helper", "fighter", "other"]);
+      const volunteer = list[0];
+      expect(volunteer).toMatchObject({
+        eventId,
+        userId: helper.id,
+        status: "CONFIRMED",
+        isVolunteer: true,
+        entries: [],
+        preferences: { JUDGE: false, JURY: false, TABLE: false, OTHER: false },
+        skills: { JUDGE: { self: null }, JURY: { self: null } },
+        withdrawnAt: null,
+        withdrawnBy: null,
+      });
+      expect(list[1].entries).toEqual([{ id: expect.any(String), tournamentId: tournamentIds[0], seed: 2 }]);
+    });
+
+    it("adds a volunteer-only participant", async () => {
+      const { eventId } = await createEvent();
+      const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, isVolunteer: true });
+      expect(added.entries).toEqual([]);
+      expect(added.isVolunteer).toBe(true);
+      const again = await call("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id });
+      expect(again.status).toBe(409);
+      expect(again.body.reason).toBe("PARTICIPANT_EXISTS");
+    });
+
+    it("adds a participant with tournaments", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds });
+      expect(added.entries.map((entry: any) => entry.tournamentId).sort()).toEqual([...tournamentIds].sort());
+
+      const foreign = await createEvent();
+      const refused = await call("POST", `/api/v1/events/${eventId}/participants`, { userId: other.id, tournamentIds: [foreign.tournamentIds[0]] });
+      expect(refused.status).toBe(400);
+      expect(await ctx.database.selectFrom("EventParticipant").select("id").where("userId", "=", other.id).execute()).toHaveLength(0);
+    });
+
+    it("tournament admin edits preferences but not status", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      const tournamentAdmin = await insertUser(ctx.database, { id: "tadmin", role: "USER" });
+      await ctx.database.insertInto("TournamentAdmin").values({
+        tournamentId: tournamentIds[0]!,
+        userId: tournamentAdmin.id,
+        addedByUserId: admin.id,
+        createdAt: "2026-11-19T10:00:00.000Z",
+      }).execute();
+      const inA = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds });
+      const notInA = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: other.id, tournamentIds: [tournamentIds[1]] });
+
+      const prefs = await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${inA.id}`, { preferences: { TABLE: true } });
+      expect(prefs.status, prefs.text).toBe(200);
+      expect(prefs.body.preferences.TABLE).toBe(true);
+      expect((await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${inA.id}`, { status: "REGISTERED" })).status).toBe(403);
+      expect((await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${notInA.id}`, { preferences: { TABLE: true } })).status).toBe(403);
+      expect((await callAs(tournamentAdmin, "DELETE", `/api/v1/event-participants/${inA.id}`)).status).toBe(403);
+      expect((await callAs(fighter, "PATCH", `/api/v1/event-participants/${inA.id}`, { preferences: { TABLE: false } })).status).toBe(403);
+    });
+
+    it("event admin changes status and volunteering; withdrawal is not available yet", async () => {
+      const { eventId } = await createEvent();
+      const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id });
+      const patched = await ok("PATCH", `/api/v1/event-participants/${added.id}`, { status: "REGISTERED", isVolunteer: true });
+      expect(patched).toMatchObject({ status: "REGISTERED", isVolunteer: true });
+      expect((await call("PATCH", `/api/v1/event-participants/${added.id}`, { status: "WITHDRAWN" })).status).toBe(400);
+      expect((await call("PATCH", `/api/v1/event-participants/${added.id}`, { status: "BOGUS" })).status).toBe(400);
+    });
+
+    it("editing preferences does not change the person's default", async () => {
+      const { eventId } = await createEvent();
+      await ctx.database.updateTable("User").set({ judgeVolunteer: 1 }).where("id", "=", fighter.id).execute();
+      const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id });
+      expect(added.preferences.JUDGE).toBe(true);
+      const patched = await ok("PATCH", `/api/v1/event-participants/${added.id}`, { preferences: { JUDGE: false } });
+      expect(patched.preferences.JUDGE).toBe(false);
+      const user = await ctx.database.selectFrom("User").select("judgeVolunteer").where("id", "=", fighter.id).executeTakeFirstOrThrow();
+      expect(user.judgeVolunteer).toBe(1);
+    });
+
+    it("public event payload has no skills", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds: [tournamentIds[0]] });
+      await ctx.database.insertInto("Skill").values({ id: "skill-1", userId: fighter.id, skillName: "JUDGE", skillLevel: 3 }).execute();
+      await ctx.database.updateTable("Event").set({ isPublic: 1, status: "PLANNED" }).where("id", "=", eventId).execute();
+
+      const response = await callAs(null, "GET", `/api/v1/events/${eventId}`);
+      expect(response.status, response.text).toBe(200);
+      expect(response.text).toContain("fighter");
+      expect(response.text).not.toContain('"skills"');
+      expect(response.text).not.toContain('"skillLevel"');
+    });
+
+    it("read-only Event refuses participant changes", async () => {
+      const { eventId } = await createEvent();
+      const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id });
+      await ctx.database.updateTable("Event").set({ status: "FINISHED" }).where("id", "=", eventId).execute();
+      for (const response of [
+        await call("POST", `/api/v1/events/${eventId}/participants`, { userId: other.id }),
+        await call("PATCH", `/api/v1/event-participants/${added.id}`, { isVolunteer: true }),
+        await call("DELETE", `/api/v1/event-participants/${added.id}`),
+      ]) {
+        expect(response.status).toBe(409);
+        expect(response.body.reason).toBe("EVENT_READ_ONLY");
+      }
+    });
+
+    it("delete refuses after fighting", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      const fought = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds });
+      const idle = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: other.id, tournamentIds });
+      const entryId = fought.entries[0].id;
+      const stage = await ctx.database.selectFrom("Stage").select("id").where("tournamentId", "=", tournamentIds[0]!).where("type", "=", "POOL").executeTakeFirstOrThrow();
+      await ctx.database.insertInto("Round").values({ id: "round", stageId: stage.id, roundNumber: 1 }).execute();
+      await ctx.database.insertInto("Match").values({ id: "match", roundId: "round", entryAId: entryId, entryBId: null, scoreA: 3, scoreB: 1 }).execute();
+
+      const refused = await call("DELETE", `/api/v1/event-participants/${fought.id}`);
+      expect(refused.status).toBe(409);
+      expect(refused.body.reason).toBe("ALREADY_FOUGHT");
+      expect(await ctx.database.selectFrom("Entry").select("id").where("eventParticipantId", "=", fought.id).execute()).toHaveLength(2);
+
+      expect((await call("DELETE", `/api/v1/event-participants/${idle.id}`)).status).toBe(204);
+      expect(await ctx.database.selectFrom("Entry").select("id").where("eventParticipantId", "=", idle.id).execute()).toHaveLength(0);
+      expect(await ctx.database.selectFrom("EventParticipant").select("id").where("id", "=", idle.id).execute()).toHaveLength(0);
+    });
+  });
 });

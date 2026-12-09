@@ -117,6 +117,29 @@ export interface ApiEntry {
   user: ApiUser;
 }
 
+/** Skill levels of a person as the Event sees them; Task 3 adds the assessed level next to `self`. */
+export interface ApiParticipantSkills {
+  JUDGE: { self: number | null };
+  JURY: { self: number | null };
+}
+
+export type ParticipantPreferenceRole = "JUDGE" | "JURY" | "TABLE" | "OTHER";
+
+/** A person taking part in an Event: their status, Event-level volunteering and preferences, and tournament entries. */
+export interface ApiEventParticipant {
+  id: string;
+  eventId: string;
+  userId: string;
+  user: { id: string; name: string; username: string; clubId: string | null };
+  status: RegistrationStatus;
+  isVolunteer: boolean;
+  preferences: Record<ParticipantPreferenceRole, boolean>;
+  entries: Array<{ id: string; tournamentId: string; seed: number | null }>;
+  skills: ApiParticipantSkills;
+  withdrawnAt: string | null;
+  withdrawnBy: { id: string; name: string } | null;
+}
+
 export interface ApiParticipant {
   id: string;
   competitionId: string;

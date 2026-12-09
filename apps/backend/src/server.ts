@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
-import { ensureEventParticipant, requireParticipantNotWithdrawn } from "./events/event-participants.js";
+import { ensureEventParticipant, registerEventParticipantRoutes, requireParticipantNotWithdrawn } from "./events/event-participants.js";
 import Fastify from "fastify";
 import type { Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
@@ -334,6 +334,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerBoardRoutes(app, database);
   registerEventLinkRoutes(app, database);
   registerEventLifecycleRoutes(app, database);
+  registerEventParticipantRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
@@ -1843,72 +1844,6 @@ registerWebSocket(app, database);
         const participantId = await entryParticipantFor(trx, existing, targetTournamentId, targetUserId, app.now().toISOString());
         if (participantId !== existing.eventParticipantId) changes.eventParticipantId = participantId;
         await trx.updateTable("Entry").set(changes).where("id", "=", id).execute();
-      });
-    }
-    return requireEntryApi(database, id);
-  });
-
-  app.patch("/api/v1/entries/:id/participant", async (request) => {
-    const user = await requireUser(request, database);
-    const id = requirePathParam(request, "id");
-    const entry = await requireEntryRow(database, id);
-    await requireEventTournamentAdmin(database, entry.tournamentId, user);
-    await requireTournamentWritable(database, entry.tournamentId);
-    const body = ensureObject(request.body, "Participant");
-    rejectEntryKind(body);
-
-    const userChanges: Updateable<BackendDatabase["User"]> = {};
-    if (body.username !== undefined) {
-      userChanges.username = requireString(body.username, "Username");
-    }
-    if (body.judgeVolunteer !== undefined) {
-      userChanges.judgeVolunteer = toSqliteBoolean(requireBoolean(body.judgeVolunteer, "Judge volunteer"));
-    }
-    if (body.juryVolunteer !== undefined) {
-      userChanges.juryVolunteer = toSqliteBoolean(requireBoolean(body.juryVolunteer, "Jury volunteer"));
-    }
-    if (body.tableVolunteer !== undefined) {
-      userChanges.tableVolunteer = toSqliteBoolean(requireBoolean(body.tableVolunteer, "Table volunteer"));
-    }
-    if (body.otherVolunteer !== undefined) {
-      userChanges.otherVolunteer = toSqliteBoolean(requireBoolean(body.otherVolunteer, "Other volunteer"));
-    }
-    const skillChanges = parseParticipantSkills(body.skills);
-
-    const entryChanges: Updateable<BackendDatabase["Entry"]> = {};
-    let targetTournamentId = entry.tournamentId;
-    if (body.tournamentId !== undefined) {
-      const destinationId = requireString(body.tournamentId, "Tournament ID");
-      if (destinationId !== entry.tournamentId) {
-        await requireTournamentRow(database, destinationId);
-        await requireEventTournamentAdmin(database, destinationId, user);
-      }
-      targetTournamentId = destinationId;
-      entryChanges.tournamentId = destinationId;
-    }
-    if (body.seed !== undefined || body.rating !== undefined) {
-      const seedValue = body.seed !== undefined ? body.seed : body.rating;
-      entryChanges.seed = seedValue === null ? null : requirePositiveInteger(seedValue, "Seed");
-    }
-
-    if (Object.keys(userChanges).length > 0 || skillChanges !== null || Object.keys(entryChanges).length > 0) {
-      await database.transaction().execute(async (trx) => {
-        if (targetTournamentId !== entry.tournamentId) {
-          await assertEntryCanBeReassigned(trx, entry, targetTournamentId);
-        }
-        if (Object.keys(userChanges).length > 0) {
-          await trx.updateTable("User").set(userChanges).where("id", "=", entry.userId).execute();
-        }
-        if (skillChanges !== null) {
-          await applyParticipantSkills(trx, entry.userId, skillChanges);
-        }
-        if (targetTournamentId !== entry.tournamentId) {
-          const participantId = await entryParticipantFor(trx, entry, targetTournamentId, entry.userId, app.now().toISOString());
-          if (participantId !== entry.eventParticipantId) entryChanges.eventParticipantId = participantId;
-        }
-        if (Object.keys(entryChanges).length > 0) {
-          await trx.updateTable("Entry").set(entryChanges).where("id", "=", id).execute();
-        }
       });
     }
     return requireEntryApi(database, id);
