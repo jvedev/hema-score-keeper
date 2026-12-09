@@ -30,6 +30,16 @@
 5. `GET /api/v1/events` hides DRAFT events from anyone who is not an admin of that Event, and hides ARCHIVED events unless `?includeArchived=true`. The public event page itself is phase 4.
 6. Spec 3.4's "a later withdrawal marks them withdrawn in their remaining bouts" needs the `WITHDRAWN` registration status of the event participant, so it moves to phase 2. Phase 1 only keeps fought matches fixed (Task 6). The check-in desk and gear checker roles are phase 3.
 
+7. *(User decision 2026-12-09.)* The Event has a **start time** and an **end time** (`startTimeMinutes`,
+   `endTimeMinutes`, minutes after midnight). One source: the planner's start is the Event's start time
+   (`EventSchedule.startTimeMinutes` is removed; slots count from `Event.startTimeMinutes`, default 540 = 09:00).
+   The end time is optional (NULL = open end); the go-live checklist warns (`scheduleOverrunsEnd`) when the time
+   slots end after it. End must be after start (400).
+8. *(User decision 2026-12-09.)* Every schedule starts with a **check-in time slot**: created with the schedule,
+   order 0, 30 minutes, label "Check-in", marked `isCheckIn`; its duration and label can change, it cannot be
+   deleted or moved, and no scheduled phase may use it (409 `CHECK_IN_SLOT`). Fighting starts after it. Assigning
+   check-in desk and gear checker volunteers to it is phase 4.
+
 ## Review Focus
 
 1. **Two admins press "Go live" at once**: the second call must get 409 `TRANSITION_NOT_ALLOWED`, not a second activation (status check and update inside one transaction). Test in Task 3.
@@ -67,6 +77,30 @@
 - [ ] **Step 4: Run** the test file → PASS; then `npm run test --workspace @hema/backend` (only the 4 known pre-existing failures may remain: live-store ×2, live-bouts, display-data) and `npm run typecheck`.
 - [ ] **Step 5: Reset the dev database** (`npm run backend:db:reset` with the backend stopped) and commit: `feat(backend): add event date, venue and lifecycle status`.
 
+### Task 1b: Event start and end time; the default check-in slot
+
+**Files:**
+- Modify: `apps/backend/src/schema.ts` (`Event` gets `"startTimeMinutes" INTEGER NOT NULL DEFAULT 540` and
+  `"endTimeMinutes" INTEGER` with range checks 0–1439; `EventSchedule.startTimeMinutes` removed;
+  `ScheduleTimeSlot` gets `"isCheckIn" INTEGER NOT NULL DEFAULT 0`), `apps/backend/src/db.ts`
+- Modify: every reader of `EventSchedule.startTimeMinutes` (`grep -rn startTimeMinutes apps/backend/src packages`,
+  15 places in source: schedule read model, live projection, displays, planner UI, client) to read the Event's
+  start time; the planner's "start time" field edits the Event.
+- Modify: schedule creation (the route/helper that inserts `EventSchedule`) to insert the check-in slot;
+  slot delete/reorder routes refuse the check-in slot; scheduled-phase create/update refuse it
+  (`CHECK_IN_SLOT`, like the existing break check in `live/database-mode.ts:125`).
+- Modify: `apps/backend/scripts/seed-database.mjs` (seeded schedule gets the check-in slot first)
+- Modify: `packages/event-admin-api/src/index.ts`, the planner UI (check-in slot shown first, no delete/move,
+  no phases), i18n en/nl
+- Test: `apps/backend/test/event-lifecycle.test.ts`, the schedule tests, planner UI tests
+
+- [ ] **Step 1: Write failing tests**: PATCH event `{startTimeMinutes: 510, endTimeMinutes: 1080}` → stored and the
+  schedule's first slot starts at 08:30; end before start → 400; a new schedule has exactly one check-in slot at
+  order 0 (30 min, `isCheckIn: true`); deleting or moving it → 409 `CHECK_IN_SLOT`; a scheduled phase on it →
+  409 `CHECK_IN_SLOT`; the go-live checklist reports `scheduleOverrunsEnd` when the slots end after `endTimeMinutes`.
+- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; full backend and UI suites; typecheck.
+- [ ] **Step 5: Commit** `feat(backend): event start and end time and a default check-in slot`.
+
 ### Task 2: Event admins manage every tournament of their Event
 
 **Files:**
@@ -102,7 +136,7 @@
   - `export class EventTransitionError extends Error { constructor(readonly reason: EventTransitionReason, message: string) }` with `EventTransitionReason = "TRANSITION_NOT_ALLOWED" | "PLACE_AND_DATE_REQUIRED" | "NO_SCHEDULED_PHASE" | "BOUTS_STARTED" | "BOUT_RUNNING"`
   - `export function transitionEvent(status: EventStatus, action: EventAction, facts: EventFacts): EventStatus`
   - `export function allowedEventActions(status: EventStatus, facts: EventFacts): EventAction[]`
-- Produces in `event-facts.ts`: `loadEventFacts(executor: DbExecutor, eventId: string): Promise<EventFacts>`; `loadGoLiveChecklist(executor, eventId): Promise<GoLiveChecklist>` with `interface GoLiveChecklist { tournamentsWithoutFighters: {id: string; name: string}[]; unscheduledStages: {tournamentId: string; tournamentName: string; stageId: string; stageName: string}[]; understaffedPhases: {scheduledPhaseId: string; tournamentName: string; stageName: string; arenaName: string; startTime: string; role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"; assigned: number; required: number}[]; scheduledPhaseCount: number }`. A role counts the phase's `ScheduledAssignment` rows with that role.
+- Produces in `event-facts.ts`: `loadEventFacts(executor: DbExecutor, eventId: string): Promise<EventFacts>`; `loadGoLiveChecklist(executor, eventId): Promise<GoLiveChecklist>` with `interface GoLiveChecklist { tournamentsWithoutFighters: {id: string; name: string}[]; unscheduledStages: {tournamentId: string; tournamentName: string; stageId: string; stageName: string}[]; scheduleOverrunsEnd: boolean; understaffedPhases: {scheduledPhaseId: string; tournamentName: string; stageName: string; arenaName: string; startTime: string; role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"; assigned: number; required: number}[]; scheduledPhaseCount: number }`. A role counts the phase's `ScheduledAssignment` rows with that role.
 - Produces routes: `GET /api/v1/events/:id/go-live-checklist` (EventAdmin) → `GoLiveChecklist`; `POST /api/v1/events/:id/transitions` (EventAdmin) body `{action: EventAction, reason?: string}` → `ApiEvent`. `ApiEvent.allowedActions: EventAction[]` (detail route only; `[]` in the list).
 - Produces in `database-mode.ts`: `activateDatabaseTournament(executor, sourceTournamentId, userId, now, options?: { allowEmpty?: boolean })`; with `allowEmpty` the "Schedule at least one tournament phase" 409 is skipped and the projection is empty.
 
@@ -238,6 +272,7 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   is driven by the Event); the end time is the planned closing time and the go-live checklist warns when the time
   slots run past it. Also requested: every schedule starts with a default **check-in** time slot (from the Event's
   start time) to which volunteers can be assigned, in particular check-in desk and gear checker volunteers.
-  Open question: does that slot and its volunteer assignment land in phase 1, or partly with the check-in desk
-  (phase 4, where those roles get their rights)? Remaining review after that: decisions 3–6.
+  Decided (A): phase 1 creates the check-in slot (Task 1b); the check-in desk and gear checker roles, their
+  Event-level assignment to that slot and their rights come with the check-in desk (phase 4).
+  Remaining review: decisions 3–6.
 - Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.

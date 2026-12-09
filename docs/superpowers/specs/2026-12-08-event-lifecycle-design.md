@@ -33,6 +33,11 @@ optional gear check, a final ranking per tournament, and a public event page.
   an **address**, both free text. The public page turns the address into a map link.
   Publishing an Event (DRAFT → PLANNED) requires all three: date, venue name and address
   (user decision 2026-12-09); from PLANNED on they cannot be cleared.
+- An Event has a **start time** and an optional **end time** (user decision 2026-12-09). The start time is
+  also the start of the Event planning (one source). Every planning starts with a **check-in time slot**
+  from the start time; fighting begins after it. Check-in desk and gear checker volunteers are assigned
+  to that slot when the check-in desk is built (phase 4). The go-live checklist warns when the programme
+  runs past the end time. The checklist only warns; only "no scheduled phase at all" blocks going live.
 - An Event has an explicit **status**; nothing about it is derived from its tournaments.
 
 ### 3.2 Lifecycle
