@@ -149,5 +149,17 @@
 
 ## Status / next
 
-- 2026-12-08: plan written, awaiting the user's review. Not started.
-- Next: user reviews this plan (especially "Decisions made in this plan") and picks an execution approach; then implement before phase 1 (`2026-12-08-event-lifecycle-phase-1.md`). The bracket ring placement browser acceptance (:5180) is still open.
+- 2026-12-08: plan written; user chose native (inline) execution on `master`.
+- 2026-12-09: Tasks 1–4 done and committed: `77d6fc4` (ranking: entry-seed seeding, stored draw), `0f8e0bc`
+  (bracket settings on the ELIMINATION stage, final stages follow them, structure locked once started; schema
+  version 9), `bf62339` (elimination-only brackets), `dae559c` (structure at tournament creation). Backend suite:
+  only the 4 known pre-existing failures (live-store ×2, live-bouts, display-data).
+- Rulings made during execution (also in the local ledger):
+  - a new ELIMINATION stage defaults to separate final stages (spec default); stages with NULL columns fall back to
+    `DEFAULT_BRACKET_SETTINGS` (separate finals off);
+  - an ELIMINATION stage in a tournament without pools defaults to by-entry-seed + standard;
+  - the client keeps the ruleset `bracket` type until Task 5 removes the ruleset-view section;
+  - `@hema/ranking` must be built (`npm run build --workspace @hema/ranking`) before backend tests see new exports.
+- Open: the dev database still has schema version 8, so the backend refuses to start until
+  `npm run backend:db:reset` (the user is asked first; the reset makes a backup).
+- Next: Task 5 (UI), Task 6 (docs), then the final whole-branch review.
