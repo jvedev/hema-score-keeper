@@ -24,7 +24,7 @@
 ## Decisions made in this plan (not in the spec; confirm during review)
 
 1. "Place" = `venueName` + `address`. `PUBLISH` (DRAFT → PLANNED) requires `date`, `venueName` **and** `address` (user decision 2026-12-09). Once PLANNED or later, none of the three can be cleared.
-2. The pre-flight checklist (spec 3.3, amended): tournaments without fighters, stages without a scheduled phase, and scheduled phases below the Event's minimum per role. No ring-device item: rings are created on demand. "Everyone checked in" comes with the check-in desk (phase 4). Hard requirement: at least one scheduled phase in the Event.
+2. *(Confirmed 2026-12-09: warnings only.)* The pre-flight checklist (spec 3.3, amended): tournaments without fighters, stages without a scheduled phase, and scheduled phases below the Event's minimum per role. No ring-device item: rings are created on demand. "Everyone checked in" comes with the check-in desk (phase 4). Hard requirement: at least one scheduled phase in the Event.
 3. GO_LIVE creates live scoring for **every** tournament of the Event, including ones without planning (they get an empty projection). A tournament created while the Event is LIVE is activated on creation.
 4. LIVE → CHECK_IN removes the Event's `LiveTournament` rows (their `LiveBout`s cascade; `LiveRing.tournamentId` becomes NULL, so ring links and tokens survive).
 5. `GET /api/v1/events` hides DRAFT events from anyone who is not an admin of that Event, and hides ARCHIVED events unless `?includeArchived=true`. The public event page itself is phase 4.
@@ -232,5 +232,8 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
 - 2026-12-08: amended for the go-live checklist (all stages scheduled, minimum officials per role) and the dependency on phase 0.
 - 2026-12-09: phase 0 is done. Review with the user started: minimum officials default to JUDGE 1, JURY 1, TABLE 1,
   FACILITATOR 0; decision 1 → date, venue name and address are all required to publish. Schema version is 10
-  (phase 0 used 9); Task 8 also updates `openapi.json`. Remaining review: decisions 2–6.
+  (phase 0 used 9); Task 8 also updates `openapi.json`. Decision 2 confirmed: the checklist only warns (the admin confirms
+  explicitly); only "no scheduled phase at all" blocks GO_LIVE. New request: the Event gets a start and end time
+  (open question: how they relate to the planner's `EventSchedule.startTimeMinutes`). Remaining review: that
+  question, then decisions 3–6.
 - Next (old): then user reviews this plan (especially "Decisions made in this plan") and picks an execution approach. Before starting, the bracket ring placement browser acceptance (:5180) is still open.
