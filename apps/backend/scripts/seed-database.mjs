@@ -327,7 +327,8 @@ export function seedDatabase(database, backendTables) {
         insertScheduledAssignment.run(crypto.randomUUID(), ids.phase2, users[i].id, "FIGHTER");
       }
 
-      insertRound.run(ids.round, ids.poolStage, 0);
+      // Pool round N belongs to the time slot with order N; slot 0 is the check-in slot, so the pools are round 1.
+      insertRound.run(ids.round, ids.poolStage, 1);
 
       const pool1MatchResults = [
         { iA: 0, iB: 1, scoreA: 5, scoreB: 2, winner: 0, exchanges: [{ scoreA: 2, scoreB: 0 }, { scoreA: 5, scoreB: 2 }] },

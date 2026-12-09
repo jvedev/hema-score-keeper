@@ -141,8 +141,8 @@ planner start), minimum officials per role, a fixed check-in slot that opens eve
 events (`EVENT_READ_ONLY`), fought matches fixed while live (`ALREADY_FOUGHT`), and per-tournament live activation
 removed (all tournaments go live with the Event). Event-admin shows status, actions, dialogs and a Details section; the
 events list shows status badges and hides archived events unless "Show archived". Schema version 10. Manual and OpenAPI
-updated. **Open:** the dev database is still on schema 9 — `npm run backend:db:reset` + `npm run dev:restart` and the
-browser check need the user's permission; see the plan's Status / next for the final review and resume step.
+updated. Final review fixes are in; the dev database is on schema 10 and the browser check passed.
+**Next:** plan phase 2 (participants, withdrawal) and review it with the user before building.
 
 ## Previous resume point (2026-12-09, phase 0 tournament structure built):
 

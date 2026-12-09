@@ -583,3 +583,10 @@ dialog::backdrop {
   margin: 0;
   color: var(--admin-muted);
 }
+
+.modal button:disabled,
+.transition-btn:disabled,
+.event-details-form > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

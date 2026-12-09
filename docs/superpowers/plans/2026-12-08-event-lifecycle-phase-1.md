@@ -306,3 +306,11 @@ Any other pair → `TRANSITION_NOT_ALLOWED`.
   still readable by id via `GET /events/:id` (phase 5, public page); minors in the final report. Backend: only the 4
   known failures; UI 514/514. **Next:** the user's permission for `npm run backend:db:reset` (schema 10) +
   `npm run dev:restart`, then the Task 7 step 5 browser check.
+- 2026-12-09: with the user's permission the dev database was reset to schema 10 and the services restarted. Browser
+  check (:5182) passed: events list badge, date/venue and Show archived (`?includeArchived=true`); Event page status
+  and actions; Details save (Table minimum 2 shows up in the checklist); Open check-in → go-live checklist (09:30
+  after check-in) → Live (Back to check-in correctly absent: the seed has fought matches) → Finish → Reopen with a
+  reason → Live; planner shows the fixed Check-in slot. Found and fixed: the seed still put the pools in round 0, so GO_LIVE
+  failed on the seeded event (new `test/seed-database.test.ts`, RED→GREEN); disabled dialog buttons now look disabled.
+  Not checked in the browser: typing an end time (covered by the UI test). **Phase 1 is done. Next:** phase 2 of the
+  event lifecycle spec (participants, withdrawal) — write its plan and review it with the user first.
