@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bearer, createTestContext, insertEventAdmin, insertUser, type TestContext, type TestUser } from "./helpers.js";
+import { createLiveTournament } from "./live-fixtures.js";
 
 describe("Event-admin tournament administrators", () => {
   let ctx: TestContext;
@@ -152,4 +153,43 @@ describe("Event-admin tournament administrators", () => {
     });
     expect(candidates.statusCode).toBe(403);
   });
+
+  describe("Event admins (plan phase 1, task 2)", () => {
+    it("lets an Event admin who did not create a tournament manage it", async () => {
+      const tournamentId = await createTournament();
+      const eventAdmin = await insertUser(ctx.database, { id: "event-admin", role: "USER", name: "Event admin" });
+      await insertEventAdmin(ctx.database, { eventId: "event", userId: eventAdmin.id });
+      const fighter = await insertUser(ctx.database, { id: "fighter", role: "USER", name: "Fighter" });
+      const entries = await ctx.app.inject({ method: "GET", url: `/api/v1/tournaments/${tournamentId}/admins`, headers: bearer(eventAdmin) });
+      expect(entries.statusCode, entries.body).toBe(200);
+      const added = await ctx.app.inject({
+        method: "POST", url: "/api/v1/entries", headers: bearer(eventAdmin), payload: { tournamentId, userId: fighter.id, kind: "FIGHTER" },
+      });
+      expect(added.statusCode, added.body).toBe(200);
+      const stage = (await ctx.database.selectFrom("Stage").select("id").where("tournamentId", "=", tournamentId).where("type", "=", "POOL").executeTakeFirstOrThrow()).id;
+      const patched = await ctx.app.inject({ method: "PATCH", url: `/api/v1/stages/${stage}`, headers: bearer(eventAdmin), payload: { name: "Morning pools" } });
+      expect(patched.statusCode, patched.body).toBe(200);
+    });
+
+    it("still refuses an admin of another Event", async () => {
+      const tournamentId = await createTournament();
+      const outsider = await insertUser(ctx.database, { id: "outsider-admin", role: "USER", name: "Outsider" });
+      await ctx.database.insertInto("Event").values({ id: "event-2", eventName: "Other day", rulesetId: null, allFightersAreVolunteers: 0 }).execute();
+      await insertEventAdmin(ctx.database, { eventId: "event-2", userId: outsider.id });
+      const entries = await ctx.app.inject({ method: "GET", url: `/api/v1/tournaments/${tournamentId}/admins`, headers: bearer(outsider) });
+      expect(entries.statusCode).toBe(403);
+    });
+
+    it("lets an Event admin score on a ring without a scheduled assignment", async () => {
+      const keeper = await insertUser(ctx.database, { id: "keeper", role: "USER", name: "Keeper" });
+      const left = await insertUser(ctx.database, { id: "left", role: "USER", name: "Left" });
+      const right = await insertUser(ctx.database, { id: "right", role: "USER", name: "Right" });
+      const fixture = await createLiveTournament(ctx, { admin: keeper, rings: [{ key: "a", name: "Red" }], bouts: [{ key: "b1", ring: "a", left, right }] });
+      const eventAdmin = await insertUser(ctx.database, { id: "fixture-event-admin", role: "USER", name: "Event admin" });
+      await insertEventAdmin(ctx.database, { eventId: "fixture-event", userId: eventAdmin.id });
+      const bouts = await ctx.app.inject({ method: "GET", url: `/api/v1/live-rings/${fixture.ringId("a")}/bouts`, headers: bearer(eventAdmin) });
+      expect(bouts.statusCode, bouts.body).toBe(200);
+    });
+  });
 });
+

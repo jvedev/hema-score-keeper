@@ -110,7 +110,7 @@ describe("Event administrators", () => {
     expect(added.json().admins).toHaveLength(2);
   });
 
-  it("keeps Event and Tournament administrator permissions separate", async () => {
+  it("lets an Event admin manage its tournaments, but not a tournament admin the Event", async () => {
     await ctx.database.insertInto("Event").values({
       id: "event",
       eventName: "Event",
@@ -196,9 +196,10 @@ describe("Event administrators", () => {
       method: "PATCH",
       url: "/api/v1/tournaments/tournament",
       headers: bearer(creator),
-      payload: { name: "Unauthorized edit" },
+      payload: { name: "Edited by the Event admin" },
     });
-    expect(eventAdminEditingTournament.statusCode).toBe(403);
+    // Spec 2026-12-08 section 3.5: an Event admin manages every tournament of the Event.
+    expect(eventAdminEditingTournament.statusCode).toBe(200);
 
     const tournamentAdminEditingEvent = await ctx.app.inject({
       method: "PATCH",

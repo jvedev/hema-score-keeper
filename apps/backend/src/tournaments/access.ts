@@ -1,6 +1,7 @@
 import type { DbExecutor } from "../db.js";
 import type { AccessUser } from "../access-user.js";
 import { HttpError } from "../http.js";
+import { isEventAdmin } from "../events/access.js";
 
 export async function isEventTournamentAdmin(
   executor: DbExecutor,
@@ -16,7 +17,12 @@ export async function isEventTournamentAdmin(
     .where("tournamentId", "=", tournamentId)
     .where("userId", "=", user.id)
     .executeTakeFirst();
-  return membership !== undefined;
+  if (membership !== undefined) {
+    return true;
+  }
+  // An Event admin manages every tournament of the Event (spec 2026-12-08 section 3.5).
+  const tournament = await executor.selectFrom("Tournament").select("eventId").where("id", "=", tournamentId).executeTakeFirst();
+  return tournament !== undefined && (await isEventAdmin(executor, tournament.eventId, user));
 }
 
 export async function requireEventTournamentAdmin(
