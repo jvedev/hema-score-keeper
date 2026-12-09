@@ -142,7 +142,7 @@ events (`EVENT_READ_ONLY`), fought matches fixed while live (`ALREADY_FOUGHT`), 
 removed (all tournaments go live with the Event). Event-admin shows status, actions, dialogs and a Details section; the
 events list shows status badges and hides archived events unless "Show archived". Schema version 10. Manual and OpenAPI
 updated. Final review fixes are in; the dev database is on schema 10 and the browser check passed.
-**Next:** phase 2 plan written 2026-12-09: [`plans/2026-12-09-event-lifecycle-phase-2.md`](plans/2026-12-09-event-lifecycle-phase-2.md) (event participants, volunteering, skills, withdrawal). Waiting for the user's review of its 12 decisions (Decision 1, what withdrawal does to remaining bouts, first); build nothing before that.
+**Next:** phase 2 plan written 2026-12-09: [`plans/2026-12-09-event-lifecycle-phase-2.md`](plans/2026-12-09-event-lifecycle-phase-2.md) (event participants, volunteering, skills, withdrawal). Decision 1 (withdrawal voids remaining pool bouts, walkover in elimination) confirmed 2026-12-09; waiting for the review of decisions 2–12; build nothing before that.
 
 ## Previous resume point (2026-12-09, phase 0 tournament structure built):
 

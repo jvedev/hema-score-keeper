@@ -24,7 +24,7 @@
 
 ## Decisions made in this plan (not in the spec; confirm during review)
 
-1. **What a withdrawal does to the remaining bouts** (spec 3.4 says only "marks them withdrawn"): a match is marked with `withdrawnEntryId`. In a **pool** the marked match is void: it is not fought, does not count in the standings, and counts as finished for "pool complete". In an **elimination** stage the opponent wins by walkover (`winnerEntryId` = opponent, no scores) and the bracket advances. A match with both fighters withdrawn: void in a pool; in elimination the bracket slot gets a bye-like empty winner (`winnerEntryId` NULL, advance nobody).
+1. *(Confirmed 2026-12-09.)* **What a withdrawal does to the remaining bouts** (spec 3.4 says only "marks them withdrawn"): a match is marked with `withdrawnEntryId`. In a **pool** the marked match is void: it is not fought, does not count in the standings, and counts as finished for "pool complete". In an **elimination** stage the opponent wins by walkover (`winnerEntryId` = opponent, no scores) and the bracket advances. A match with both fighters withdrawn: void in a pool; in elimination the bracket slot gets a bye-like empty winner (`winnerEntryId` NULL, advance nobody).
 2. **Withdrawal is Event-wide** (status lives on the event participant): it applies to all of the person's tournaments and volunteer assignments. Taking someone out of one tournament stays "delete the entry" (allowed while they have not fought, as today).
 3. **Before anything is fought**, withdrawing removes the person's `ScheduledAssignment` rows in phases that have not started (pool places and official duties); the pool's matches regenerate through `syncStageArtifacts`. Their entries stay (so the record shows what they had registered for) but are ignored by pool assignment, elimination seeding and the go-live checklist's fighter count.
 4. **A running bout blocks withdrawal** (409 `BOUT_RUNNING`): the table finishes or corrects it first.
@@ -231,4 +231,4 @@ Page content: a table with name, club, status badge (`REGISTERED`/`CONFIRMED`/`W
 
 ## Status / next
 
-Not started. Plan written 2026-12-09; awaiting the user's review of the decisions above (Decision 1 first).
+Not started. Plan written 2026-12-09; Decision 1 confirmed by the user the same day. Awaiting the review of decisions 2–12.
