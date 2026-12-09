@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { requireLiveTournamentWritable } from "../events/event-guards.js";
 import type { FastifyInstance } from "fastify";
 import type { Kysely, Selectable } from "kysely";
 import { requirePathParam } from "../access-user.js";
@@ -214,6 +215,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     const boutId = requirePathParam(request, "id");
     return database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+      await requireLiveTournamentWritable(trx, bout.tournamentId);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       await requireKeeper(trx, request, bout.ringId);
       if (bout.status === "DONE") throw new HttpError(409, "This bout is finished.");
@@ -236,6 +239,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       try {
         const result = await database.transaction().execute(async (trx) => {
           const bout = await getBout(trx, boutId);
+          // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+          await requireLiveTournamentWritable(trx, bout.tournamentId);
           await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
           const keeper = await checkRingToken(trx, request, bout.ringId);
           // A resend of an exchange we already stored returns it, whatever the bout's state is now, and even from a
@@ -311,6 +316,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     const expectedExchangeId = body.expectedExchangeId;
     return database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+      await requireLiveTournamentWritable(trx, bout.tournamentId);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       // Unlike an exchange resend, an undo retry needs the active keeper: the undo may have been done by another device.
       await requireKeeper(trx, request, bout.ringId);
@@ -354,6 +361,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     const boutId = requirePathParam(request, "id");
     return database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+      await requireLiveTournamentWritable(trx, bout.tournamentId);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       await requireKeeper(trx, request, bout.ringId);
       if (bout.status !== "DONE") {
@@ -379,6 +388,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     const active = body.active;
     return database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+      await requireLiveTournamentWritable(trx, bout.tournamentId);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       await requireKeeper(trx, request, bout.ringId);
       if (active) {
@@ -410,6 +421,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
 
     return database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+      await requireLiveTournamentWritable(trx, bout.tournamentId);
       const tournament = await trx.selectFrom("LiveTournament")
         .select("sourceTournamentId")
         .where("id", "=", bout.tournamentId)
@@ -435,6 +448,8 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
     const input = parseClockInput(request.body);
     return database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
+      await requireLiveTournamentWritable(trx, bout.tournamentId);
       await requireLiveRingAccess(trx, bout.ringId, user, bout.scheduledPhaseId);
       await requireKeeper(trx, request, bout.ringId);
       const now = app.now().toISOString();

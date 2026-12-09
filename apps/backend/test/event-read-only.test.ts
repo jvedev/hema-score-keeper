@@ -59,3 +59,73 @@ describe.each(["FINISHED", "ARCHIVED"] as const)("a %s event is read-only", (sta
     expect((await ctx.app.inject({ method: "POST", url: `/api/v1/events/${EVENT_ID}/transitions`, headers: bearer(admin), payload: { action } })).statusCode).toBe(200);
   });
 });
+
+/** Review focus 2: after FINISH nothing on a ring changes, until the Event is reopened. */
+describe("live scoring on a finished event", () => {
+  const RING_TOKEN = "ring-token-finished";
+  const DEVICE_ID = "device-finished";
+  let ctx: TestContext;
+  let admin: TestUser;
+  let scorer: TestUser;
+  let live: LiveFixture;
+
+  beforeEach(async () => {
+    ctx = await createTestContext();
+    admin = await insertUser(ctx.database, { id: "admin", role: "USER" });
+    scorer = await insertUser(ctx.database, { id: "scorer", role: "USER" });
+    const left = await insertUser(ctx.database, { id: "left", role: "USER" });
+    const right = await insertUser(ctx.database, { id: "right", role: "USER" });
+    live = await createLiveTournament(ctx, {
+      admin,
+      rings: [{ key: "a", name: "Ring A", keeperToken: RING_TOKEN }],
+      bouts: [{ key: "done", ring: "a", left, right }, { key: "next", ring: "a", left: right, right: left }],
+      scorers: [scorer],
+    });
+    expect((await ctx.app.inject({ method: "POST", url: `/api/v1/live-rings/by-token/${RING_TOKEN}/claim`, payload: { deviceId: DEVICE_ID }, headers: bearer(scorer) })).statusCode).toBe(200);
+    expect((await keeper(`/api/v1/live-bouts/${live.boutId("done")}/start`)).statusCode).toBe(200);
+    expect((await keeper(`/api/v1/live-bouts/${live.boutId("done")}/exchanges`, { clientExchangeId: "e1", kind: "EXCHANGE", leftPoints: 1, rightPoints: 0 })).statusCode).toBe(200);
+    expect((await keeper(`/api/v1/live-bouts/${live.boutId("done")}/finish`)).statusCode).toBe(200);
+    await ctx.database.updateTable("Event").set({ date: "2027-04-10", venueName: "Hall", address: "Street 1" }).where("id", "=", EVENT_ID).execute();
+    const finished = await ctx.app.inject({ method: "POST", url: `/api/v1/events/${EVENT_ID}/transitions`, headers: bearer(admin), payload: { action: "FINISH" } });
+    expect(finished.statusCode, finished.body).toBe(200);
+  });
+
+  afterEach(async () => {
+    await ctx.app.close();
+  });
+
+  function keeper(url: string, payload?: unknown) {
+    return ctx.app.inject({ method: "POST", url, payload: payload as object | undefined, headers: { ...bearer(scorer), "x-ring-token": RING_TOKEN, "x-device-id": DEVICE_ID } });
+  }
+
+  const correction = () => ctx.app.inject({
+    method: "POST",
+    url: `/api/v1/live-bouts/${live.boutId("done")}/correction`,
+    headers: bearer(admin),
+    payload: { exchanges: [{ clientExchangeId: "c1", kind: "EXCHANGE", leftPoints: 0, rightPoints: 2 }] },
+  });
+
+  const keeperCalls: Array<[string, () => Promise<{ statusCode: number; body: string; json(): any }>]> = [
+    ["start a bout", () => keeper(`/api/v1/live-bouts/${live.boutId("next")}/start`)],
+    ["add an exchange", () => keeper(`/api/v1/live-bouts/${live.boutId("next")}/exchanges`, { clientExchangeId: "x", kind: "EXCHANGE", leftPoints: 1, rightPoints: 0 })],
+    ["undo", () => keeper(`/api/v1/live-bouts/${live.boutId("done")}/undo`, { expectedExchangeId: "anything" })],
+    ["finish a bout", () => keeper(`/api/v1/live-bouts/${live.boutId("next")}/finish`)],
+    ["call a timeout", () => keeper(`/api/v1/live-bouts/${live.boutId("next")}/timeout`, { active: true })],
+    ["set the clock", () => keeper(`/api/v1/live-bouts/${live.boutId("next")}/clock`, { seconds: 10, running: false })],
+    ["correct a result", correction],
+    ["claim a ring", () => ctx.app.inject({ method: "POST", url: `/api/v1/live-rings/by-token/${RING_TOKEN}/claim`, payload: { deviceId: "other-device", confirm: true }, headers: bearer(scorer) })],
+  ];
+
+  it.each(keeperCalls)("refuses: %s", async (_label, call) => {
+    const response = await call();
+    expect(response.statusCode, response.body).toBe(409);
+    expect(response.json().reason).toBe("EVENT_READ_ONLY");
+  });
+
+  it("allows the correction again after REOPEN with a reason", async () => {
+    const reopened = await ctx.app.inject({ method: "POST", url: `/api/v1/events/${EVENT_ID}/transitions`, headers: bearer(admin), payload: { action: "REOPEN", reason: "Score fix" } });
+    expect(reopened.statusCode, reopened.body).toBe(200);
+    const response = await correction();
+    expect(response.statusCode, response.body).toBe(200);
+  });
+});

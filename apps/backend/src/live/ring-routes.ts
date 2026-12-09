@@ -99,6 +99,7 @@ export function registerRingRoutes(app: FastifyInstance, database: Kysely<Backen
     return database.transaction().execute(async (trx) => {
       const ring = await ringByToken(trx, token);
       await requireLiveRingAccess(trx, ring.id, user);
+      await requireEventWritable(trx, ring.eventId);
       if (ring.activeDeviceId !== null && ring.activeDeviceId !== deviceId && !confirm) {
         const activeKeeper = await activeKeeperOf(trx, ring);
         throw new HttpError(409, "Someone else is keeping this ring; confirm to take it over.", undefined, {
