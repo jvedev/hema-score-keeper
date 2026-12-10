@@ -1,6 +1,7 @@
 import "@hema/ui/event-planner-view";
 import "@hema/ui/events-index-view";
 import "@hema/ui/event-overview-view";
+import "@hema/ui/event-participants-view";
 import "@hema/ui/tournament-workspace-view";
 import "@hema/ui/ruleset-view";
 import "@hema/ui/displays-view";
@@ -11,7 +12,11 @@ import {
   withAppBase,
   setLocale,
   escapeHtml,
+  refusalMessage,
   type EventAdminRoute,
+  type EventParticipantsView,
+  type ParticipantAddDetail,
+  type ParticipantChanges,
   type EventsIndexView,
   type EventOverviewView,
   type TournamentWorkspaceView,
@@ -89,6 +94,9 @@ function renderRoute(): void {
       break;
     case "event-displays":
       renderEventDisplays(contentArea, route.eventId);
+      break;
+    case "event-participants":
+      renderEventParticipants(contentArea, route.eventId);
       break;
     case "not-found":
       renderNotFound(contentArea, route.path);
@@ -217,6 +225,16 @@ function renderBreadcrumbs(bar: HTMLElement, route: EventAdminRoute, isDutch: bo
       <span>/</span>
       <span>${isDutch ? "Schermen" : "Displays"}</span>
     `;
+  } else if (route.kind === "event-participants") {
+    const eventName = activeEvent?.id === route.eventId ? activeEvent.eventName : (isDutch ? "Evenement" : "Event");
+    const eventUrl = withAppBase(`/events/${encodeURIComponent(route.eventId)}`, baseUrl);
+    bar.innerHTML = `
+      <a href="${eventsUrl}" data-route>${eventsLabel}</a>
+      <span>/</span>
+      <a href="${eventUrl}" data-route>${escapeHtml(eventName)}</a>
+      <span>/</span>
+      <span>${isDutch ? "Deelnemers" : "Participants"}</span>
+    `;
   } else if (route.kind === "event-rulesets") {
     const eventName = activeEvent?.id === route.eventId ? activeEvent.eventName : (isDutch ? "Evenement" : "Event");
     const eventUrl = withAppBase(`/events/${encodeURIComponent(route.eventId)}`, baseUrl);
@@ -311,6 +329,10 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
 
     view.addEventListener("planning-requested", () => {
       navigateTo({ kind: "event-planning", eventId });
+    });
+
+    view.addEventListener("participants-requested", () => {
+      navigateTo({ kind: "event-participants", eventId });
     });
 
     view.addEventListener("rulesets-requested", () => {
@@ -493,6 +515,81 @@ function renderEventRulesets(container: HTMLElement, eventId: string): void {
       })
       .catch(() => undefined);
   }
+}
+
+/**
+ * The Event's participants page. Status changes (withdraw, undo, remove) are for Event admins only; the page learns
+ * whether the signed-in user is one from `GET /events/:id/admins`, which only an Event admin (or system admin) may read.
+ */
+function renderEventParticipants(container: HTMLElement, eventId: string): void {
+  // A fresh element per visit, so its listeners always belong to this Event and this rights check.
+  const activeView = document.createElement("event-participants-view") as EventParticipantsView;
+  container.replaceChildren(activeView);
+  let canChangeStatus = false;
+
+  const reload = async (): Promise<void> => {
+    const event = await api.getEvent(eventId);
+    activeEvent = event;
+    const participants = await api.listEventParticipants(eventId);
+    activeView.data = { event, participants, canChangeStatus };
+  };
+
+  /** Runs one change and shows the new list, or the refusal in words. */
+  const run = async (work: () => Promise<unknown>): Promise<void> => {
+    activeView.error = null;
+    try {
+      await work();
+      await reload();
+    } catch (err) {
+      activeView.error = refusalMessage(err);
+    }
+  };
+
+  activeView.addEventListener("participant-add", (e: Event) => {
+    const detail = (e as CustomEvent<ParticipantAddDetail>).detail;
+    void run(async () => {
+      // As the tournament workspace's add form: a name that is not known yet creates the person.
+      let userId = detail.userId;
+      if (!userId) {
+        userId = (await api.createUser({ username: detail.username })).id;
+        // Known from now on, so a retry after a refused add finds the person instead of creating them again.
+        activeView.people = await api.listUsers();
+      }
+      await api.addEventParticipant(eventId, { userId, isVolunteer: detail.isVolunteer, tournamentIds: detail.tournamentIds });
+    });
+  });
+  activeView.addEventListener("participant-update", (e: Event) => {
+    const { id, changes } = (e as CustomEvent<{ id: string; changes: ParticipantChanges }>).detail;
+    void run(() => api.updateEventParticipant(id, changes));
+  });
+  activeView.addEventListener("participant-withdraw", (e: Event) => {
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    void run(() => api.updateEventParticipant(id, { status: "WITHDRAWN" }));
+  });
+  activeView.addEventListener("participant-delete", (e: Event) => {
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    void run(() => api.deleteEventParticipant(id));
+  });
+
+  activeView.loading = true;
+  void Promise.all([
+    api.eventAdmins(eventId).then(() => true, () => false),
+    api.listUsers().catch(() => []),
+    api.listClubs().catch(() => []),
+  ])
+    .then(async ([isEventAdmin, people, clubs]) => {
+      canChangeStatus = isEventAdmin;
+      activeView.people = people;
+      activeView.clubs = clubs;
+      await reload();
+      activeView.loading = false;
+      const session = api.currentSession();
+      if (session) renderShell(session, { kind: "event-participants", eventId });
+    })
+    .catch((err) => {
+      activeView.loading = false;
+      activeView.error = refusalMessage(err);
+    });
 }
 
 /** Where screens open: the display app on this site, or `VITE_DISPLAY_URL` (a separate dev server). */

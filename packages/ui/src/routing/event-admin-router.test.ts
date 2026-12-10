@@ -146,6 +146,12 @@ describe("event-admin-router", () => {
       expect(formatEventAdminRoute({ kind: "event-rulesets", eventId: "e 1" }, "/event-admin/")).toBe("/event-admin/events/e%201/rulesets");
     });
 
+    it("round-trips the event participants page", () => {
+      expect(parseEventAdminRoute("/events/e1/participants")).toEqual({ kind: "event-participants", eventId: "e1" });
+      expect(formatEventAdminRoute({ kind: "event-participants", eventId: "e1" })).toBe("/events/e1/participants");
+      expect(parseEventAdminRoute("/event-admin/events/e%201/participants", "/event-admin/")).toEqual({ kind: "event-participants", eventId: "e 1" });
+    });
+
     it("formats event-planning", () => {
       expect(
         formatEventAdminRoute({ kind: "event-planning", eventId: "evt-1" }),

@@ -586,6 +586,12 @@ export interface ApiEventCompetition {
   eventId: string | null;
 }
 
+export interface ApiClub {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 export interface ApiRulesetDetail extends ApiRuleset {
   matchCount: number;
   locked: boolean;
@@ -597,6 +603,8 @@ export interface ApiClient {
   logout(): Promise<void>;
   listUsers(): Promise<ApiUser[]>;
   createUser(body: { username: string }): Promise<ApiUser>;
+  /** All clubs (public), for showing a person's club by name. */
+  listClubs(): Promise<ApiClub[]>;
   updateUser(
     id: string,
     body: {
@@ -875,6 +883,7 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
       apiSession.store(await apiSession.send<AuthResponse>("POST", "/auth/login", { username, password, rememberMe: true }, false)),
     logout: () => apiSession.logout(),
     listUsers: () => requestJson<ApiUser[]>(baseUrl, "/users"),
+    listClubs: () => requestJson<ApiClub[]>(baseUrl, "/clubs"),
     createUser: (body) => requestJson<ApiUser>(baseUrl, "/users", { method: "POST", body: { ...body, name: body.username } }),
     updateUser: (id, body) => requestJson<ApiUser>(baseUrl, `/users/${id}`, { method: "PATCH", body }),
     createSkill: (body) => requestJson<ApiSkill>(baseUrl, "/skills", { method: "POST", body }),

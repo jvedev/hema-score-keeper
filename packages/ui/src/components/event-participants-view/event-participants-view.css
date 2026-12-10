@@ -1,0 +1,404 @@
+:host {
+  /* The admin palette (packages/ui/src/styles/tokens.css), as on the event overview. */
+  --color-text: var(--admin-text);
+  --color-text-muted: var(--admin-muted);
+  --color-surface: var(--admin-surface);
+  --color-surface-subtle: var(--admin-raised);
+  --color-border: var(--admin-line);
+  --color-badge-bg: var(--admin-raised);
+  --color-primary: var(--admin-primary-bg);
+  display: block;
+  font-family: inherit;
+  color: var(--color-text, var(--admin-text));
+  padding: 1.5rem;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.participants-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-border, var(--admin-line));
+}
+
+.participants-header h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 0.25rem;
+}
+
+.participants-event {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted, var(--admin-muted));
+}
+
+.participants-error {
+  color: var(--admin-danger, #b91c1c);
+  font-weight: 600;
+}
+
+.participants-loading,
+.empty-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--admin-muted);
+}
+
+.muted {
+  color: var(--color-text-muted, var(--admin-muted));
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Filters: one segmented row. */
+.participant-filters {
+  display: inline-flex;
+  border: 1px solid var(--color-border, var(--admin-line));
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+
+.filter-btn {
+  background: var(--color-surface, var(--admin-surface));
+  color: var(--color-text, var(--admin-text));
+  border: none;
+  border-right: 1px solid var(--color-border, var(--admin-line));
+  padding: 0.4rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-btn:last-child {
+  border-right: none;
+}
+
+.filter-btn.active {
+  background: var(--color-primary, var(--admin-primary-bg));
+  color: var(--admin-primary-text);
+}
+
+.filter-count {
+  font-weight: 400;
+  opacity: 0.75;
+  margin-left: 0.25rem;
+}
+
+/* Table, as the tournament workspace's entries table. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.participants-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--admin-text);
+  font-size: 0.875rem;
+}
+
+.participants-table th,
+.participants-table td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--admin-line);
+}
+
+.participants-table th {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--admin-muted);
+  background: var(--admin-page);
+  white-space: nowrap;
+}
+
+.participants-table tr:hover td {
+  background: var(--admin-surface);
+}
+
+.participants-table tr.is-withdrawn td {
+  color: var(--admin-muted);
+}
+
+.participants-table tr.is-withdrawn .participant-name strong {
+  text-decoration: line-through;
+}
+
+.participant-name {
+  white-space: nowrap;
+}
+
+.participant-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.withdrawn-note {
+  font-size: 0.75rem;
+}
+
+.badge {
+  display: inline-block;
+  background: var(--color-badge-bg, var(--admin-surface));
+  padding: 0.2rem 0.45rem;
+  border-radius: 4px;
+  margin: 0 0.15rem 0.15rem 0;
+  white-space: nowrap;
+}
+
+.status-badge {
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.status-badge.status-registered {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.status-badge.status-confirmed {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.status-badge.status-withdrawn {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.participant-preferences {
+  min-width: 9rem;
+}
+
+.preference {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0.6rem 0.2rem 0;
+  white-space: nowrap;
+}
+
+.participant-skill {
+  min-width: 13rem;
+}
+
+.skill-levels {
+  margin-bottom: 0.35rem;
+}
+
+.stars {
+  color: #b45309;
+  letter-spacing: 0.05em;
+}
+
+.skill-sep {
+  margin: 0 0.25rem;
+  color: var(--admin-muted);
+}
+
+.skill-by {
+  font-size: 0.75rem;
+  color: var(--admin-muted);
+}
+
+.skill-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--admin-muted);
+}
+
+select {
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--color-border, var(--admin-line));
+  border-radius: 4px;
+  background: var(--color-surface, var(--admin-surface));
+  color: inherit;
+}
+
+.participant-actions {
+  white-space: nowrap;
+}
+
+/* Buttons, as on the event overview. */
+.btn-primary-action,
+.btn-danger-action {
+  background: var(--color-primary, var(--admin-primary-bg));
+  color: var(--admin-primary-text);
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-danger-action {
+  background: var(--admin-danger, #b91c1c);
+  color: #fff;
+}
+
+.btn-secondary-action {
+  background: var(--color-surface, var(--admin-surface));
+  color: var(--color-text, var(--admin-text));
+  border: 1px solid var(--color-border, var(--admin-line));
+  padding: 0.375rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-secondary-action:hover {
+  background: var(--color-surface-subtle, var(--admin-surface));
+}
+
+.btn-small {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.btn-warning {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.btn-link-danger {
+  background: none;
+  border: none;
+  color: var(--admin-danger, #b91c1c);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  text-decoration: underline;
+  margin-left: 0.5rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Add form. */
+.add-participant-form {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  background: var(--color-surface-subtle, var(--admin-surface));
+  border: 1px solid var(--color-border, var(--admin-line));
+  border-radius: 8px;
+}
+
+.add-person {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+  max-width: 24rem;
+}
+
+.add-person input {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--color-border, var(--admin-line));
+  border-radius: 4px;
+}
+
+.hint {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--admin-muted);
+}
+
+.add-tournaments {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.add-tournaments legend {
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+  padding: 0;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Dialogs, as on the event overview. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: var(--admin-surface, #fff);
+  border-radius: 8px;
+  padding: 1.5rem;
+  max-width: 560px;
+  width: 90%;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.modal h3 {
+  margin: 0 0 0.75rem;
+}
+
+.modal p,
+.modal li {
+  color: var(--admin-muted, #6b7280);
+}
+
+.modal p {
+  margin: 0 0 0.75rem;
+}
+
+.modal ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.modal li {
+  margin-bottom: 0.3rem;
+}
+
+.modal-field {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}

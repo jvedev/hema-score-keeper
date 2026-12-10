@@ -28,6 +28,10 @@
       "types": "./src/components/event-overview-view/event-overview-view.ts",
       "default": "./src/components/event-overview-view/event-overview-view.ts"
     },
+    "./event-participants-view": {
+      "types": "./src/components/event-participants-view/event-participants-view.ts",
+      "default": "./src/components/event-participants-view/event-participants-view.ts"
+    },
     "./tournament-workspace-view": {
       "types": "./src/components/tournament-workspace-view/tournament-workspace-view.ts",
       "default": "./src/components/tournament-workspace-view/tournament-workspace-view.ts"

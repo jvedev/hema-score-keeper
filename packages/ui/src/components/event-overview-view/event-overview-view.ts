@@ -51,6 +51,9 @@ const KNOWN_REFUSALS = [
   "ALREADY_FOUGHT",
   "CHECK_IN_SLOT",
   "EVENT_LIVE",
+  "PARTICIPANT_EXISTS",
+  "PARTICIPANT_WITHDRAWN",
+  "WITHDRAWAL_APPLIED",
 ] as const;
 
 /** The server's refusal in words: by its reason code when there is one, else its message. */
@@ -739,6 +742,9 @@ export class EventOverviewView extends BaseComponent {
             <button type="button" class="planning-link-btn">
               ${t("events.planningLink")}
             </button>
+            <button type="button" class="planning-link-btn participants-link-btn">
+              ${t("events.participantsLink")}
+            </button>
           </div>
         </header>
         ${this.#lifecycle.error ? `<p class="transition-error" role="alert">${escapeHtml(this.#lifecycle.error)}</p>` : ""}
@@ -769,7 +775,7 @@ export class EventOverviewView extends BaseComponent {
                   <div class="cards-grid">
                     ${tournamentList
                       .map((trn) => {
-                        const fighterCount = trn.entries?.filter((e) => e.kind !== "VOLUNTEER").length ?? 0;
+                        const fighterCount = trn.entries?.filter((e) => e.participantStatus !== "WITHDRAWN").length ?? 0;
                         const stagesCount = trn.stages?.length ?? 0;
                         const participantText =
                           fighterCount === 1
@@ -961,7 +967,12 @@ export class EventOverviewView extends BaseComponent {
   }
 
   private attachEventListeners(): void {
-    const planningBtn = this.root.querySelector<HTMLButtonElement>(".planning-link-btn");
+    this.root.querySelector<HTMLButtonElement>(".participants-link-btn")?.addEventListener("click", () => {
+      if (!this.#event) return;
+      this.dispatchEvent(new CustomEvent("participants-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
+    });
+
+    const planningBtn = this.root.querySelector<HTMLButtonElement>(".planning-link-btn:not(.participants-link-btn)");
     planningBtn?.addEventListener("click", () => {
       if (!this.#event) return;
       this.dispatchEvent(

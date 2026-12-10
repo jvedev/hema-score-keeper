@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../i18n/i18n.js";
 import type { ApiEvent, ApiEventCompetition } from "@hema/event-admin-api";
-import "./event-overview-view.js";
+import { ApiError } from "@hema/event-admin-api";
+import { refusalMessage } from "./event-overview-view.js";
 import type { EventOverviewView } from "./event-overview-view.js";
 
 const mockEvent: ApiEvent = {
@@ -45,7 +46,9 @@ const mockEvent: ApiEvent = {
           id: "e1",
           tournamentId: "trn-1",
           userId: "u1",
-          kind: "FIGHTER",
+          eventParticipantId: "ep1",
+          participantStatus: "CONFIRMED",
+          isVolunteer: false,
           seed: 1,
           user: { id: "u1", username: "Fighter 1", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
         },
@@ -53,7 +56,9 @@ const mockEvent: ApiEvent = {
           id: "e2",
           tournamentId: "trn-1",
           userId: "u2",
-          kind: "FIGHTER",
+          eventParticipantId: "ep2",
+          participantStatus: "CONFIRMED",
+          isVolunteer: false,
           seed: 2,
           user: { id: "u2", username: "Fighter 2", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
         },
@@ -148,6 +153,24 @@ describe("event-overview-view", () => {
 
     $(".planning-link-btn")!.click();
     expect(planningEventId).toBe("evt-1");
+  });
+
+  it("fires participants-requested when clicking the participants button", () => {
+    let participantsEventId = "";
+    view.addEventListener("participants-requested", (e: any) => {
+      participantsEventId = e.detail.eventId;
+    });
+
+    $(".participants-link-btn")!.click();
+    expect(participantsEventId).toBe("evt-1");
+  });
+
+  it("explains the participant refusals in both languages", () => {
+    const refusal = (reason: string) => new ApiError("raw server text", 409, undefined, { error: "raw server text", reason });
+    expect(refusalMessage(refusal("WITHDRAWAL_APPLIED"))).toBe("The withdrawal has already changed matches, so it can no longer be undone.");
+    expect(refusalMessage(refusal("PARTICIPANT_EXISTS"))).toBe("This person already takes part in the event.");
+    setLocale("nl");
+    expect(refusalMessage(refusal("PARTICIPANT_WITHDRAWN"))).toContain("teruggetrokken");
   });
 
   it("renders zero-components state properly", () => {

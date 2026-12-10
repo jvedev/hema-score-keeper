@@ -52,3 +52,4 @@ export * from "./components/display-blocks/registry.js";
 export * from "./components/display-view/display-view.js";
 export * from "./components/displays-view/displays-view.js";
 export * from "./routing/event-admin-router.js";
+export * from "./components/event-participants-view/event-participants-view.js";
