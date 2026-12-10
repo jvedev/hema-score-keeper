@@ -72,6 +72,9 @@ export function seedDatabase(database, backendTables) {
   const insertEventParticipant = database.prepare(
     "INSERT INTO EventParticipant (id, eventId, userId, status, isVolunteer, judgeVolunteer, juryVolunteer, tableVolunteer, otherVolunteer, createdAt) VALUES (?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?)",
   );
+  const insertEventSkillAssessment = database.prepare(
+    "INSERT INTO EventSkillAssessment (id, eventParticipantId, skillName, skillLevel, assessedByUserId, assessedAt) VALUES (?, ?, ?, ?, ?, ?)",
+  );
   const insertEntry = database.prepare(
     "INSERT INTO Entry (id, tournamentId, userId, eventParticipantId, seed) VALUES (?, ?, ?, ?, ?)",
   );
@@ -152,6 +155,11 @@ export function seedDatabase(database, backendTables) {
       { id: crypto.randomUUID(), name: "Lotte Visser", username: "Lotte Visser", seed: 12 },
       { id: crypto.randomUUID(), name: "Maarten Smit", username: "Maarten Smit", seed: 13 },
       { id: crypto.randomUUID(), name: "Nina de Jong", username: "Nina de Jong", seed: 14 },
+    ];
+    // People who only volunteer in the main Event: no tournament entries.
+    const volunteerOnlyUsers = [
+      { id: crypto.randomUUID(), name: "Olaf Hendriks", username: "Olaf Hendriks", judge: 1, jury: 0, table: 1 },
+      { id: crypto.randomUUID(), name: "Petra Mulder", username: "Petra Mulder", judge: 0, jury: 1, table: 1 },
     ];
     const initialAdmin = {
       id: "user-jeroen",
@@ -310,6 +318,13 @@ export function seedDatabase(database, backendTables) {
           insertSkill.run(crypto.randomUUID(), user.id, skill, Math.ceil(Math.random() * 5));
         }
       }
+      for (const user of volunteerOnlyUsers) {
+        insertUser.run(user.id, ids.club, user.name, user.username, null, null, "USER", "ACTIVE", user.judge, user.jury, user.table, 0);
+        // Self-assessed levels: a fixed spread so the Participants page shows both a self level and a suggestion.
+        insertSkill.run(crypto.randomUUID(), user.id, "JUDGE", 2);
+        insertSkill.run(crypto.randomUUID(), user.id, "JURY", 3);
+        insertSkill.run(crypto.randomUUID(), user.id, "TABLE", 4);
+      }
       for (const adminId of [initialAdmin.id, "user-dev-admin"]) {
         for (const skill of volunteerSkills) {
           insertSkill.run(crypto.randomUUID(), adminId, skill, 3);
@@ -323,6 +338,41 @@ export function seedDatabase(database, backendTables) {
         const participantId = crypto.randomUUID();
         insertEventParticipant.run(participantId, ids.event, user.id, 1, 0, 0, 0, 0, createdAt);
         insertEntry.run(crypto.randomUUID(), ids.tournament, user.id, participantId, index + 1);
+      }
+
+      // Two volunteer-only participants (no entries): they help at the Event but do not fight.
+      for (const user of volunteerOnlyUsers) {
+        insertEventParticipant.run(crypto.randomUUID(), ids.event, user.id, 1, user.judge, user.jury, user.table, 0, createdAt);
+      }
+
+      // An earlier, finished Event with the same people. A few of them were assessed as judge or jury there, so the
+      // Participants page of the main Event shows suggestions the admin can adopt.
+      const earlierEventId = crypto.randomUUID();
+      insertEvent.run(earlierEventId, "HEMA Spring Open 2026", null, 0, "FINISHED", "2026-05-16", "Sporthal De Brug", "Brugweg 12, Utrecht");
+      const earlierParticipantByUser = new Map();
+      for (const user of [...users, ...volunteerOnlyUsers]) {
+        const participantId = crypto.randomUUID();
+        earlierParticipantByUser.set(user.id, participantId);
+        insertEventParticipant.run(participantId, earlierEventId, user.id, 1, 0, 0, 0, 0, "2026-05-01T09:00:00.000Z");
+      }
+      const earlierAssessments = [
+        { user: users[0], skill: "JUDGE", level: 4 },
+        { user: users[1], skill: "JUDGE", level: 3 },
+        { user: users[2], skill: "JURY", level: 2 },
+        { user: users[4], skill: "JUDGE", level: 5 },
+        { user: users[4], skill: "JURY", level: 3 },
+        { user: volunteerOnlyUsers[0], skill: "JUDGE", level: 2 },
+        { user: volunteerOnlyUsers[1], skill: "JURY", level: 4 },
+      ];
+      for (const assessment of earlierAssessments) {
+        insertEventSkillAssessment.run(
+          crypto.randomUUID(),
+          earlierParticipantByUser.get(assessment.user.id),
+          assessment.skill,
+          assessment.level,
+          initialAdmin.id,
+          "2026-05-16T17:00:00.000Z",
+        );
       }
 
       const entryRows = database.prepare("SELECT id, userId FROM Entry WHERE tournamentId = ? ORDER BY seed").all(ids.tournament);
