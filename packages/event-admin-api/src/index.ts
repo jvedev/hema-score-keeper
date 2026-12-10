@@ -781,6 +781,8 @@ export interface ApiClient {
     id: string,
     body: {
       status?: RegistrationStatus;
+      /** Renames the person (trimmed, not empty; 409 when another person has the name). */
+      username?: string;
       isVolunteer?: boolean;
       preferences?: Partial<Record<ParticipantPreferenceRole, boolean>>;
       assessedSkills?: ApiSkillLevelChange[];

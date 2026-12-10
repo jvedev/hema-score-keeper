@@ -1,5 +1,5 @@
 import type { ApiTournament } from "@hema/event-admin-api";
-import { matchPlayed } from "./stage-matches.js";
+import { matchPlayed, matchScored } from "./stage-matches.js";
 
 export interface BracketSlot {
   entryId: string | null;
@@ -59,7 +59,7 @@ export function bracketLayout(tournament: ApiTournament): BracketLayout | null {
       position,
       a: slot(match?.entryAId ?? null),
       b: slot(match?.entryBId ?? null),
-      score: played ? `${match!.scoreA}–${match!.scoreB}` : null,
+      score: match && matchScored(match) ? `${match.scoreA}–${match.scoreB}` : null,
       played,
     };
   };

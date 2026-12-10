@@ -177,7 +177,7 @@ describe("tournament-workspace-view", () => {
   it("puts the focus in the first field of the entry form when editing starts", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='tournamentId']"));
+    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='username']"));
   });
 
   it("adds fighters only: the add forms have no kind choice and no volunteer option", () => {
@@ -517,14 +517,50 @@ describe("tournament-workspace-view", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
     const form = $("form[data-form='edit-entry']")!;
-    expect(form.textContent).toContain("Fighter 1");
-    expect(form.querySelector("[name='username']")).toBeNull();
+    expect(form.querySelector<HTMLInputElement>("[name='username']")!.value).toBe("Fighter 1");
+    expect(form.querySelector<HTMLInputElement>("[name='username']")!.required).toBe(true);
     expect(form.querySelector("[name='kind']")).toBeNull();
     for (const name of ["judgeVolunteer", "juryVolunteer", "tableVolunteer", "otherVolunteer", "judgeSkill", "jurySkill"]) {
       expect(form.querySelector(`[name='${name}']`)).toBeNull();
     }
     expect(form.querySelector("[data-action='open-event-participants']")).not.toBeNull();
     expect(form.querySelector("[data-scope-note]")).not.toBeNull();
+  });
+
+  it("renames the person through their event participant, then saves the entry", async () => {
+    const renamed = structuredClone(mockEvent);
+    renamed.tournaments[0]!.entries[0]!.user = { ...renamed.tournaments[0]!.entries[0]!.user, username: "Ruler Renamed" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "p1" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(renamed.tournaments[0]!.entries[0]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(renamed), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    view.activeTab = "participants";
+    $("[data-action='edit-entry'][data-id='e1']")!.click();
+    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!;
+    name.value = "  Ruler Renamed ";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
+    await vi.waitFor(() => expect($("form[data-form='edit-entry']")).toBeNull());
+    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/event-participants\/p1$/);
+    expect(fetchMock.mock.calls[0]![1]!.method).toBe("PATCH");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ username: "Ruler Renamed" });
+    expect(String(fetchMock.mock.calls[1]![0])).toMatch(/\/entries\/e1$/);
+    expect($(".entry-row")!.textContent).toContain("Ruler Renamed");
+  });
+
+  it("keeps the typed name and shows the error when the rename is refused", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "Username taken" }), { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    view.activeTab = "participants";
+    $("[data-action='edit-entry'][data-id='e1']")!.click();
+    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!;
+    name.value = "Fighter 2";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
+    await vi.waitFor(() => expect($("[role='alert']")?.textContent).toContain("Username taken"));
+    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!.value).toBe("Fighter 2");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("shows the scope note in the editor in the chosen language", () => {

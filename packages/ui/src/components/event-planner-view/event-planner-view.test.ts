@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiEventParticipant, ApiMinimumOfficials } from "@hema/event-admin-api";
 import { installListPlannerEventsMock } from "../../../test/mocks/list-planner-events.mock.mjs";
 import { installLoadPlannerScheduleMock } from "../../../test/mocks/load-planner-schedule.mock.mjs";
@@ -270,6 +270,31 @@ describe("event-planner-view", () => {
     expect(participantCalls).toEqual(["/api/v1/events/event-1/participants"]);
   });
 
+  it("renames a fighter or volunteer on double-click through their event participant", async () => {
+    const { participantCalls, patchCalls } = installPlannerFetchMock();
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    const prompt = vi.spyOn(window, "prompt").mockReturnValueOnce("Judge Renamed").mockReturnValueOnce("Fighter Renamed");
+
+    element.shadowRoot?.querySelector('[data-mode="volunteers"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const volunteer = await waitForElement<HTMLElement>(element.shadowRoot as ShadowRoot, '.volunteer-source[data-user-id="user-1"]');
+    volunteer.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, composed: true }));
+    await expect.poll(() => patchCalls.length).toBe(1);
+    expect(patchCalls[0]).toEqual({ path: "/api/v1/event-participants/event-participant-user-1", body: { username: "Judge Renamed" } });
+    expect(prompt).toHaveBeenNthCalledWith(1, "Participant name", "judge-01");
+
+    element.shadowRoot?.querySelector('[data-mode="fighters"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const fighter = await waitForElement<HTMLElement>(element.shadowRoot as ShadowRoot, '.fighter-source[data-user-id="fighter-1-5"]');
+    fighter.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, composed: true }));
+    await expect.poll(() => patchCalls.length).toBe(2);
+    expect(patchCalls[1]).toEqual({ path: "/api/v1/event-participants/event-participant-1-5", body: { username: "Fighter Renamed" } });
+    // Each rename reloads the planner, participants included.
+    await expect.poll(() => participantCalls.length).toBeGreaterThanOrEqual(3);
+    prompt.mockRestore();
+  });
+
   it("starts the auto-assign counts at the Event's minimum officials", async () => {
     installPlannerFetchMock(false, { minimumOfficials: { JUDGE: 2, JURY: 3, TABLE: 2, FACILITATOR: 0 } });
     window.history.replaceState({}, "", "/planning?eventId=event-1");
@@ -368,10 +393,15 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
 
   const participants = options.participants ?? defaultParticipants();
   const participantCalls: string[] = [];
+  const patchCalls: Array<{ path: string; body: unknown }> = [];
 
   globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const requestUrl = new URL(request.url);
+    if (request.method === "PATCH" && requestUrl.pathname.startsWith("/api/v1/event-participants/")) {
+      patchCalls.push({ path: requestUrl.pathname, body: await request.json() });
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    }
     if (request.method === "GET" && requestUrl.pathname.endsWith("/events/event-1/participants")) {
       participantCalls.push(requestUrl.pathname);
       return new Response(JSON.stringify(participants), {
@@ -895,7 +925,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
     return listEventsFetch(request);
   };
 
-  return { eventsMock, scheduleMock, assignmentCalls, participantCalls };
+  return { eventsMock, scheduleMock, assignmentCalls, participantCalls, patchCalls };
 }
 
 async function flush(): Promise<void> {

@@ -12416,7 +12416,7 @@
       "patch": {
         "operationId": "patchEventParticipantsById",
         "summary": "Update an event participant",
-        "description": "Event admins, and admins of a tournament the participant has an entry in, may change isVolunteer, preferences and assessedSkills (this Event's assessed levels; null clears one). Only Event admins may change `status`: WITHDRAWN voids the participant's pool bouts (also in live scoring), re-seeds, walks over or replaces them in the elimination brackets and fills the places they held; moving back from WITHDRAWN undoes that. Refusals are 409 with `reason`: EVENT_READ_ONLY, BOUT_RUNNING (a bout of the participant is running), WITHDRAWAL_APPLIED (the withdrawal can no longer be undone).",
+        "description": "Event admins, and admins of a tournament the participant has an entry in, may change username, isVolunteer, preferences and assessedSkills (this Event's assessed levels; null clears one). Only Event admins may change `status`: WITHDRAWN voids the participant's pool bouts (also in live scoring), re-seeds, walks over or replaces them in the elimination brackets and fills the places they held; moving back from WITHDRAWN undoes that. Refusals are 409 with `reason`: EVENT_READ_ONLY, BOUT_RUNNING (a bout of the participant is running), WITHDRAWAL_APPLIED (the withdrawal can no longer be undone).",
         "tags": [
           "Event Participants"
         ],
@@ -12448,6 +12448,10 @@
                   },
                   "isVolunteer": {
                     "type": "boolean"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "Renames the person (their account's username; trimmed, not empty). 409 when another person has it."
                   },
                   "preferences": {
                     "type": "object",

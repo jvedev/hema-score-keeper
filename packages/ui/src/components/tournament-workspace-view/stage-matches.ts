@@ -1,8 +1,16 @@
 import type { ApiEvent, ApiMatch, ApiRound, ApiStage, ApiTournament } from "@hema/event-admin-api";
 
-/** A match is played once both scores are in; a pool draw has scores but no winner. */
-export function matchPlayed(match: Pick<ApiMatch, "scoreA" | "scoreB">): boolean {
+/** Both scores are in (a pool draw has scores but no winner). */
+export function matchScored(match: Pick<ApiMatch, "scoreA" | "scoreB">): boolean {
   return match.scoreA !== null && match.scoreB !== null;
+}
+
+/**
+ * A match is played once both scores are in, once it has a winner (a walkover has no scores), or once a fighter's
+ * withdrawal made it void (Decision 1: a void pool match counts as finished for "pool complete").
+ */
+export function matchPlayed(match: Pick<ApiMatch, "scoreA" | "scoreB" | "winnerEntryId"> & { withdrawnEntryId?: string | null }): boolean {
+  return matchScored(match) || match.winnerEntryId !== null || Boolean(match.withdrawnEntryId);
 }
 
 export type RoundStatus = "empty" | "not-started" | "in-progress" | "done";
@@ -66,9 +74,9 @@ export function stageMatchRows(event: ApiEvent, tournament: ApiTournament, stage
           left: name(match.entryAId),
           right: name(match.entryBId),
           arena: phase?.arena || (match.arenaId ? (arenas.get(match.arenaId) ?? null) : null),
-          score: played ? `${match.scoreA}–${match.scoreB}` : null,
+          score: matchScored(match) ? `${match.scoreA}–${match.scoreB}` : null,
           winner: name(match.winnerEntryId),
-          draw: played && match.winnerEntryId === null,
+          draw: matchScored(match) && match.winnerEntryId === null,
           played,
           slot: phase?.slot ?? null,
           order: match.scheduledMatch?.order ?? null,

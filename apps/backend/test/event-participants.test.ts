@@ -207,6 +207,37 @@ describe("event participants", () => {
       expect((await callAs(fighter, "PATCH", `/api/v1/event-participants/${inA.id}`, { preferences: { TABLE: false } })).status).toBe(403);
     });
 
+    it("renames the person: Event admin and a tournament admin of their tournament, not other tournament admins", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      const tournamentAdmin = await insertUser(ctx.database, { id: "tadmin", role: "USER" });
+      await ctx.database.insertInto("TournamentAdmin").values({
+        tournamentId: tournamentIds[0]!,
+        userId: tournamentAdmin.id,
+        addedByUserId: admin.id,
+        createdAt: "2026-11-19T10:00:00.000Z",
+      }).execute();
+      const inA = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds: [tournamentIds[0]] });
+      const notInA = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: other.id, tournamentIds: [tournamentIds[1]] });
+      const username = async (userId: string) =>
+        (await ctx.database.selectFrom("User").select("username").where("id", "=", userId).executeTakeFirstOrThrow()).username;
+
+      const byEventAdmin = await ok("PATCH", `/api/v1/event-participants/${inA.id}`, { username: "  Renamed Fighter  " });
+      expect(byEventAdmin.user.username).toBe("Renamed Fighter");
+      expect(await username(fighter.id)).toBe("Renamed Fighter");
+
+      const byTournamentAdmin = await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${inA.id}`, { username: "Fighter Again" });
+      expect(byTournamentAdmin.status, byTournamentAdmin.text).toBe(200);
+      expect(await username(fighter.id)).toBe("Fighter Again");
+
+      expect((await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${notInA.id}`, { username: "Nope" })).status).toBe(403);
+      expect(await username(other.id)).toBe("other");
+      expect((await call("PATCH", `/api/v1/event-participants/${inA.id}`, { username: "   " })).status).toBe(400);
+      const taken = await call("PATCH", `/api/v1/event-participants/${inA.id}`, { username: await username(other.id) });
+      expect(taken.status).toBe(409);
+      expect(taken.body.error).toContain("already taken");
+      expect(await username(fighter.id)).toBe("Fighter Again");
+    });
+
     it("event admin changes status and volunteering, and can withdraw a participant", async () => {
       const { eventId } = await createEvent();
       const added = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id });

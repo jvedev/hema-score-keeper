@@ -47,6 +47,15 @@ describe("bracket layout", () => {
     expect(layout.bronze).toMatchObject({ matchId: "br", a: { name: "D" } });
   });
 
+  it("shows a walkover (withdrawn opponent) as played, with its winner and no score", () => {
+    const walkover = { ...match("w", 0, 0, "MAIN", "a", "b"), winnerEntryId: "a", withdrawnEntryId: "b" };
+    const layout = bracketLayout(tournament([[walkover, match("f", 1, 0, "MAIN", "a", null)]]))!;
+    const cell = layout.columns[0]!.cells[0]!;
+    expect(cell.played).toBe(true);
+    expect(cell.score).toBeNull();
+    expect(cell.a.winner).toBe(true);
+  });
+
   it("keeps an empty place for a first-round bye", () => {
     const layout = bracketLayout(tournament([[match("q1", 0, 1, "MAIN", "b", "c"), match("f", 1, 0, "MAIN", "a", null)]]))!;
     expect(layout.columns[0]!.cells.map((cell) => cell.matchId)).toEqual([null, "q1"]);

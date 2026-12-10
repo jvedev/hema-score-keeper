@@ -59,6 +59,27 @@ describe("stage matches", () => {
     expect(roundStatus(round("r", 0, [match("a", { scoreA: 1, scoreB: 0 }), match("b", { scoreA: 2, scoreB: 2 })]))).toBe("done");
   });
 
+  it("counts a void match (withdrawn fighter) and a walkover as played, so a pool can be done", () => {
+    const voided = match("v", { withdrawnEntryId: "e2" });
+    const walkover = match("w", { winnerEntryId: "e1" });
+    expect(matchPlayed(voided)).toBe(true);
+    expect(matchPlayed(walkover)).toBe(true);
+    expect(roundStatus(round("r", 0, [match("a", { scoreA: 1, scoreB: 0 }), voided]))).toBe("done");
+    expect(roundStatus(round("r", 0, [voided, match("b")]))).toBe("in-progress");
+  });
+
+  it("shows a void match as played without score, winner or draw, and a walkover with its winner", () => {
+    const { event, tournament, stage } = world([
+      round("r0", 0, [
+        match("void", { roundId: "r0", withdrawnEntryId: "e2" }),
+        match("walkover", { roundId: "r0", entryAId: "e3", winnerEntryId: "e3", withdrawnEntryId: "e2" }),
+      ]),
+    ]);
+    const rows = stageMatchRows(event, tournament, stage);
+    expect(rows.find((row) => row.id === "void")).toMatchObject({ played: true, score: null, winner: null, draw: false });
+    expect(rows.find((row) => row.id === "walkover")).toMatchObject({ played: true, score: null, winner: "Drew", draw: false });
+  });
+
   it("builds rows with names, round numbers from 1, arena names, winner or draw, and schedule", () => {
     const { event, tournament, stage } = world([
       round("r1", 1, [match("late", { roundId: "r1", arenaId: "a2", entryAId: "e3", scheduledMatch: { scheduledPhaseId: "ph2", order: 1 }, bracketRound: null, bracketPosition: null, bracketKind: null })]),

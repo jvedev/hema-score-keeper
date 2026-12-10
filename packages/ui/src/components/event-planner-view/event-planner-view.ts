@@ -380,6 +380,29 @@ export class EventPlannerView extends BaseComponent {
       }
       return;
     }
+
+    // Renaming a person goes through their event participant (Event admin or an admin of one of their tournaments).
+    const participantElement = target.closest<HTMLElement>("[data-user-id][data-participant-kind]");
+    if (participantElement) {
+      const userId = participantElement.dataset.userId;
+      const entry = this.#scheduleData?.event.tournaments
+        .flatMap((tournament) => tournament.entries)
+        .find((item) => item.userId === userId);
+      const participant = userId ? this.participantOf(userId) : undefined;
+      const participantId = participant?.id ?? entry?.eventParticipantId;
+      const currentName = participant?.user.username ?? entry?.user.username;
+      if (!userId || !participantId || currentName === undefined || !this.#eventId) return;
+      const nextName = window.prompt("Participant name", currentName)?.trim();
+      if (!nextName || nextName === currentName) return;
+      try {
+        await this.#api.updateEventParticipant(participantId, { username: nextName });
+        await this.load();
+      } catch (error) {
+        this.#error = error instanceof Error ? error.message : "The participant could not be updated.";
+        this.renderPlanner();
+      }
+      return;
+    }
   }
   private handleDragStart(event: DragEvent): void {
     const target = event.composedPath()[0];

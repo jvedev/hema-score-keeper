@@ -84,10 +84,13 @@ export class TournamentWorkspaceView extends BaseComponent {
   #inlineSaveMessage = "";
   #inlineSaveTimer: number | null = null;
   #savingInline = false;
-  /** The entry being edited: its tournament and seed (the person's volunteering and skills live on the participants page). */
+  /** The entry being edited: the person's name, tournament and seed (volunteering and skills live on the participants page). */
   #editEntry: {
     id: string;
+    eventParticipantId: string;
     tournamentId: string;
+    /** The name as stored, to rename only when it changed. */
+    originalUsername: string;
     username: string;
     seed: string;
   } | null = null;
@@ -242,6 +245,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (input.name === "usernames") this.#bulkNames = input.value;
       if (this.#editEntry && input.name === "seed") this.#editEntry.seed = input.value;
       if (this.#editEntry && input.name === "tournamentId") this.#editEntry.tournamentId = input.value;
+      if (this.#editEntry && input.name === "username") this.#editEntry.username = input.value;
       if (this.#stageForm && input.closest("form.stage-form")) this.updateStageFormField(input);
       if (this.#planForm && input.name === "order" && input.closest("form[data-form='plan-match']")) this.#planForm.order = input.value;
     });
@@ -357,14 +361,16 @@ export class TournamentWorkspaceView extends BaseComponent {
         if (entry && !this.#savingEntry) {
           this.#editEntry = {
             id: entry.id,
+            eventParticipantId: entry.eventParticipantId,
             tournamentId: entry.tournamentId,
+            originalUsername: entry.user?.username ?? "",
             username: entry.user?.username ?? "",
             seed: entry.seed?.toString() ?? "",
           };
           this.#entryError = null;
           this.renderView();
           // The form opens above the list; focusing its first field also scrolls it into view.
-          this.root.querySelector<HTMLSelectElement>("form[data-form='edit-entry'] select[name='tournamentId']")?.focus();
+          this.root.querySelector<HTMLInputElement>("form[data-form='edit-entry'] input[name='username']")?.focus();
         }
       } else if (action === "cancel-edit-entry" && !this.#savingEntry) {
         this.#editEntry = null;
@@ -626,17 +632,24 @@ export class TournamentWorkspaceView extends BaseComponent {
     if (!event || !tournamentId || !editing || this.#savingEntry || !form.reportValidity()) return;
     const data = new FormData(form);
     const destinationTournamentId = String(data.get("tournamentId") ?? "");
-    if (!destinationTournamentId) return;
+    const username = String(data.get("username") ?? "").trim();
+    if (!destinationTournamentId || !username) return;
     const seed = String(data.get("seed") ?? "");
     const seedValue = seed === "" ? null : Number(seed);
     editing.seed = seed;
     editing.tournamentId = destinationTournamentId;
+    editing.username = String(data.get("username") ?? "");
     this.#savingEntry = true;
     this.#entryError = null;
     this.renderView();
     const current = () => this.#event?.id === event.id && this.#tournamentId === tournamentId;
     try {
       const api = createApiClient();
+      // The name belongs to the person: renamed through their event participant (same rights as this workspace).
+      if (username !== editing.originalUsername) {
+        await api.updateEventParticipant(editing.eventParticipantId, { username });
+        editing.originalUsername = username;
+      }
       await api.updateEntry(editing.id, { tournamentId: destinationTournamentId, seed: seedValue });
       const refreshed = await api.getEvent(event.id);
       if (current()) {
@@ -1781,7 +1794,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       .map((item) => `<option value="${escapeHtml(item.id)}" ${editing.tournamentId === item.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`)
       .join("");
     return `<form data-form="edit-entry">
-      <p class="edit-entry-name"><strong>${escapeHtml(editing.username)}</strong></p>
+      <label>${t("tournament.entryName")} <input name="username" value="${escapeHtml(editing.username)}" required ${disabled} /></label>
       <label>${t("tournament.entryTournament")} <select name="tournamentId" ${disabled}>${tournamentOptions}</select></label>
       <label>${t("tournament.entrySeed")} <input name="seed" type="number" min="0" step="1" value="${escapeHtml(editing.seed)}" ${disabled} /></label>
       <p class="person-editor-scope-note" data-scope-note>${t("tournament.personSharedScope")}
