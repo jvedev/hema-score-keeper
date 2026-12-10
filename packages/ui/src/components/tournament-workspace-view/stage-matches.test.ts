@@ -12,7 +12,7 @@ const match = (id: string, overrides: Partial<ApiMatch> = {}): ApiMatch => ({
   scoreA: null,
   scoreB: null,
   ruleset: null,
-  scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null,
+  scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false,
   ...overrides,
 });
 

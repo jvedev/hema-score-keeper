@@ -12,10 +12,6 @@ import "../invite-share/invite-share.js";
 import { matchPlayed, nextFreeOrder, poolPhaseFor, roundStatus, stageMatchRows, stagePhaseOptions } from "./stage-matches.js";
 import { ApiError, createApiClient, type ApiEvent, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
 
-function skillLevel(skills: Array<{ skillName: string; skillLevel: number }> | undefined, skillName: string): number {
-  return skills?.find((skill) => skill.skillName === skillName && skill.skillLevel > 0)?.skillLevel ?? 0;
-}
-
 export type TournamentTab = "overview" | "participants" | "stages" | "officials" | "access" | "live" | "monitors";
 
 interface StageFormState {
@@ -88,18 +84,12 @@ export class TournamentWorkspaceView extends BaseComponent {
   #inlineSaveMessage = "";
   #inlineSaveTimer: number | null = null;
   #savingInline = false;
+  /** The entry being edited: its tournament and seed (the person's volunteering and skills live on the participants page). */
   #editEntry: {
     id: string;
     tournamentId: string;
     username: string;
-    kind: "FIGHTER" | "VOLUNTEER" | "BOTH";
     seed: string;
-    judgeVolunteer: boolean;
-    juryVolunteer: boolean;
-    tableVolunteer: boolean;
-    otherVolunteer: boolean;
-    judgeSkill: string;
-    jurySkill: string;
   } | null = null;
   #savingEntry = false;
   // Officials state
@@ -252,16 +242,6 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (input.name === "usernames") this.#bulkNames = input.value;
       if (this.#editEntry && input.name === "seed") this.#editEntry.seed = input.value;
       if (this.#editEntry && input.name === "tournamentId") this.#editEntry.tournamentId = input.value;
-      if (this.#editEntry && input.name === "username") this.#editEntry.username = input.value;
-      if (this.#editEntry && input instanceof HTMLInputElement && input.type === "checkbox") {
-        if (input.name === "judgeVolunteer") this.#editEntry.judgeVolunteer = input.checked;
-        if (input.name === "juryVolunteer") this.#editEntry.juryVolunteer = input.checked;
-        if (input.name === "tableVolunteer") this.#editEntry.tableVolunteer = input.checked;
-        if (input.name === "otherVolunteer") this.#editEntry.otherVolunteer = input.checked;
-      }
-      if (this.#editEntry && input.name === "judgeSkill") this.#editEntry.judgeSkill = input.value;
-      if (this.#editEntry && input.name === "jurySkill") this.#editEntry.jurySkill = input.value;
-      if (this.#editEntry && input.name === "kind" && (input.value === "FIGHTER" || input.value === "VOLUNTEER" || input.value === "BOTH")) this.#editEntry.kind = input.value;
       if (this.#stageForm && input.closest("form.stage-form")) this.updateStageFormField(input);
       if (this.#planForm && input.name === "order" && input.closest("form[data-form='plan-match']")) this.#planForm.order = input.value;
     });
@@ -277,11 +257,6 @@ export class TournamentWorkspaceView extends BaseComponent {
     });
     this.registerEvent(this.root, "change", (e) => {
       const input = e.target as HTMLSelectElement;
-      if (input.dataset?.inline === "role") {
-        const entryId = input.dataset.entryId;
-        if (entryId) void this.saveInlineEntry(entryId, { kind: input.value });
-        return;
-      }
       if (this.#planForm && input.name === "scheduledPhaseId" && input.closest("form[data-form='plan-match']")) {
         this.choosePlanPhase(input.value);
         return;
@@ -313,17 +288,6 @@ export class TournamentWorkspaceView extends BaseComponent {
     const target = event.target as HTMLElement | null;
     if (!target) return;
 
-    const starBtn = target.closest<HTMLButtonElement>("[data-inline-skill]");
-    if (starBtn) {
-      const entryId = starBtn.dataset.entryId;
-      const skill = starBtn.dataset.inlineSkill;
-      const level = Number(starBtn.dataset.level);
-      if (entryId && skill) {
-        void this.saveInlineEntry(entryId, skill === "JUDGE" ? { judgeSkill: level } : { jurySkill: level });
-      }
-      return;
-    }
-
     const tabBtn = target.closest<HTMLElement>("[data-tab]");
     if (tabBtn && tabBtn.dataset.tab) {
       this.#activeTab = tabBtn.dataset.tab as TournamentTab;
@@ -354,6 +318,10 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (action === "view-participants") {
         this.#activeTab = "participants";
         this.renderView();
+      } else if (action === "open-event-participants") {
+        if (this.#event) {
+          this.dispatchEvent(new CustomEvent("participants-requested", { bubbles: true, composed: true, detail: { eventId: this.#event.id } }));
+        }
       } else if (action === "edit-tournament") {
         this.#showEditTournament = true;
         this.#tournamentError = null;
@@ -391,19 +359,12 @@ export class TournamentWorkspaceView extends BaseComponent {
             id: entry.id,
             tournamentId: entry.tournamentId,
             username: entry.user?.username ?? "",
-            kind: entry.kind,
             seed: entry.seed?.toString() ?? "",
-            judgeVolunteer: entry.user?.judgeVolunteer ?? false,
-            juryVolunteer: entry.user?.juryVolunteer ?? false,
-            tableVolunteer: entry.user?.tableVolunteer ?? false,
-            otherVolunteer: entry.user?.otherVolunteer ?? false,
-            judgeSkill: skillLevel(entry.user?.skills, "JUDGE").toString(),
-            jurySkill: skillLevel(entry.user?.skills, "JURY").toString(),
           };
           this.#entryError = null;
           this.renderView();
           // The form opens above the list; focusing its first field also scrolls it into view.
-          this.root.querySelector<HTMLInputElement>("form[data-form='edit-entry'] input[name='username']")?.focus();
+          this.root.querySelector<HTMLSelectElement>("form[data-form='edit-entry'] select[name='tournamentId']")?.focus();
         }
       } else if (action === "cancel-edit-entry" && !this.#savingEntry) {
         this.#editEntry = null;
@@ -561,44 +522,16 @@ export class TournamentWorkspaceView extends BaseComponent {
     }
   }
 
-  #skillSelectOptions(selected: number): string {
-    return [0, 1, 2, 3, 4, 5]
-      .map((level) => `<option value="${level}"${level === selected ? " selected" : ""}>${level}</option>`)
-      .join("");
-  }
-
+  /** Bulk import of fighters: one name per line, optionally `name; rating`. Existing people and entries are reused. */
   private async addBulk(form: HTMLFormElement): Promise<void> {
     const event = this.#event;
     const tournament = this.currentTournament();
     const form_ = new FormData(form);
     const value = String(form_.get("usernames") ?? "");
-    const alsoVolunteer = form_.get("alsoVolunteer") === "on";
-    const defaultKind = String(form_.get("defaultKind") ?? "FIGHTER");
     const defaultSeedRaw = String(form_.get("defaultSeed") ?? "").trim();
     const defaultSeed = defaultSeedRaw === "" ? null : Number(defaultSeedRaw);
-    const defaultJudgeVolunteer = form_.get("defaultJudgeVolunteer") === "on";
-    const defaultJuryVolunteer = form_.get("defaultJuryVolunteer") === "on";
-    const defaultTableVolunteer = form_.get("defaultTableVolunteer") === "on";
-    const defaultOtherVolunteer = form_.get("defaultOtherVolunteer") === "on";
-    const defaultJudgeSkill = Number(form_.get("defaultJudgeSkill") ?? 0);
-    const defaultJurySkill = Number(form_.get("defaultJurySkill") ?? 0);
 
-    const truthy = (raw: string): boolean => ["1", "true", "yes", "y", "x", "on"].includes(raw.toLowerCase());
-
-    type BulkRow = {
-      name: string;
-      hasColumns: boolean;
-      kind: string;
-      seed: number | null;
-      judgeVolunteer: boolean;
-      juryVolunteer: boolean;
-      tableVolunteer: boolean;
-      otherVolunteer: boolean;
-      judgeSkill: number;
-      jurySkill: number;
-    };
-
-    const rows: BulkRow[] = [];
+    const rows: Array<{ name: string; seed: number | null }> = [];
     for (const line of value.split(/\r?\n/)) {
       const trimmed = line.trim();
       if (!trimmed) continue;
@@ -606,33 +539,8 @@ export class TournamentWorkspaceView extends BaseComponent {
       const name = cols[0];
       if (!name) continue;
       if (rows.some((row) => row.name.localeCompare(name, undefined, { sensitivity: "accent" }) === 0)) continue;
-
-      const kind = cols[1]
-        ? cols[1].toUpperCase()
-        : (alsoVolunteer ? "BOTH" : defaultKind);
-      const seed = cols[2] !== undefined && cols[2] !== ""
-        ? Number(cols[2])
-        : defaultSeed;
-      const judgeVolunteer = cols[3] !== undefined && cols[3] !== ""
-        ? truthy(cols[3])
-        : defaultJudgeVolunteer;
-      const juryVolunteer = cols[4] !== undefined && cols[4] !== ""
-        ? truthy(cols[4])
-        : defaultJuryVolunteer;
-      const tableVolunteer = cols[5] !== undefined && cols[5] !== ""
-        ? truthy(cols[5])
-        : defaultTableVolunteer;
-      const otherVolunteer = cols[6] !== undefined && cols[6] !== ""
-        ? truthy(cols[6])
-        : defaultOtherVolunteer;
-      const judgeSkill = cols[7] !== undefined && cols[7] !== ""
-        ? Number(cols[7])
-        : defaultJudgeSkill;
-      const jurySkill = cols[8] !== undefined && cols[8] !== ""
-        ? Number(cols[8])
-        : defaultJurySkill;
-
-      rows.push({ name, hasColumns: cols.length > 1, kind, seed, judgeVolunteer, juryVolunteer, tableVolunteer, otherVolunteer, judgeSkill, jurySkill });
+      const seed = cols[1] !== undefined && cols[1] !== "" ? Number(cols[1]) : defaultSeed;
+      rows.push({ name, seed });
     }
 
     if (!event || !tournament || !rows.length || this.#addingEntry) return;
@@ -653,39 +561,11 @@ export class TournamentWorkspaceView extends BaseComponent {
           user = await api.createUser({ username: row.name });
           users.push(user);
         }
-        const hasOverrides = row.hasColumns
-          || defaultKind !== "FIGHTER"
-          || defaultSeed !== null
-          || defaultJudgeVolunteer
-          || defaultJuryVolunteer
-          || defaultTableVolunteer
-          || defaultOtherVolunteer
-          || defaultJudgeSkill > 0
-          || defaultJurySkill > 0;
-
-        const effectiveKind = (row.hasColumns || !latest.allFightersAreVolunteers && !alsoVolunteer)
-          ? row.kind
-          : "BOTH";
-        let entry = entries.find((item) => item.userId === user.id);
+        const entry = entries.find((item) => item.userId === user.id);
         if (!entry) {
-          entry = await api.createEntry({ tournamentId: tournament.id, userId: user.id, kind: effectiveKind as "FIGHTER" | "VOLUNTEER" | "BOTH" });
-          entries.push(entry);
-        }
-        if (hasOverrides) {
-          await api.updateEntryParticipant(entry.id, {
-            tournamentId: tournament.id,
-            kind: effectiveKind as "FIGHTER" | "VOLUNTEER" | "BOTH",
-            seed: row.seed,
-            username: row.name,
-            judgeVolunteer: row.judgeVolunteer,
-            juryVolunteer: row.juryVolunteer,
-            tableVolunteer: row.tableVolunteer,
-            otherVolunteer: row.otherVolunteer,
-            skills: [
-              { skillName: "JUDGE", skillLevel: row.judgeSkill > 0 ? row.judgeSkill : null },
-              { skillName: "JURY", skillLevel: row.jurySkill > 0 ? row.jurySkill : null },
-            ],
-          });
+          entries.push(await api.createEntry({ tournamentId: tournament.id, userId: user.id, ...(row.seed !== null ? { seed: row.seed } : {}) }));
+        } else if (row.seed !== null && entry.seed !== row.seed) {
+          await api.updateEntry(entry.id, { seed: row.seed });
         }
       }
       const refreshed = await api.getEvent(event.id);
@@ -706,7 +586,6 @@ export class TournamentWorkspaceView extends BaseComponent {
     }
   }
 
-
   private async addParticipant(form: HTMLFormElement): Promise<void> {
     const event = this.#event;
     const tournament = this.currentTournament();
@@ -723,8 +602,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       const user = users.find((item) => item.username.localeCompare(username, undefined, { sensitivity: "accent" }) === 0)
         ?? await api.createUser({ username });
       const existing = tournament.entries.find((entry) => entry.userId === user.id);
-      const kind = event.allFightersAreVolunteers || String(new FormData(form).get("alsoVolunteer") ?? "") === "on" ? "BOTH" : "FIGHTER";
-      if (!existing) await api.createEntry({ tournamentId: tournament.id, userId: user.id, kind });
+      if (!existing) await api.createEntry({ tournamentId: tournament.id, userId: user.id });
       const refreshed = await api.getEvent(event.id);
       if (this.#event?.id === event.id && this.#tournamentId === tournament.id) {
         this.#event = refreshed;
@@ -747,39 +625,19 @@ export class TournamentWorkspaceView extends BaseComponent {
     const editing = this.#editEntry;
     if (!event || !tournamentId || !editing || this.#savingEntry || !form.reportValidity()) return;
     const data = new FormData(form);
-    const kind = data.get("kind");
     const destinationTournamentId = String(data.get("tournamentId") ?? "");
-    const username = String(data.get("username") ?? "").trim();
-    if (kind !== "FIGHTER" && kind !== "VOLUNTEER" && kind !== "BOTH" || !destinationTournamentId || !username) return;
+    if (!destinationTournamentId) return;
     const seed = String(data.get("seed") ?? "");
     const seedValue = seed === "" ? null : Number(seed);
-    editing.kind = kind;
     editing.seed = seed;
     editing.tournamentId = destinationTournamentId;
-    editing.username = username;
-    for (const flag of ["judgeVolunteer", "juryVolunteer", "tableVolunteer", "otherVolunteer"] as const) {
-      editing[flag] = data.get(flag) === "on";
-    }
     this.#savingEntry = true;
     this.#entryError = null;
     this.renderView();
     const current = () => this.#event?.id === event.id && this.#tournamentId === tournamentId;
     try {
       const api = createApiClient();
-      await api.updateEntryParticipant(editing.id, {
-        tournamentId: destinationTournamentId,
-        kind,
-        seed: seedValue,
-        username,
-        judgeVolunteer: editing.judgeVolunteer,
-        juryVolunteer: editing.juryVolunteer,
-        tableVolunteer: editing.tableVolunteer,
-        otherVolunteer: editing.otherVolunteer,
-        skills: [
-          { skillName: "JUDGE", skillLevel: Number(editing.judgeSkill) > 0 ? Number(editing.judgeSkill) : null },
-          { skillName: "JURY", skillLevel: Number(editing.jurySkill) > 0 ? Number(editing.jurySkill) : null },
-        ],
-      });
+      await api.updateEntry(editing.id, { tournamentId: destinationTournamentId, seed: seedValue });
       const refreshed = await api.getEvent(event.id);
       if (current()) {
         this.#event = refreshed;
@@ -1836,8 +1694,8 @@ export class TournamentWorkspaceView extends BaseComponent {
 
   private renderOverviewTab(tournament: ApiTournament, _activeStage?: ApiStage): string {
     const entries = tournament.entries ?? [];
-    const fighters = entries.filter((entry) => entry.kind !== "VOLUNTEER").length;
-    const volunteers = entries.filter((entry) => entry.kind !== "FIGHTER").length;
+    const withdrawn = entries.filter((entry) => entry.participantStatus === "WITHDRAWN").length;
+    const fighters = entries.length - withdrawn;
     const stages = orderStages(tournament.stages ?? []);
     const event = this.#event!;
     const rulesetName = tournament.ruleset?.name ?? event.ruleset?.name ?? null;
@@ -1849,8 +1707,9 @@ export class TournamentWorkspaceView extends BaseComponent {
             <dt>${t("tournament.factsParticipants")}</dt>
             <dd>
               ${fighters === 1 ? t("tournament.factsFightersOne") : t("tournament.factsFighters", { count: fighters })}
-              · ${t("tournament.factsVolunteers", { count: volunteers })}
+              ${withdrawn > 0 ? ` · ${t("tournament.factsWithdrawn", { count: withdrawn })}` : ""}
               <button type="button" class="btn-link" data-action="view-participants">${t("tournament.factsOpenParticipants")}</button>
+              · <button type="button" class="btn-link" data-action="open-event-participants">${t("tournament.factsVolunteersLink")}</button>
             </dd>
           </div>
           <div>
@@ -1918,41 +1777,18 @@ export class TournamentWorkspaceView extends BaseComponent {
     if (!this.#editEntry) return "";
     const editing = this.#editEntry;
     const disabled = this.#savingEntry ? "disabled" : "";
-    const kindOptions = (["FIGHTER", "VOLUNTEER", "BOTH"] as const)
-      .map((kind) => `<option value="${kind}" ${editing.kind === kind ? "selected" : ""}>${t(`tournament.kind.${kind}`)}</option>`)
-      .join("");
     const tournamentOptions = (this.#event?.tournaments ?? [])
       .map((item) => `<option value="${escapeHtml(item.id)}" ${editing.tournamentId === item.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`)
       .join("");
-    const volunteerFlags = (["judgeVolunteer", "juryVolunteer", "tableVolunteer", "otherVolunteer"] as const)
-      .map((flag) => `<label class="flag-option"><input type="checkbox" name="${flag}" ${editing[flag] ? "checked" : ""} ${disabled} /> ${t(`tournament.volunteer.${flag}`)}</label>`)
-      .join("");
     return `<form data-form="edit-entry">
-      <label>${t("tournament.entryName")} <input name="username" value="${escapeHtml(editing.username)}" required ${disabled} /></label>
+      <p class="edit-entry-name"><strong>${escapeHtml(editing.username)}</strong></p>
       <label>${t("tournament.entryTournament")} <select name="tournamentId" ${disabled}>${tournamentOptions}</select></label>
-      <label>${t("tournament.entryKind")} <select name="kind" ${disabled}>${kindOptions}</select></label>
       <label>${t("tournament.entrySeed")} <input name="seed" type="number" min="0" step="1" value="${escapeHtml(editing.seed)}" ${disabled} /></label>
-      <fieldset class="person-editor-section">
-        <legend>${t("tournament.volunteerPreferences")}</legend>
-        ${volunteerFlags}
-      </fieldset>
-      <fieldset class="person-editor-section">
-        <legend>${t("tournament.skills")}</legend>
-        ${this.#renderSkillRating("judgeSkill", editing.judgeSkill, t("tournament.volunteer.judgeVolunteer"), disabled)}
-        ${this.#renderSkillRating("jurySkill", editing.jurySkill, t("tournament.volunteer.juryVolunteer"), disabled)}
-      </fieldset>
-      <p class="person-editor-scope-note" data-scope-note>${t("tournament.personSharedScope")}</p>
+      <p class="person-editor-scope-note" data-scope-note>${t("tournament.personSharedScope")}
+        <button type="button" class="btn-link" data-action="open-event-participants">${t("tournament.openEventParticipants")}</button></p>
       <button type="submit" ${disabled}>${t("tournament.saveParticipant")}</button>
       <button type="button" data-action="cancel-edit-entry" ${disabled}>${t("tournament.cancelParticipant")}</button>
     </form>`;
-  }
-
-  #renderSkillRating(name: string, selected: string, label: string, disabled: string): string {
-    const levels = [0, 1, 2, 3, 4, 5];
-    const options = levels
-      .map((level) => `<label class="skill-level"><input type="radio" name="${name}" value="${level}" ${selected === level.toString() ? "checked" : ""} ${disabled} /> ${level}</label>`)
-      .join("");
-    return `<span class="skill-rating-line" role="radiogroup" aria-label="${escapeHtml(label)}"><span class="skill-rating-label">${escapeHtml(label)}</span>${options}</span>`;
   }
 
   private showInlineSaved(): void {
@@ -1964,47 +1800,20 @@ export class TournamentWorkspaceView extends BaseComponent {
     }, 1800);
   }
 
-  private async saveInlineEntry(entryId: string, patch: { kind?: string; seed?: number | null; judgeSkill?: number; jurySkill?: number }): Promise<void> {
+  private async saveInlineEntry(entryId: string, patch: { seed: number | null }): Promise<void> {
     if (this.#savingInline) return;
     const event = this.#event;
     const tournament = this.currentTournament();
     const entry = tournament?.entries.find((item) => item.id === entryId);
-    if (!event || !tournament || !entry) return;
+    if (!event || !tournament || !entry || entry.seed === patch.seed) return;
 
     this.#savingInline = true;
     const scrollY = window.scrollY;
     const api = createApiClient();
     const current = () => this.#event?.id === event.id && this.#tournamentId === tournament.id;
     try {
-      const kind = patch.kind ?? entry.kind;
-      const seed = patch.seed !== undefined ? patch.seed : (entry.seed ?? null);
-      const judgeSkill = patch.judgeSkill !== undefined ? patch.judgeSkill : skillLevel(entry.user?.skills, "JUDGE");
-      const jurySkill = patch.jurySkill !== undefined ? patch.jurySkill : skillLevel(entry.user?.skills, "JURY");
-
-      await api.updateEntryParticipant(entryId, {
-        tournamentId: entry.tournamentId,
-        kind: kind as "FIGHTER" | "VOLUNTEER" | "BOTH",
-        seed,
-        username: entry.user?.username ?? "",
-        judgeVolunteer: entry.user?.judgeVolunteer ?? false,
-        juryVolunteer: entry.user?.juryVolunteer ?? false,
-        tableVolunteer: entry.user?.tableVolunteer ?? false,
-        otherVolunteer: entry.user?.otherVolunteer ?? false,
-        skills: [
-          { skillName: "JUDGE", skillLevel: judgeSkill > 0 ? judgeSkill : null },
-          { skillName: "JURY", skillLevel: jurySkill > 0 ? jurySkill : null },
-        ],
-      });
-
-      entry.kind = kind as typeof entry.kind;
-      entry.seed = seed;
-      if (entry.user) {
-        entry.user.skills = [
-          { id: `skill-judge-${entry.user.id}`, userId: entry.user.id, skillName: "JUDGE", skillLevel: judgeSkill },
-          { id: `skill-jury-${entry.user.id}`, userId: entry.user.id, skillName: "JURY", skillLevel: jurySkill },
-        ];
-      }
-
+      await api.updateEntry(entryId, { seed: patch.seed });
+      entry.seed = patch.seed;
       if (current()) {
         this.#inlineSaveMessage = "";
         this.showInlineSaved();
@@ -2019,16 +1828,13 @@ export class TournamentWorkspaceView extends BaseComponent {
     }
   }
 
-
-  #renderInlineStars(entry: ApiEntry, skillName: "JUDGE" | "JURY"): string {
-    const level = skillLevel(entry.user?.skills, skillName);
-    return Array.from({ length: 5 }, (_value, index) => {
-      const star = index + 1;
-      const filled = star <= level;
-      return `<button type="button" class="star-btn" data-inline-skill="${skillName}" data-level="${star}" data-entry-id="${escapeHtml(entry.id)}" aria-label="${escapeHtml(skillName)} ${star}">${filled ? "★" : "☆"}</button>`;
-    }).join("");
+  /** The Volunteer and Withdrawn badges of an entry (both come from the person's event participant). */
+  #renderEntryBadges(entry: ApiEntry): string {
+    return [
+      entry.isVolunteer ? `<span class="badge entry-badge entry-badge-volunteer">${t("tournament.badgeVolunteer")}</span>` : "",
+      entry.participantStatus === "WITHDRAWN" ? `<span class="badge entry-badge entry-badge-withdrawn">${t("tournament.badgeWithdrawn")}</span>` : "",
+    ].join("");
   }
-
 
   private renderParticipantsTab(tournament: ApiTournament): string {
     const entries = tournament.entries ?? [];
@@ -2040,34 +1846,14 @@ export class TournamentWorkspaceView extends BaseComponent {
         ${this.#renderEditEntryForm()}
         ${this.#showBulk ? `<form data-form="add-bulk">
           <label>${t("tournament.bulkNames")} <textarea name="usernames" required ${this.#addingEntry ? "disabled" : ""}>${escapeHtml(this.#bulkNames)}</textarea></label>
-          <p class="editor-note">Optional per line: name; role (FIGHTER/VOLUNTEER/BOTH); rating; judgeVolunteer 0/1; juryVolunteer 0/1; tableVolunteer 0/1; otherVolunteer 0/1; judgeSkill 0-5; jurySkill 0-5. Blank columns use the defaults below.</p>
+          <p class="editor-note">${t("tournament.bulkHint")}</p>
           <div class="form-grid">
-            <label>${t("tournament.entryKind")}
-              <select name="defaultKind" ${this.#addingEntry ? "disabled" : ""}>
-                <option value="FIGHTER">${t("tournament.kind.FIGHTER")}</option>
-                <option value="VOLUNTEER">${t("tournament.kind.VOLUNTEER")}</option>
-                <option value="BOTH">${t("tournament.kind.BOTH")}</option>
-              </select>
-            </label>
             <label>${t("tournament.entrySeed")} <input name="defaultSeed" type="number" ${this.#addingEntry ? "disabled" : ""} /></label>
           </div>
-          <fieldset>
-            <legend>${t("tournament.volunteerPreferences")}</legend>
-            <label class="flag-option"><input type="checkbox" name="defaultJudgeVolunteer" ${this.#addingEntry ? "disabled" : ""} /> ${t("tournament.volunteer.judgeVolunteer")}</label>
-            <label class="flag-option"><input type="checkbox" name="defaultJuryVolunteer" ${this.#addingEntry ? "disabled" : ""} /> ${t("tournament.volunteer.juryVolunteer")}</label>
-            <label class="flag-option"><input type="checkbox" name="defaultTableVolunteer" ${this.#addingEntry ? "disabled" : ""} /> ${t("tournament.volunteer.tableVolunteer")}</label>
-            <label class="flag-option"><input type="checkbox" name="defaultOtherVolunteer" ${this.#addingEntry ? "disabled" : ""} /> ${t("tournament.volunteer.otherVolunteer")}</label>
-          </fieldset>
-          <fieldset>
-            <legend>${t("tournament.skills")}</legend>
-            <label>${t("tournament.volunteer.judgeVolunteer")} <select name="defaultJudgeSkill" ${this.#addingEntry ? "disabled" : ""}>${this.#skillSelectOptions(0)}</select></label>
-            <label>${t("tournament.volunteer.juryVolunteer")} <select name="defaultJurySkill" ${this.#addingEntry ? "disabled" : ""}>${this.#skillSelectOptions(0)}</select></label>
-          </fieldset>
-          <label class="flag-option"><input type="checkbox" name="alsoVolunteer" ${this.#addingEntry ? "disabled" : ""} /> ${t("tournament.alsoVolunteer")}</label>
           <button type="submit" ${this.#addingEntry ? "disabled" : ""}>${t("tournament.addBulk")}</button>
           <button type="button" data-action="cancel-bulk" ${this.#addingEntry ? "disabled" : ""}>${t("tournament.cancelParticipant")}</button>
         </form>` : ""}
-        ${this.#showAddParticipant ? `<form data-form="add-participant"><label>${t("tournament.participantName")} <input name="username" value="${escapeHtml(this.#participantName)}" required /></label><label class="flag-option"><input type="checkbox" name="alsoVolunteer" ${this.#addingEntry ? "disabled" : ""} /> ${t("tournament.alsoVolunteer")}</label><button type="submit" ${this.#addingEntry ? "disabled" : ""}>${t("tournament.addParticipant")}</button><button type="button" data-action="cancel-add-participant" ${this.#addingEntry ? "disabled" : ""}>${t("tournament.cancelParticipant")}</button></form>` : ""}
+        ${this.#showAddParticipant ? `<form data-form="add-participant"><label>${t("tournament.participantName")} <input name="username" value="${escapeHtml(this.#participantName)}" required /></label><button type="submit" ${this.#addingEntry ? "disabled" : ""}>${t("tournament.addParticipant")}</button><button type="button" data-action="cancel-add-participant" ${this.#addingEntry ? "disabled" : ""}>${t("tournament.cancelParticipant")}</button></form>` : ""}
         <div class="table-header-actions">
           <h3>${t("tournament.tabs.participants")}</h3>
           <div class="header-actions">
@@ -2079,6 +1865,8 @@ export class TournamentWorkspaceView extends BaseComponent {
             </button>
           </div>
         </div>
+        <p class="editor-note participants-page-hint">${t("tournament.participantsPageHint")}
+          <button type="button" class="btn-link" data-action="open-event-participants">${t("tournament.openEventParticipants")}</button></p>
 
         ${
           entries.length === 0
@@ -2089,8 +1877,6 @@ export class TournamentWorkspaceView extends BaseComponent {
               <tr>
                 <th>${t("tournament.entrySeed")}</th>
                 <th>${t("tournament.participantName")}</th>
-                <th>${t("tournament.role")}</th>
-                <th>${t("tournament.skills")}</th>
                 <th>${t("tournament.actions")}</th>
               </tr>
             </thead>
@@ -2100,22 +1886,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                   (entry) => `
                 <tr class="entry-row" data-entry-id="${entry.id}">
                   <td><input type="number" class="inline-rating" data-inline="rating" data-entry-id="${escapeHtml(entry.id)}" value="${entry.seed ?? ""}" ${this.#savingInline ? "disabled" : ""} /></td>
-                  <td>${escapeHtml(entry.user?.username ?? entry.id)}</td>
-                  <td>
-                    <select class="inline-role" data-inline="role" data-entry-id="${escapeHtml(entry.id)}" ${this.#savingInline ? "disabled" : ""}>
-                      <option value="FIGHTER"${entry.kind === "FIGHTER" ? " selected" : ""}>${t("tournament.kind.FIGHTER")}</option>
-                      <option value="VOLUNTEER"${entry.kind === "VOLUNTEER" ? " selected" : ""}>${t("tournament.kind.VOLUNTEER")}</option>
-                      <option value="BOTH"${entry.kind === "BOTH" ? " selected" : ""}>${t("tournament.kind.BOTH")}</option>
-                    </select>
-                  </td>
-                  <td>
-                    <div class="inline-skills">
-                      <span class="skill-label">${t("tournament.volunteer.judgeVolunteer")}</span>
-                      ${this.#renderInlineStars(entry, "JUDGE")}
-                      <span class="skill-label">${t("tournament.volunteer.juryVolunteer")}</span>
-                      ${this.#renderInlineStars(entry, "JURY")}
-                    </div>
-                  </td>
+                  <td>${escapeHtml(entry.user?.username ?? entry.id)} ${this.#renderEntryBadges(entry)}</td>
                   <td>
                     <button type="button" class="btn-secondary" data-action="edit-entry" data-id="${escapeHtml(entry.id)}" ${this.#savingEntry ? "disabled" : ""}>${t("tournament.editParticipant")}</button>
                     <button type="button" class="btn-secondary" data-action="delete-entry" data-id="${escapeHtml(entry.id)}" ${this.#deletingEntry ? "disabled" : ""}>
@@ -2480,7 +2251,8 @@ export class TournamentWorkspaceView extends BaseComponent {
 
   private renderOfficialsTab(tournament: ApiTournament): string {
     const stages = tournament.stages ?? [];
-    const volunteerEntries = tournament.entries?.filter((e) => e.kind !== "FIGHTER") ?? [];
+    // Stage officials are entries of this tournament whose person volunteers at the Event and has not withdrawn.
+    const volunteerEntries = tournament.entries?.filter((e) => e.isVolunteer && e.participantStatus !== "WITHDRAWN") ?? [];
 
     return `
       <div class="tab-content-officials">

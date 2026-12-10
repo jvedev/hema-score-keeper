@@ -380,7 +380,8 @@ export class RingController {
       return;
     }
     const row = this.#state.bouts.find((bout) => bout.id === boutId);
-    if (!row) {
+    // A withdrawn fighter's bout cannot be started or scored (409 FIGHTER_WITHDRAWN).
+    if (!row || (row.withdrawnSide && row.status !== "DONE")) {
       return;
     }
     const generation = ++this.#generation;
@@ -900,7 +901,8 @@ export class RingController {
   }
 
   #firstOpenBout(bouts: readonly LiveBoutRow[], after = -Infinity): string | null {
-    return bouts.find((bout) => bout.order > after && bout.status !== "DONE")?.id ?? null;
+    // A bout whose fighter withdrew is not fought (the backend refuses it): never offer it as the next one.
+    return bouts.find((bout) => bout.order > after && bout.status !== "DONE" && !bout.withdrawnSide)?.id ?? null;
   }
 
   // --- bout ---

@@ -45,7 +45,9 @@ const mockEvent: ApiEvent = {
           id: "e1",
           tournamentId: "trn-1",
           userId: "u1",
-          kind: "FIGHTER",
+          eventParticipantId: "p1",
+          participantStatus: "CONFIRMED",
+          isVolunteer: false,
           seed: 1,
           user: {
             id: "u1",
@@ -60,7 +62,9 @@ const mockEvent: ApiEvent = {
           id: "e2",
           tournamentId: "trn-1",
           userId: "u2",
-          kind: "FIGHTER",
+          eventParticipantId: "p2",
+          participantStatus: "CONFIRMED",
+          isVolunteer: false,
           seed: 2,
           user: {
             id: "u2",
@@ -173,12 +177,48 @@ describe("tournament-workspace-view", () => {
   it("puts the focus in the first field of the entry form when editing starts", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='username']"));
+    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='tournamentId']"));
   });
 
-  it("edits an entry's role and seed and refreshes the tournament", async () => {
+  it("adds fighters only: the add forms have no kind choice and no volunteer option", () => {
+    view.activeTab = "participants";
+    $("[data-action='add-participant']")!.click();
+    expect($("form[data-form='add-participant']")).not.toBeNull();
+    expect($("form[data-form='add-participant'] [name='kind']")).toBeNull();
+    expect($("form[data-form='add-participant'] [name='alsoVolunteer']")).toBeNull();
+    $("[data-action='add-bulk']")!.click();
+    expect($("form[data-form='add-bulk']")).not.toBeNull();
+    expect($("form[data-form='add-bulk'] [name='defaultKind']")).toBeNull();
+    expect($("form[data-form='add-bulk'] [name='alsoVolunteer']")).toBeNull();
+    expect($(".entry-row select[data-inline='role']")).toBeNull();
+  });
+
+  it("shows a Volunteer and a Withdrawn badge from the entry", () => {
+    const event = structuredClone(mockEvent);
+    event.tournaments[0]!.entries[0]!.isVolunteer = true;
+    event.tournaments[0]!.entries[1]!.participantStatus = "WITHDRAWN";
+    view.event = event;
+    view.activeTab = "participants";
+    const [first, second] = $$(".entry-row");
+    expect(first!.querySelector(".entry-badge-volunteer")?.textContent).toContain("Volunteer");
+    expect(first!.querySelector(".entry-badge-withdrawn")).toBeNull();
+    expect(second!.querySelector(".entry-badge-withdrawn")?.textContent).toContain("Withdrawn");
+    expect(second!.querySelector(".entry-badge-volunteer")).toBeNull();
+  });
+
+  it("links the participants tab and the facts card to the Event's participants page", () => {
+    const requested = vi.fn();
+    view.addEventListener("participants-requested", requested);
+    $(".overview-facts [data-action='open-event-participants']")!.click();
+    expect(requested).toHaveBeenCalledTimes(1);
+    expect((requested.mock.calls[0]![0] as CustomEvent).detail).toEqual({ eventId: "evt-1" });
+    view.activeTab = "participants";
+    $(".tab-content-participants [data-action='open-event-participants']")!.click();
+    expect(requested).toHaveBeenCalledTimes(2);
+  });
+
+  it("edits an entry's seed and refreshes the tournament", async () => {
     const updated = structuredClone(mockEvent);
-    updated.tournaments[0]!.entries[0]!.kind = "BOTH";
     updated.tournaments[0]!.entries[0]!.seed = 3;
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(updated.tournaments[0]!.entries[0]), { status: 200 }))
@@ -186,12 +226,13 @@ describe("tournament-workspace-view", () => {
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    view.shadowRoot!.querySelector<HTMLSelectElement>("[name='kind']")!.value = "BOTH";
     view.shadowRoot!.querySelector<HTMLInputElement>("[name='seed']")!.value = "3";
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
     await vi.waitFor(() => expect($("form[data-form='edit-entry']")).toBeNull());
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ tournamentId: "trn-1", kind: "BOTH", seed: 3 });
-    expect(view.shadowRoot!.querySelector<HTMLSelectElement>('.entry-row select[data-inline="role"]')!.value).toBe("BOTH");
+    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/entries\/e1$/);
+    expect(fetchMock.mock.calls[0]![1]!.method).toBe("PATCH");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ tournamentId: "trn-1", seed: 3 });
+    expect(view.shadowRoot!.querySelector<HTMLInputElement>('.entry-row input[data-inline="rating"]')!.value).toBe("3");
   });
 
   it("keeps edited values after tab changes and a failed save, and allows cancellation", async () => {
@@ -277,7 +318,7 @@ describe("tournament-workspace-view", () => {
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
     await vi.waitFor(() => expect($$(".entry-row").map((row) => row.textContent).join(" ")).toContain("New Fighter"));
     expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(JSON.parse(fetchMock.mock.calls[3]![1]!.body as string)).toMatchObject({ tournamentId: "trn-1", userId: "u3", kind: "FIGHTER" });
+    expect(JSON.parse(fetchMock.mock.calls[3]![1]!.body as string)).toEqual({ tournamentId: "trn-1", userId: "u3" });
   });
 
   it("retains names after a partial failure and safely retries", async () => {
@@ -331,22 +372,20 @@ describe("tournament-workspace-view", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("uses the volunteer policy for imported fighters", async () => {
-    const event = structuredClone(mockEvent);
-    event.allFightersAreVolunteers = true;
-    view.event = event;
-    const user = { ...event.tournaments[0]!.entries[0]!.user, id: "u3", username: "New" };
+  it("passes a bulk line's seed when it creates the entry", async () => {
+    const user = { ...mockEvent.tournaments[0]!.entries[0]!.user, id: "u3", username: "New" };
     const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
-    const fetchMock = vi.fn().mockResolvedValueOnce(json([user])).mockResolvedValueOnce(json(event))
-      .mockResolvedValueOnce(json({ ...event.tournaments[0]!.entries[0], userId: user.id, kind: "BOTH" }))
-      .mockResolvedValueOnce(json(event));
+    const fetchMock = vi.fn().mockResolvedValueOnce(json([user])).mockResolvedValueOnce(json(mockEvent))
+      .mockResolvedValueOnce(json({ ...mockEvent.tournaments[0]!.entries[0], id: "e3", userId: user.id, seed: 4 }))
+      .mockResolvedValueOnce(json(mockEvent));
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
     $("[data-action='add-bulk']")!.click();
-    view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value = "New";
+    view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value = "New; 4";
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
     await vi.waitFor(() => expect($("form[data-form='add-bulk']")).toBeNull());
-    expect(JSON.parse(fetchMock.mock.calls[2]![1]!.body as string)).toMatchObject({ kind: "BOTH", userId: "u3" });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(JSON.parse(fetchMock.mock.calls[2]![1]!.body as string)).toEqual({ tournamentId: "trn-1", userId: "u3", seed: 4 });
   });
 
   it("does not start a second import while one is in progress", async () => {
@@ -434,7 +473,7 @@ describe("tournament-workspace-view", () => {
     select.dispatchEvent(new Event("input", { bubbles: true }));
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
     await vi.waitFor(() => expect($$(".entry-row")).toHaveLength(1));
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({ tournamentId: "trn-2", kind: "FIGHTER", seed: 1 });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ tournamentId: "trn-2", seed: 1 });
   });
 
   it("keeps the destination choice and shows a move error after a failed save", async () => {
@@ -474,20 +513,21 @@ describe("tournament-workspace-view", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("renders the shared-person editor with name, volunteer preferences and skill ratings", () => {
+  it("edits the entry only: no volunteer preferences or skills, a link to the participants page instead", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!.value).toBe("Fighter 1");
-    for (const name of ["judgeVolunteer", "juryVolunteer", "tableVolunteer", "otherVolunteer"]) {
-      expect(view.shadowRoot!.querySelector<HTMLInputElement>(`input[name='${name}']`)).not.toBeNull();
+    const form = $("form[data-form='edit-entry']")!;
+    expect(form.textContent).toContain("Fighter 1");
+    expect(form.querySelector("[name='username']")).toBeNull();
+    expect(form.querySelector("[name='kind']")).toBeNull();
+    for (const name of ["judgeVolunteer", "juryVolunteer", "tableVolunteer", "otherVolunteer", "judgeSkill", "jurySkill"]) {
+      expect(form.querySelector(`[name='${name}']`)).toBeNull();
     }
-    for (const name of ["judgeSkill", "jurySkill"]) {
-      expect([...view.shadowRoot!.querySelectorAll<HTMLInputElement>(`input[name='${name}']`)]).toHaveLength(6); // levels 0–5
-    }
-    expect(view.shadowRoot!.querySelector("[data-scope-note]")).not.toBeNull();
+    expect(form.querySelector("[data-action='open-event-participants']")).not.toBeNull();
+    expect(form.querySelector("[data-scope-note]")).not.toBeNull();
   });
 
-  it("shows the shared-account scope note in the editor", () => {
+  it("shows the scope note in the editor in the chosen language", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
     const en = view.shadowRoot!.querySelector(`[data-scope-note]`)?.textContent ?? "";
@@ -498,131 +538,16 @@ describe("tournament-workspace-view", () => {
     expect(nl.length).toBeGreaterThan(0);
   });
 
-  it("saves person details, entry data and skills in one request", async () => {
-    const updated = structuredClone(mockEvent);
-    updated.tournaments[0]!.entries[0]!.kind = "BOTH";
-    updated.tournaments[0]!.entries[0]!.user = { ...updated.tournaments[0]!.entries[0]!.user, username: "Ruler Renamed" };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated.tournaments[0]!.entries[0]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }));
+  it("saves an inline seed change through the entry route", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...mockEvent.tournaments[0]!.entries[0], seed: 5 }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
-    $("[data-action='edit-entry'][data-id='e1']")!.click();
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!.value = "Ruler Renamed";
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!.dispatchEvent(new Event("input", { bubbles: true }));
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='tableVolunteer']")!.checked = true;
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='tableVolunteer']")!.dispatchEvent(new Event("input", { bubbles: true }));
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='4']")!.checked = true;
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='4']")!.dispatchEvent(new Event("input", { bubbles: true }));
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
-    await vi.waitFor(() => expect($("form[data-form='edit-entry']")).toBeNull());
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[0]![0])).toContain("/entries/e1/participant");
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({
-      tournamentId: "trn-1",
-      kind: "FIGHTER",
-      seed: 1,
-      username: "Ruler Renamed",
-      judgeVolunteer: false,
-      juryVolunteer: false,
-      tableVolunteer: true,
-      otherVolunteer: false,
-      skills: [
-        { skillName: "JUDGE", skillLevel: 4 },
-        { skillName: "JURY", skillLevel: null },
-      ],
-    });
-  });
-
-  it("clears a skill by selecting level zero", async () => {
-    const withSkills = structuredClone(mockEvent);
-    withSkills.tournaments[0]!.entries[0]!.user!.skills = [{ id: "s1", userId: "u1", skillName: "JUDGE", skillLevel: 3 }];
-    view.event = withSkills;
-    const updated = structuredClone(withSkills);
-    updated.tournaments[0]!.entries[0]!.user!.skills = [];
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated.tournaments[0]!.entries[0]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='edit-entry'][data-id='e1']")!.click();
-    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='3']")!.checked).toBe(true);
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='0']")!.checked = true;
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='0']")!.dispatchEvent(new Event("input", { bubbles: true }));
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
-    await vi.waitFor(() => expect($("form[data-form='edit-entry']")).toBeNull());
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toMatchObject({
-      skills: [
-        { skillName: "JUDGE", skillLevel: null },
-        { skillName: "JURY", skillLevel: null },
-      ],
-    });
-  });
-
-  it("retains person details after a failed save", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "Username taken" }), { status: 409 }));
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='edit-entry'][data-id='e1']")!.click();
-    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!;
-    name.value = "New Name";
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='5']")!.checked = true;
-    view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='5']")!.dispatchEvent(new Event("input", { bubbles: true }));
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
-    await vi.waitFor(() => expect($("[role='alert']")?.textContent).toContain("Username taken"));
-    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!.value).toBe("New Name");
-    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='judgeSkill'][value='5']")!.checked).toBe(true);
-  });
-
-  it("requires a non-empty name", () => {
-    view.activeTab = "participants";
-    $("[data-action='edit-entry'][data-id='e1']")!.click();
-    const input = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']");
-    expect(input?.hasAttribute("required")).toBe(true);
-  });
-
-  it("marks a newly created entry as BOTH when the also-volunteer option is checked", async () => {
-    const updated = structuredClone(mockEvent);
-    const newUser = { ...updated.tournaments[0]!.entries[0]!.user, id: "u3", username: "New Fighter" };
-    updated.tournaments[0]!.entries.push({ ...updated.tournaments[0]!.entries[0]!, id: "e3", userId: "u3", kind: "BOTH", user: newUser });
-    const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(json([mockEvent.tournaments[0]!.entries[0]!.user]))
-      .mockResolvedValueOnce(json(newUser))
-      .mockResolvedValueOnce(json(updated.tournaments[0]!.entries[2]))
-      .mockResolvedValueOnce(json(updated)));
-    view.activeTab = "participants";
-    $("[data-action='add-participant']")!.click();
-    const input = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']");
-    expect(input).not.toBeNull();
-    input!.value = "New Fighter";
-    const alsoVolunteer = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='alsoVolunteer']");
-    expect(alsoVolunteer).not.toBeNull();
-    alsoVolunteer!.checked = true;
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-participant']")!.requestSubmit();
-    await vi.waitFor(() => expect($("form[data-form='add-participant']")).toBeNull());
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[2]![1]!.body as string)).toMatchObject({ kind: "BOTH", userId: "u3" });
-  });
-
-  it("marks bulk-imported entries as BOTH when the also-volunteer option is checked", async () => {
-    const user = { ...mockEvent.tournaments[0]!.entries[0]!.user, id: "u3", username: "New Fighter" };
-    const updated = structuredClone(mockEvent);
-    updated.tournaments[0]!.entries.push({ ...updated.tournaments[0]!.entries[0]!, id: "e3", userId: "u3", kind: "BOTH", user });
-    const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(json([user]))
-      .mockResolvedValueOnce(json(mockEvent))
-      .mockResolvedValueOnce(json(updated.tournaments[0]!.entries[2]))
-      .mockResolvedValueOnce(json(updated)));
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    view.shadowRoot!.querySelector<HTMLTextAreaElement>("input[name='usernames'], textarea[name='usernames']")!.value = "New Fighter";
-    const alsoVolunteer = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='alsoVolunteer']");
-    alsoVolunteer!.checked = true;
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
-    await vi.waitFor(() => expect($("form[data-form='add-bulk']")).toBeNull());
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[2]![1]!.body as string)).toMatchObject({ kind: "BOTH", userId: "u3" });
+    const input = view.shadowRoot!.querySelector<HTMLInputElement>(".entry-row[data-entry-id='e1'] input[data-inline='rating']")!;
+    input.value = "5";
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/entries\/e1$/);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ seed: 5 });
   });
 
   it("renders loading state", () => {
@@ -1277,7 +1202,7 @@ describe("stage rounds and matches", () => {
   function eventWithMatches(): ApiEvent {
     const event = structuredClone(mockEvent);
     const stage = event.tournaments[0]!.stages[0]!;
-    const base = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null } as const;
+    const base = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false } as const;
     stage.rounds = [
       {
         id: "r0",
@@ -1323,7 +1248,7 @@ describe("match planning", () => {
     const event = structuredClone(mockEvent);
     const tournament = event.tournaments[0]!;
     const pool = tournament.stages[0]!;
-    const open = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null } as const;
+    const open = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false } as const;
     pool.rounds = [
       {
         id: "r-pool",
@@ -1470,7 +1395,7 @@ describe("pool results", () => {
         stageId: "stg-1",
         roundNumber: 0,
         matches: [
-          { id: "m1", roundId: "r0", arenaId: "a1", entryAId: "e1", entryBId: "e2", winnerEntryId: "e1", scoreA: 5, scoreB: 3, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null },
+          { id: "m1", roundId: "r0", arenaId: "a1", entryAId: "e1", entryBId: "e2", winnerEntryId: "e1", scoreA: 5, scoreB: 3, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false },
         ],
       },
     ];
@@ -1513,7 +1438,7 @@ describe("stage path and stage page", () => {
     const event = structuredClone(mockEvent);
     const tournament = event.tournaments[0]!;
     const base = tournament.stages[0]!;
-    const open = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null } as const;
+    const open = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false } as const;
     tournament.stages = [
       {
         ...base,
@@ -1601,7 +1526,7 @@ describe("overview next step", () => {
     return event;
   }
   const base = () => structuredClone(mockEvent.tournaments[0]!.stages[0]!);
-  const open = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null } as const;
+  const open = { winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false } as const;
 
   it("asks for the first stage when there is none, and goes to Stages", () => {
     view.event = withStages([], null);
@@ -1643,9 +1568,13 @@ describe("overview next step", () => {
     expect(next()).toContain("All stages are done");
   });
 
-  it("counts fighters and volunteers in the overview facts", () => {
+  it("counts fighters, without withdrawn ones, in the overview facts", () => {
+    const event = structuredClone(mockEvent);
+    event.tournaments[0]!.entries[1]!.participantStatus = "WITHDRAWN";
+    view.event = event;
     const facts = $(".overview-facts")!.textContent!.replace(/\s+/g, " ");
-    expect(facts).toContain("2 fighters");
+    expect(facts).toContain("1 fighter");
+    expect(facts).toContain("1 withdrawn");
     expect(facts).toContain("Standard Longsword Rules");
   });
 });
@@ -1668,7 +1597,7 @@ describe("fill bracket", () => {
       preferredPoolSize: null,
       eliminationParticipantCount: 8,
       rounds: filled
-        ? [{ id: "r", stageId: "stg-elim", roundNumber: 0, matches: [{ id: "b1", roundId: "r", arenaId: null, entryAId: "e1", entryBId: "e2", winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: 0, bracketPosition: 0, bracketKind: "MAIN" }] }]
+        ? [{ id: "r", stageId: "stg-elim", roundNumber: 0, matches: [{ id: "b1", roundId: "r", arenaId: null, entryAId: "e1", entryBId: "e2", winnerEntryId: null, scoreA: null, scoreB: null, ruleset: null, scheduledMatch: null, bracketRound: 0, bracketPosition: 0, bracketKind: "MAIN", withdrawnEntryId: null, awaitsBronzeWinner: false }] }]
         : [],
     });
     return event;
@@ -1724,7 +1653,7 @@ describe("bracket view", () => {
     const base = tournament.stages[0]!;
     const m = (id: string, round: number, position: number, kind: "MAIN" | "BRONZE", a: string | null, b: string | null, won: string | null = null) => ({
       id, roundId: "r", arenaId: null, entryAId: a, entryBId: b, winnerEntryId: won, scoreA: won ? 5 : null, scoreB: won ? 2 : null,
-      ruleset: null, scheduledMatch: null, bracketRound: round, bracketPosition: position, bracketKind: kind,
+      ruleset: null, scheduledMatch: null, bracketRound: round, bracketPosition: position, bracketKind: kind, withdrawnEntryId: null, awaitsBronzeWinner: false,
     });
     tournament.stages.push({
       ...base, id: "stg-elim", type: "ELIMINATION", name: "Elimination", minPoolSize: null, maxPoolSize: null, preferredPoolSize: null,

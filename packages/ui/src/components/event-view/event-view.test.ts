@@ -195,7 +195,7 @@ describe("event-view", () => {
       scoreA: null,
       scoreB: null,
       ruleset: null,
-      scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null,
+      scheduledMatch: null, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false,
     };
     stage.rounds = [{ id: "round-1", stageId: stage.id, roundNumber: 0, matches: [match] }];
     const arena = {
@@ -281,7 +281,7 @@ describe("event-view", () => {
         scoreA: null,
         scoreB: null,
         ruleset: null,
-        scheduledMatch: { scheduledPhaseId: "pool-phase", order: 1 }, bracketRound: null, bracketPosition: null, bracketKind: null,
+        scheduledMatch: { scheduledPhaseId: "pool-phase", order: 1 }, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false,
       }],
     }];
 
@@ -975,7 +975,7 @@ function installEventViewMock() {
         scoreA: null,
         scoreB: null,
         ruleset: null,
-        scheduledMatch: { scheduledPhaseId: body.scheduledPhaseId, order: body.order }, bracketRound: null, bracketPosition: null, bracketKind: null,
+        scheduledMatch: { scheduledPhaseId: body.scheduledPhaseId, order: body.order }, bracketRound: null, bracketPosition: null, bracketKind: null, withdrawnEntryId: null, awaitsBronzeWinner: false,
       });
     }
 
@@ -1233,7 +1233,9 @@ function buildVolunteerEntry(id: string, userId: string, username: string, skill
     id,
     tournamentId: "tournament-1",
     userId,
-    kind: "VOLUNTEER",
+    eventParticipantId: `participant-${userId}`,
+    participantStatus: "CONFIRMED",
+    isVolunteer: true,
     seed: null,
     user: {
       id: userId,

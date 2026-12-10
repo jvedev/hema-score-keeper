@@ -7,19 +7,23 @@ import {
   type ApiEventSchedule,
   type ApiEventScheduleResponse,
   type ApiEntry,
-  type ApiUser,
-  type ApiSkill,
+  type ApiEventParticipant,
   type ApiRuleset,
   type ApiScheduledPhase,
   type ApiScheduleTimeSlot,
   type ApiStage,
   type ScheduleRole,
 } from "@hema/event-admin-api";
+import { participantSkillLevel, pickVolunteer, volunteerCandidates, type VolunteerCandidate, type VolunteerRole } from "./volunteer-picking.js";
 
 export class EventPlannerView extends BaseComponent {
   readonly #api = createApiClient();
   #events: ApiEvent[] = [];
   #scheduleData: ApiEventScheduleResponse | undefined;
+  /** The Event's participants: volunteering, preferences and skills (a tournament admin only gets those in their tournaments). */
+  #participants: ApiEventParticipant[] = [];
+  /** The Event whose minimum officials the auto-assign counts were last started from. */
+  #autoCountsEventId: string | undefined;
   #eventId: string | undefined;
   #error: string | undefined;
   #loading = false;
@@ -93,16 +97,31 @@ export class EventPlannerView extends BaseComponent {
 
     try {
       this.#events = await this.#api.listEvents();
-      this.#scheduleData = this.#eventId
-        ? await this.#api.getEventSchedule(this.#eventId)
-        : undefined;
+      const [scheduleData, participants] = this.#eventId
+        ? await Promise.all([this.#api.getEventSchedule(this.#eventId), this.#api.listEventParticipants(this.#eventId)])
+        : [undefined, []];
+      this.#scheduleData = scheduleData;
+      this.#participants = participants;
+      this.startAutoCountsAtMinimums();
     } catch (error) {
       this.#scheduleData = undefined;
+      this.#participants = [];
       this.#error = error instanceof Error ? error.message : "The planner could not be loaded.";
     } finally {
       this.#loading = false;
       this.renderPlanner();
     }
+  }
+
+  /** The auto-assign counts start at the Event's minimum officials; the admin may change them per run. */
+  private startAutoCountsAtMinimums(): void {
+    const event = this.#scheduleData?.event;
+    if (!event || event.id === this.#autoCountsEventId) return;
+    this.#autoCountsEventId = event.id;
+    this.#autoJudgeCount = event.minimumOfficials.JUDGE;
+    this.#autoJuryCount = event.minimumOfficials.JURY;
+    this.#autoTableCount = event.minimumOfficials.TABLE;
+    this.#autoFacilitatorCount = event.minimumOfficials.FACILITATOR;
   }
 
   private handleChange(event: Event): void {
@@ -357,25 +376,6 @@ export class EventPlannerView extends BaseComponent {
         await this.load();
       } catch (error) {
         this.#error = error instanceof Error ? error.message : "The stage could not be updated.";
-        this.renderPlanner();
-      }
-      return;
-    }
-
-    const participantElement = target.closest<HTMLElement>("[data-user-id][data-participant-kind]");
-    if (participantElement) {
-      const userId = participantElement.dataset.userId;
-      const entry = this.#scheduleData?.event.tournaments
-        .flatMap((tournament) => tournament.entries)
-        .find((item) => item.userId === userId);
-      if (!userId || !entry || !this.#eventId) return;
-      const nextName = window.prompt("Participant name", entry.user.username);
-      if (!nextName || nextName === entry.user.username) return;
-      try {
-        await this.#api.updateEntryParticipant(entry.id, { username: nextName });
-        await this.load();
-      } catch (error) {
-        this.#error = error instanceof Error ? error.message : "The participant could not be updated.";
         this.renderPlanner();
       }
       return;
@@ -710,7 +710,7 @@ export class EventPlannerView extends BaseComponent {
               </section>
             `).join("")
               : this.#mode === "volunteers"
-                ? this.renderVolunteerList(event)
+                ? this.renderVolunteerList()
                 : this.renderFighterList(event)}
           </div>
         </aside>
@@ -880,20 +880,17 @@ export class EventPlannerView extends BaseComponent {
     `;
   }
 
-  private renderVolunteerList(event: ApiEvent): string {
-    const volunteers = new Map<string, { username: string; skills: ApiSkill[] | undefined; user: ApiUser }>();
-    for (const tournament of event.tournaments) {
-      for (const entry of tournament.entries) {
-        if (entry.kind !== "VOLUNTEER" && entry.kind !== "BOTH") continue;
-        volunteers.set(entry.userId, { username: entry.user.username, skills: entry.user.skills, user: entry.user });
-      }
-    }
+  private renderVolunteerList(): string {
+    // Volunteering is Event-level: the Event's participants who volunteer and have not withdrawn.
+    const volunteers = this.#participants
+      .filter((participant) => participant.isVolunteer && participant.status !== "WITHDRAWN")
+      .sort((left, right) => left.user.username.localeCompare(right.user.username));
 
     const blockedIds = this.#selectedTimeSlotId ? this.getAssignedParticipantIdsForTimeSlot(this.#selectedTimeSlotId) : undefined;
-    const filtered = [...volunteers.entries()].filter(([userId, volunteer]) => {
-      if (blockedIds?.has(userId)) return false;
+    const filtered = volunteers.filter((volunteer) => {
+      if (blockedIds?.has(volunteer.userId)) return false;
       if (this.#volunteerSkillFilter === "ALL") return true;
-      return this.volunteerHasSkill(volunteer.user, this.#volunteerSkillFilter);
+      return volunteerHasSkill(volunteer, this.#volunteerSkillFilter);
     });
 
     const filterControl = `
@@ -909,12 +906,13 @@ export class EventPlannerView extends BaseComponent {
       </label>
     `;
 
-    const list = filtered.map(([userId, volunteer]) => {
-      const skills = renderVolunteerSkills(volunteer.skills ?? []);
-      const tooltip = renderVolunteerTooltip(volunteer.username, volunteer.skills ?? []);
+    const list = filtered.map((volunteer) => {
+      const userId = volunteer.userId;
+      const skills = renderVolunteerSkills(volunteer);
+      const tooltip = renderVolunteerTooltip(volunteer.user.username, volunteer);
       return `
       <button class="volunteer-source" type="button" draggable="true" data-user-id="${escapeHtml(userId)}" data-participant-kind="volunteer" data-tournament-id="" data-volunteer-hover-key="source:${escapeHtml(userId)}">
-        <strong>${escapeHtml(volunteer.username)}</strong>
+        <strong>${escapeHtml(volunteer.user.username)}</strong>
         ${skills ? `<div class="volunteer-skills">${skills}</div>` : ""}
         ${tooltip}
       </button>
@@ -927,6 +925,7 @@ export class EventPlannerView extends BaseComponent {
   private renderFighterList(event: ApiEvent): string {
     const assignedParticipantIds = this.getAssignedFighterParticipantIds();
     const blockedIds = this.#selectedTimeSlotId ? this.getAssignedParticipantIdsForTimeSlot(this.#selectedTimeSlotId) : undefined;
+    const level = (entry: ApiEntry, skillName: "JUDGE" | "JURY"): number => participantSkillLevel(this.participantOf(entry.userId)?.skills[skillName]);
 
     const sortFighters = (fighters: ApiEntry[]): ApiEntry[] => {
       const sorted = [...fighters];
@@ -935,10 +934,10 @@ export class EventPlannerView extends BaseComponent {
           sorted.sort((left, right) => left.user.username.localeCompare(right.user.username));
           break;
         case "judge":
-          sorted.sort((left, right) => (skillLevel(left.user.skills, "JUDGE") - skillLevel(right.user.skills, "JUDGE")) || left.user.username.localeCompare(right.user.username));
+          sorted.sort((left, right) => (level(left, "JUDGE") - level(right, "JUDGE")) || left.user.username.localeCompare(right.user.username));
           break;
         case "jury":
-          sorted.sort((left, right) => (skillLevel(left.user.skills, "JURY") - skillLevel(right.user.skills, "JURY")) || left.user.username.localeCompare(right.user.username));
+          sorted.sort((left, right) => (level(left, "JURY") - level(right, "JURY")) || left.user.username.localeCompare(right.user.username));
           break;
         default:
           sorted.sort((left, right) => {
@@ -967,7 +966,7 @@ export class EventPlannerView extends BaseComponent {
     const sections = event.tournaments
       .map((tournament) => {
         const fighters = sortFighters(tournament.entries.filter((entry) =>
-          (entry.kind === "FIGHTER" || entry.kind === "BOTH")
+          entry.participantStatus !== "WITHDRAWN"
           && !assignedParticipantIds.has(entry.userId)
           && !(blockedIds?.has(entry.userId) ?? false),
         ));
@@ -1019,7 +1018,7 @@ export class EventPlannerView extends BaseComponent {
             : assignments.map((assignment) => `
             <span class="assignment-volunteer" data-volunteer-hover-key="assignment:${escapeHtml(assignment.id)}">${escapeHtml(assignment.user.username)}
               <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(assignment.user.username)}" title="Remove ${escapeHtml(assignment.user.username)}">×</button>
-              ${renderVolunteerTooltip(assignment.user.username, assignment.user.skills ?? [])}
+              ${this.renderParticipantTooltip(assignment.userId, assignment.user.username)}
             </span>
           `).join("") || `<em>${emptyLabel}</em>`}
         </div>
@@ -1216,17 +1215,20 @@ export class EventPlannerView extends BaseComponent {
         <span class="fighter-assignment-slot fighter-assignment-slot-filled" data-volunteer-hover-key="assignment:${escapeHtml(assignment.id)}">
           <span class="fighter-assignment-slot-name">${escapeHtml(assignment.user.username)}</span>
           <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(assignment.user.username)}" title="Remove ${escapeHtml(assignment.user.username)}">×</button>
-          ${renderVolunteerTooltip(assignment.user.username, assignment.user.skills ?? [])}
+          ${this.renderParticipantTooltip(assignment.userId, assignment.user.username)}
         </span>
       `;
     }).join("");
   }
 
-  private volunteerHasSkill(user: ApiUser, role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"): boolean {
-    if (role === "JUDGE") return user.judgeVolunteer || (user.skills ?? []).some((skill) => skill.skillName === "JUDGE" && skill.skillLevel > 0);
-    if (role === "JURY") return user.juryVolunteer || (user.skills ?? []).some((skill) => skill.skillName === "JURY" && skill.skillLevel > 0);
-    if (role === "TABLE") return user.tableVolunteer;
-    return user.otherVolunteer;
+  private participantOf(userId: string): ApiEventParticipant | undefined {
+    return this.#participants.find((participant) => participant.userId === userId);
+  }
+
+  /** The skills-and-wishes tooltip of an assigned person, when the participants list has them. */
+  private renderParticipantTooltip(userId: string, username: string): string {
+    const participant = this.participantOf(userId);
+    return participant ? renderVolunteerTooltip(username, participant) : "";
   }
 
   private getAssignedParticipantIdsForTimeSlot(timeSlotId: string): Set<string> {
@@ -1289,7 +1291,7 @@ export class EventPlannerView extends BaseComponent {
 
       for (const tournament of scheduleData.event.tournaments) {
         const fighters = tournament.entries
-          .filter((entry) => (entry.kind === "FIGHTER" || entry.kind === "BOTH") && !usedFighterIds.has(entry.userId))
+          .filter((entry) => entry.participantStatus !== "WITHDRAWN" && !usedFighterIds.has(entry.userId))
           .sort((left, right) => {
             const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
             const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;
@@ -1352,22 +1354,14 @@ export class EventPlannerView extends BaseComponent {
     this.renderPlanner();
 
     try {
-      const counts: Array<[ScheduleRole & ("JUDGE" | "JURY" | "TABLE" | "FACILITATOR"), number]> = [
+      const counts: Array<[ScheduleRole & VolunteerRole, number]> = [
         ["JUDGE", this.#autoJudgeCount],
         ["JURY", this.#autoJuryCount],
         ["TABLE", this.#autoTableCount],
         ["FACILITATOR", this.#autoFacilitatorCount],
       ];
 
-      const volunteers = new Map<string, { userId: string; username: string; user: ApiUser; kind: ApiEntry["kind"]; tournamentId: string }>();
-      for (const tournament of scheduleData.event.tournaments) {
-        for (const entry of tournament.entries) {
-          if (entry.kind !== "VOLUNTEER" && entry.kind !== "BOTH") continue;
-          if (!volunteers.has(entry.userId)) {
-            volunteers.set(entry.userId, { userId: entry.userId, username: entry.user.username, user: entry.user, kind: entry.kind, tournamentId: entry.tournamentId });
-          }
-        }
-      }
+      const volunteers = volunteerCandidates(this.#participants);
 
       const blockedTimeSlotsByUserId = this.buildBlockedTimeSlotsByUserId(scheduleData.schedule.timeSlots);
       const poolPhases = this.buildPoolStates(scheduleData.schedule.timeSlots);
@@ -1379,18 +1373,13 @@ export class EventPlannerView extends BaseComponent {
         return left.scheduledPhaseId.localeCompare(right.scheduledPhaseId);
       });
 
-      const eligibleForRole = (volunteer: { user: ApiUser }, role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"): boolean => {
-        if (role === "JUDGE") return this.volunteerHasSkill(volunteer.user, "JUDGE");
-        if (role === "JURY") return this.volunteerHasSkill(volunteer.user, "JURY");
-        if (role === "TABLE") return this.volunteerHasSkill(volunteer.user, "TABLE");
-        return this.volunteerHasSkill(volunteer.user, "FACILITATOR");
-      };
-
-      const skillForRole = (volunteer: { user: ApiUser }, role: "JUDGE" | "JURY" | "TABLE" | "FACILITATOR"): number => {
-        if (role === "JUDGE") return skillLevel(volunteer.user.skills, "JUDGE");
-        if (role === "JURY") return skillLevel(volunteer.user.skills, "JURY");
-        return 0;
-      };
+      // A volunteer who also fights keeps at least one free pool phase in each of their tournaments for fighting.
+      const keepsTimeToFight = (volunteer: VolunteerCandidate): boolean => volunteer.fightsInTournamentIds.every((tournamentId) => {
+        const ownPhases = poolPhases.filter((state) => state.tournamentId === tournamentId);
+        if (ownPhases.length === 0) return true;
+        const unblocked = ownPhases.filter((state) => !blockedTimeSlotsByUserId.get(volunteer.userId)?.has(state.timeSlotId));
+        return unblocked.length > 1;
+      });
 
       for (const [role, count] of counts) {
         if (count <= 0) continue;
@@ -1401,32 +1390,12 @@ export class EventPlannerView extends BaseComponent {
             const phaseUsed = new Set<string>();
             for (const assignment of phase.assignments ?? []) phaseUsed.add(assignment.userId);
 
-            const preferenceScore = (volunteer: { user: ApiUser }): number => {
-              if (role === "JUDGE") return (volunteer.user.judgeVolunteer ? 100 : 0) + skillLevel(volunteer.user.skills, "JUDGE");
-              if (role === "JURY") return (volunteer.user.juryVolunteer ? 100 : 0) + skillLevel(volunteer.user.skills, "JURY");
-              if (role === "TABLE") return volunteer.user.tableVolunteer ? 100 : 0;
-              return volunteer.user.otherVolunteer ? 100 : 0;
-            };
-
-            const candidates = [...volunteers.values()]
-              .filter((volunteer) => {
-                if (phaseUsed.has(volunteer.userId)) return false;
-                if (blockedTimeSlotsByUserId.get(volunteer.userId)?.has(phaseState.timeSlotId)) return false;
-                // fighter-volunteer: leave at least one unblocked pool phase in their tournament for fighting
-                if (volunteer.kind === "BOTH") {
-                  const ownPhases = poolPhases.filter((state) => state.tournamentId === volunteer.tournamentId);
-                  const unblocked = ownPhases.filter((state) => !blockedTimeSlotsByUserId.get(volunteer.userId)?.has(state.timeSlotId));
-                  if (unblocked.length <= 1) return false;
-                }
-                return true;
-              })
-              .sort((left, right) => {
-                const scoreDiff = preferenceScore(right) - preferenceScore(left);
-                if (scoreDiff !== 0) return scoreDiff;
-                return left.username.localeCompare(right.username);
-              });
-
-            const volunteer = candidates[0];
+            const volunteer = pickVolunteer(volunteers, role, (userId) => {
+              if (phaseUsed.has(userId)) return true;
+              if (blockedTimeSlotsByUserId.get(userId)?.has(phaseState.timeSlotId)) return true;
+              const candidate = volunteers.find((item) => item.userId === userId);
+              return candidate !== undefined && !keepsTimeToFight(candidate);
+            });
             if (!volunteer) continue;
 
             const assignment = await this.#api.createScheduledAssignment(phaseState.scheduledPhaseId, {
@@ -1517,24 +1486,32 @@ interface PoolState {
   preferredCount: number;
 }
 
-function skillLevel(skills: ApiSkill[] | undefined, skillName: string): number {
-  return skills?.find((skill) => skill.skillName === skillName && skill.skillLevel > 0)?.skillLevel ?? 0;
+/** Whether a volunteer fits a role: a wish for it, or (judge and jury) a level for it. */
+function volunteerHasSkill(participant: ApiEventParticipant, role: VolunteerRole): boolean {
+  if (role === "JUDGE") return participant.preferences.JUDGE || participantSkillLevel(participant.skills.JUDGE) > 0;
+  if (role === "JURY") return participant.preferences.JURY || participantSkillLevel(participant.skills.JURY) > 0;
+  if (role === "TABLE") return participant.preferences.TABLE;
+  return participant.preferences.OTHER;
 }
 
-function renderVolunteerSkills(skills: NonNullable<ApiEvent["tournaments"][number]["entries"][number]["user"]["skills"]>): string {
-  return skills
-    .filter((skill) => (skill.skillName === "JUDGE" || skill.skillName === "JURY") && skill.skillLevel > 0)
-    .map((skill) => {
-      const label = skill.skillName === "JUDGE" ? "Judge" : "Jury";
-      const stars = Array.from({ length: skill.skillLevel }, () => "&#9733;").join("");
-      return `<span class="volunteer-skill"><span class="volunteer-skill-label">${escapeHtml(label)}</span><span class="volunteer-skill-stars" aria-hidden="true">${stars}</span></span>`;
+/** Judge and jury levels: stars for the level that counts (assessed, else self), and both levels as text. */
+function renderVolunteerSkills(participant: ApiEventParticipant): string {
+  return (["JUDGE", "JURY"] as const)
+    .map((skillName) => {
+      const skill = participant.skills[skillName];
+      const level = participantSkillLevel(skill);
+      if (level <= 0 && skill.self === null && skill.assessed === null) return "";
+      const label = skillName === "JUDGE" ? "Judge" : "Jury";
+      const stars = Array.from({ length: level }, () => "&#9733;").join("");
+      const levels = [skill.self !== null ? `self ${skill.self}` : "", skill.assessed ? `assessed ${skill.assessed.level}` : ""].filter(Boolean).join(" · ");
+      return `<span class="volunteer-skill"><span class="volunteer-skill-label">${escapeHtml(label)}</span><span class="volunteer-skill-stars" aria-hidden="true">${stars}</span><span class="volunteer-skill-levels">${escapeHtml(levels)}</span></span>`;
     })
     .join("");
 }
 
-function renderVolunteerTooltip(username: string, skills: ApiSkill[]): string {
-  const skillMarkup = renderVolunteerSkills(skills);
-  const wishMarkup = renderVolunteerWishes(skills);
+function renderVolunteerTooltip(username: string, participant: ApiEventParticipant): string {
+  const skillMarkup = renderVolunteerSkills(participant);
+  const wishMarkup = renderVolunteerWishes(participant);
   if (!skillMarkup && !wishMarkup) {
     return "";
   }
@@ -1548,15 +1525,17 @@ function renderVolunteerTooltip(username: string, skills: ApiSkill[]): string {
   `;
 }
 
-function renderVolunteerWishes(skills: ApiSkill[]): string {
-  const labels: Array<[ApiSkill["skillName"], string]> = [
+/** The roles the person would like to do at this Event. */
+function renderVolunteerWishes(participant: ApiEventParticipant): string {
+  const labels: Array<[keyof ApiEventParticipant["preferences"], string]> = [
     ["JUDGE", "Judge"],
     ["JURY", "Jury"],
     ["TABLE", "Table"],
+    ["OTHER", "Facilitator"],
   ];
 
   return labels
-    .filter(([skillName]) => skills.some((skill) => skill.skillName === skillName))
+    .filter(([role]) => participant.preferences[role])
     .map(([, label]) => `<span class="volunteer-wish">${escapeHtml(label)}</span>`)
     .join("");
 }
@@ -1660,7 +1639,7 @@ function buildTournamentSuggestion(
 ): TournamentSuggestion {
   const poolStage = tournament.stages.find((stage) => stage.type === "POOL");
   const eliminationStage = tournament.stages.find((stage) => stage.type === "ELIMINATION" || stage.type === "SEMI_FINAL" || stage.type === "BRONZE_FINAL" || stage.type === "FINAL");
-  const participantCount = tournament.entries.filter((entry) => entry.kind !== "VOLUNTEER").length;
+  const participantCount = tournament.entries.filter((entry) => entry.participantStatus !== "WITHDRAWN").length;
   const ruleset = resolveStageRuleset(poolStage?.ruleset ?? tournament.ruleset ?? eventRuleset);
   const minPoolSize = poolStage?.minPoolSize ?? 4;
   const maxPoolSize = poolStage?.maxPoolSize ?? 6;

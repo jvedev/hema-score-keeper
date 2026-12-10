@@ -16,6 +16,8 @@ const match = (id: string, round: number, position: number, kind: "MAIN" | "BRON
   bracketRound: round,
   bracketPosition: position,
   bracketKind: kind,
+  withdrawnEntryId: null,
+  awaitsBronzeWinner: false,
 });
 
 const tournament = (stages: ApiMatch[][]): ApiTournament =>

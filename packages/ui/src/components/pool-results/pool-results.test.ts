@@ -119,4 +119,24 @@ describe("pool-results", () => {
     const titles = [...element.shadowRoot!.querySelectorAll(".pool-card-title")].map((title) => title.textContent!.trim());
     expect(titles).toEqual(["Pool 1 · Arena Red", "Pool 2 · Arena Blue"]);
   });
+
+  it("counts a withdrawn (void) pool match as finished and leaves it out of the standings, as the backend does", () => {
+    setLocale("en");
+    const event = poolEvent();
+    const tournament = event.tournaments[0]!;
+    tournament.entries.push({ ...tournament.entries[0]!, id: "e3", userId: "e3", user: { ...tournament.entries[0]!.user, id: "e3", username: "Drew" } });
+    const round = tournament.stages[0]!.rounds![0]!;
+    round.matches = [
+      { ...round.matches![0]!, withdrawnEntryId: null, awaitsBronzeWinner: false },
+      { ...round.matches![0]!, id: "m2", entryAId: "e1", entryBId: "e3", winnerEntryId: null, scoreA: null, scoreB: null, withdrawnEntryId: "e3", awaitsBronzeWinner: false },
+    ];
+    element = document.createElement("pool-results") as PoolResults;
+    document.body.appendChild(element);
+    element.setData(event, tournament.stages[0]!, tournament);
+    const root = element.shadowRoot!;
+    expect(root.querySelector(".pool-card .status-badge.status-success")).not.toBeNull();
+    const alex = [...root.querySelectorAll(".standings-table tbody tr")].find((row) => row.textContent!.includes("Alex"))!;
+    expect(alex.textContent).toContain("1");
+    expect(root.querySelector(".pool-card .status-badge.status-warning")).toBeNull();
+  });
 });

@@ -251,7 +251,8 @@ export class PoolResults extends BaseComponent {
       scoreA: m.scoreA,
       scoreB: m.scoreB,
       winnerEntryId: m.winnerEntryId,
-      isFinished: poolMatchFinished(m),
+      // A match of a fighter who withdrew from the Event is void: finished, and left out of the standings.
+      isFinished: poolMatchFinished({ ...m, withdrawn: Boolean(m.withdrawnEntryId) }),
     }));
     const completedMatches = formattedMatches.filter((m) => m.isFinished).length;
     const totalMatches = matches.length;
@@ -260,7 +261,7 @@ export class PoolResults extends BaseComponent {
     // The shared ranking (@hema/ranking) is the one bracket seeding uses on the server.
     const standings: PoolStandingRow[] = poolStandings(
       fighters.map((fighter) => ({ entryId: fighter.id, seed: fighter.seed })),
-      matches,
+      matches.map((match) => ({ ...match, withdrawn: Boolean(match.withdrawnEntryId) })),
     ).map((row) => ({
       rank: row.rank,
       entryId: row.entryId,

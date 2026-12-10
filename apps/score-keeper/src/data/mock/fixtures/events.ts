@@ -44,6 +44,10 @@ const openStage = {
   preferredPoolSize: 5,
   eliminationParticipantCount: null,
   timeBetweenMatchesMinutes: 2,
+  seeding: null,
+  pairing: null,
+  bronzeMatch: null,
+  separateFinalStages: null,
   rounds: [
     {
       id: "round-1",
@@ -64,6 +68,8 @@ const openStage = {
           bracketRound: null,
           bracketPosition: null,
           bracketKind: null,
+          withdrawnEntryId: null,
+          awaitsBronzeWinner: false,
         },
         {
           id: "match-2",
@@ -79,6 +85,8 @@ const openStage = {
           bracketRound: null,
           bracketPosition: null,
           bracketKind: null,
+          withdrawnEntryId: null,
+          awaitsBronzeWinner: false,
         },
       ],
     },
@@ -101,6 +109,8 @@ const openStage = {
           bracketRound: null,
           bracketPosition: null,
           bracketKind: null,
+          withdrawnEntryId: null,
+          awaitsBronzeWinner: false,
         },
         {
           id: "match-4",
@@ -116,6 +126,8 @@ const openStage = {
           bracketRound: null,
           bracketPosition: null,
           bracketKind: null,
+          withdrawnEntryId: null,
+          awaitsBronzeWinner: false,
         },
       ],
     },
@@ -154,6 +166,7 @@ const activeSchedule = {
       label: "Block 1",
       color: "#6b7280",
       isBreak: false,
+      isCheckIn: false,
       scheduledPhases: [
         {
           id: "phase-1",
@@ -183,6 +196,7 @@ const activeSchedule = {
       label: "Block 2",
       color: "#6b7280",
       isBreak: false,
+      isCheckIn: false,
       scheduledPhases: [
         {
           id: "phase-3",
@@ -207,6 +221,19 @@ const activeSchedule = {
   ],
 };
 
+/** A planned, unpublished Event without date or place (the lifecycle fields every Event carries). */
+const plannedLifecycle: Pick<ApiEvent, "isPublic" | "allowedActions" | "status" | "date" | "venueName" | "address" | "minimumOfficials" | "startTimeMinutes" | "endTimeMinutes"> = {
+  isPublic: false,
+  allowedActions: [],
+  status: "PLANNED",
+  date: null,
+  venueName: null,
+  address: null,
+  minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 },
+  startTimeMinutes: 540,
+  endTimeMinutes: null,
+};
+
 /** The default palette of a new Event (red and blue). */
 function defaultColors(eventId: string): ApiEvent["colors"] {
   return [
@@ -221,6 +248,7 @@ export const events: readonly ApiEvent[] = [
     eventName: "Summer Open",
     ruleset: defaultRuleset,
     allFightersAreVolunteers: false,
+    ...plannedLifecycle,
     schedule: activeSchedule,
     arenas: [ringOne, ringTwo],
     rulesets: [defaultRuleset],
@@ -232,6 +260,7 @@ export const events: readonly ApiEvent[] = [
     eventName: "Autumn Cup",
     ruleset: null,
     allFightersAreVolunteers: false,
+    ...plannedLifecycle,
     arenas: [
       {
         id: "arena-3",
@@ -251,7 +280,9 @@ function fighterEntry(id: string, userId: string, username: string) {
     id,
     tournamentId: "tournament-1",
     userId,
-    kind: "FIGHTER" as const,
+    eventParticipantId: `participant-${userId}`,
+    participantStatus: "CONFIRMED" as const,
+    isVolunteer: false,
     seed: null,
     user: {
       id: userId,

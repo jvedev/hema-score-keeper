@@ -469,6 +469,8 @@ function renderTournamentWorkspace(
     view.setAttribute("score-keeper-url", import.meta.env.VITE_SCORE_KEEPER_URL ?? "");
 
     view.addEventListener("planning-requested", () => navigateTo({ kind: "event-planning", eventId }));
+    // Volunteering, wishes, skills and withdrawals are kept per Event on the participants page.
+    view.addEventListener("participants-requested", (e: any) => navigateTo({ kind: "event-participants", eventId: e.detail?.eventId ?? eventId }));
 
     // The workspace saves through the API itself; it reports a refreshed event so the breadcrumb follows renames.
     view.addEventListener("event-refreshed", (e: any) => {

@@ -532,6 +532,21 @@ describe("ring mode", () => {
   });
 });
 
+describe("withdrawn fighters", () => {
+  it("a bout with a withdrawn fighter is not offered as the next bout and cannot be opened", async () => {
+    asKeeper();
+    (api.ring as RingByToken).bouts = [{ ...boutRow("b1", 1), withdrawnSide: "LEFT" }, boutRow("b2", 2)];
+    const ring = controller();
+    await ring.open("tok");
+    expect(state().nextBoutId).toBe("b2");
+    api.calls = [];
+    await ring.openBout("b1");
+    expect(state().screen).toBe("ring");
+    expect(api.calls).toEqual([]);
+    expect(screen.opened).toBeNull();
+  });
+});
+
 describe("ring mode fixes", () => {
   it("a read that races an acknowledged write is read again before the queue is reconciled", async () => {
     asKeeper();

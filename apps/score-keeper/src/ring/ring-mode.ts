@@ -2,7 +2,7 @@ import { escapeHtml, LOCALE_CHANGE_EVENT, setLocale, t, type FightView, type Mat
 import type { BoutScore, LiveBoutRow } from "./live-client";
 import { LiveClient } from "./live-client";
 import { textColorFor } from "../scoreboard/scoreboard-view";
-import { boutRowText, loadRetryText, type Translate } from "./ring-texts";
+import { boutRowAction, boutRowStatus, boutRowText, loadRetryText, type Translate } from "./ring-texts";
 import { RingController, ringPenalties, type BoutScreen, type NotAppliedItem, type OpenBout, type PhaseView, type RingModeState, type RingView, type SendStatus } from "./ring-controller";
 import { renderRingSettings, ringColors, RingSettingsPanel, scoreboardChange } from "./ring-settings";
 
@@ -400,21 +400,20 @@ function renderNotice(state: Readonly<RingModeState>): string {
   return `<p class="ring-notice" role="alert">${escapeHtml(t(state.notice.key, state.notice.params ?? {}))}</p>`;
 }
 
-const STATUS_KEYS = { PENDING: "ring.statusPending", RUNNING: "ring.statusRunning", DONE: "ring.statusDone" } as const;
-
 function renderBoutRow(bout: LiveBoutRow, state: Readonly<RingModeState>): string {
   const text = boutRowText(Number(bout.score?.doubles ?? 0), t as Translate);
   const score = bout.score
     ? `<span class="ring-bout-score">${Number(bout.score.left)} – ${Number(bout.score.right)}${text.doubles ? ` <small>${escapeHtml(text.doubles)}</small>` : ""}</span>`
     : "";
-  const action =
-    bout.status === "DONE"
-      ? ""
-      : `<button type="button" class="mode-button" data-action="open" data-bout="${escapeHtml(bout.id)}">${escapeHtml(t(state.isKeeper ? "ring.open" : "ring.view"))}</button>`;
-  return `<li class="ring-bout ring-bout-${escapeHtml(bout.status.toLowerCase())}${bout.id === state.nextBoutId ? " ring-bout-next" : ""}">
+  const button = boutRowAction(bout, state.isKeeper, t as Translate);
+  const action = button
+    ? `<button type="button" class="mode-button" data-action="open" data-bout="${escapeHtml(bout.id)}"${button.disabled ? " disabled" : ""}>${escapeHtml(button.label)}</button>`
+    : "";
+  const withdrawn = bout.withdrawnSide && bout.status !== "DONE" ? " ring-bout-withdrawn" : "";
+  return `<li class="ring-bout ring-bout-${escapeHtml(bout.status.toLowerCase())}${withdrawn}${bout.id === state.nextBoutId ? " ring-bout-next" : ""}">
       <span class="ring-bout-order">${Number(bout.order)}</span>
       <span class="ring-bout-names">${escapeHtml(bout.fighterLeft)} <small>${escapeHtml(text.vs)}</small> ${escapeHtml(bout.fighterRight)}
-        <small class="ring-bout-status">${escapeHtml(t(STATUS_KEYS[bout.status] ?? "ring.statusPending"))}</small></span>
+        <small class="ring-bout-status">${escapeHtml(boutRowStatus(bout, t as Translate))}</small></span>
       ${score}
       ${action}
     </li>`;

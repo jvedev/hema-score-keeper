@@ -17,10 +17,16 @@ import {
   type ApiTournament,
   type ApiTournamentAdmin,
   type ApiTournamentAdminCandidate,
-  type EntryKind,
   type StageOfficialRole,
 } from "@hema/event-admin-api";
 import "./event-view-app.css";
+
+/** The old entry roles this unmounted view still shows; an entry is now a fighter, "BOTH" when the person also volunteers. */
+type EntryKind = "FIGHTER" | "VOLUNTEER" | "BOTH";
+
+function entryKindOf(entry: ApiEntry): EntryKind {
+  return entry.isVolunteer ? "BOTH" : "FIGHTER";
+}
 import "../pool-results/pool-results.js";
 import { t } from "../../i18n/i18n.js";
 import {
@@ -702,7 +708,7 @@ function renderStageArenaCreateForm(event: ApiEvent, stage: ApiStage): string {
 }
 
 function renderStageOfficialCreateForm(tournament: ApiTournament, stage: ApiStage): string {
-  const officials = tournament.entries.filter((entry) => entry.kind !== "FIGHTER");
+  const officials = tournament.entries.filter((entry) => entryKindOf(entry) !== "FIGHTER");
   if (officials.length === 0) {
     return renderEmptyCard("Maak eerst een vrijwilliger aan in deze categorie.");
   }
@@ -1050,7 +1056,7 @@ function renderEditorFields(
     }
     case "entry": {
       const item = findEntryInEvent(event, editor.id);
-      const kind = item?.kind ?? editor.entryKind ?? "FIGHTER";
+      const kind = (item ? entryKindOf(item) : undefined) ?? editor.entryKind ?? "FIGHTER";
       if (!item) {
         const isBulkEntry = editor.entryMode === "bulk";
         return `
@@ -1109,7 +1115,7 @@ function renderEditorFields(
     }
     case "stage-official": {
       const assignedEntryIds = new Set(stage?.officials.map((official) => official.entryId));
-      const availableOfficials = tournament?.entries.filter((entry) => entry.kind !== "FIGHTER" && !assignedEntryIds.has(entry.id)) ?? [];
+      const availableOfficials = tournament?.entries.filter((entry) => entryKindOf(entry) !== "FIGHTER" && !assignedEntryIds.has(entry.id)) ?? [];
       return `
         ${renderSelect("entryId", "Vrijwilliger", availableOfficials.map((entry) => [entry.id, entry.user.username]), "Geen vrije vrijwilligers")}
         ${renderSelect("role", "Rol", [["JUDGE", "Scheids"], ["JURY", "Jury"], ["TABLE", "Tafel"]])}
@@ -1181,7 +1187,7 @@ function renderCreateButton(editor: EditorKind, label: string, entryKind?: Entry
 function renderTournamentTab(event: ApiEvent, tournament: ApiTournament): string {
   switch (state.tournamentTab) {
     case "entries":
-      return renderEntryList(tournament.entries.filter((entry) => entry.kind !== "VOLUNTEER"));
+      return renderEntryList(tournament.entries.filter((entry) => entryKindOf(entry) !== "VOLUNTEER"));
     case "officials":
       return renderTournamentOfficials(tournament);
     case "admins":
@@ -1365,7 +1371,7 @@ function renderEventOfficials(event: ApiEvent): string {
         .map(({ entry, assignments }) => `
           <div class="info-card">
             <div class="info-card-title">${escapeHtml(entry.user.username)}</div>
-            <div class="info-card-subtitle">${escapeHtml(roleLabel(entry.kind))}</div>
+            <div class="info-card-subtitle">${escapeHtml(roleLabel(entryKindOf(entry)))}</div>
             <div class="badge-row">
               ${assignments.length > 0
                 ? assignments.map((assignment) => `<span class="badge badge-muted">${escapeHtml(assignment)}</span>`).join("")
@@ -1397,7 +1403,7 @@ function renderEntryCard(entry: ApiEntry): string {
       <div class="info-card-title">${escapeHtml(entry.user.username)}</div>
       <div class="info-card-subtitle">Seed ${entry.seed ?? "n.v.t."}</div>
       <div class="badge-row">
-        <span class="badge badge-muted">${escapeHtml(roleLabel(entry.kind))}</span>
+        <span class="badge badge-muted">${escapeHtml(roleLabel(entryKindOf(entry)))}</span>
       </div>
       ${renderEntryActions(entry)}
     </div>
@@ -1425,7 +1431,7 @@ function renderResourceActions(kind: "tournament" | "arena" | "stage", id: strin
 }
 
 function renderTournamentOfficials(tournament: ApiTournament): string {
-  const officials = tournament.entries.filter((entry) => entry.kind !== "FIGHTER");
+  const officials = tournament.entries.filter((entry) => entryKindOf(entry) !== "FIGHTER");
   if (officials.length === 0) {
     return renderEmptyCard("Geen vrijwilligers in dit toernooi.");
   }
@@ -1438,7 +1444,7 @@ function renderTournamentOfficials(tournament: ApiTournament): string {
           return `
             <div class="info-card">
               <div class="info-card-title">${escapeHtml(entry.user.username)}</div>
-              <div class="info-card-subtitle">${escapeHtml(roleLabel(entry.kind))}</div>
+              <div class="info-card-subtitle">${escapeHtml(roleLabel(entryKindOf(entry)))}</div>
               <div class="badge-row">
                 ${assignments.length > 0
                   ? assignments.map((assignment) => `<span class="badge badge-muted">${escapeHtml(assignment)}</span>`).join("")
@@ -2719,14 +2725,13 @@ async function saveEditor(
       const tournamentId = id
         ? requireFormString(formData.get("tournamentId"), "Tournament")
         : tournament?.id ?? (() => { throw new Error("Select a tournament first."); })();
-      const entryKind = requireFormString(formData.get("entryKind"), "Entry type") as EntryKind;
       if (id) {
         const username = requireFormString(formData.get("username"), "Naam");
         const seed = optionalFormNumber(formData.get("seed"), "Seed");
         const entry = findEntryInEvent(event, id);
         if (!entry) throw new Error("Inschrijving niet gevonden.");
         await api.updateUser(entry.userId, { username });
-        await api.updateEntry(id, { tournamentId, kind: entryKind, seed: seed ?? null });
+        await api.updateEntry(id, { tournamentId, seed: seed ?? null });
         await saveVolunteerPreferences(entry.userId, formData);
         await saveVolunteerSkills(entry.userId, formData, entry.user.skills ?? []);
       } else {
@@ -2741,14 +2746,11 @@ async function saveEditor(
               user = await api.createUser({ username });
               users.push(user);
             }
-            const role = entryKind === "FIGHTER" && (formData.get("alsoVolunteer") === "on" || event?.allFightersAreVolunteers)
-              ? "BOTH"
-              : entryKind;
             const existingEntry = tournament?.entries.find((entry) => entry.userId === user.id);
             if (existingEntry) {
-              await api.updateEntry(existingEntry.id, { tournamentId, kind: role });
+              await api.updateEntry(existingEntry.id, { tournamentId });
             } else {
-              await api.createEntry({ tournamentId, userId: user.id, kind: role });
+              await api.createEntry({ tournamentId, userId: user.id });
             }
             if (isNewUser) {
               await saveVolunteerPreferences(user.id, formData);
@@ -2763,14 +2765,11 @@ async function saveEditor(
           (candidate) => candidate.username.localeCompare(username, undefined, { sensitivity: "accent" }) === 0,
         );
         const user = existingUser ?? await api.createUser({ username });
-        const role = entryKind === "FIGHTER" && (formData.get("alsoVolunteer") === "on" || event?.allFightersAreVolunteers)
-          ? "BOTH"
-          : entryKind;
         const existingEntry = tournament?.entries.find((entry) => entry.userId === user.id);
         if (existingEntry) {
-          await api.updateEntry(existingEntry.id, { tournamentId, kind: role });
+          await api.updateEntry(existingEntry.id, { tournamentId });
         } else {
-          await api.createEntry({ tournamentId, userId: user.id, kind: role });
+          await api.createEntry({ tournamentId, userId: user.id });
         }
         if (!existingUser) {
           await saveVolunteerPreferences(user.id, formData);
@@ -3079,12 +3078,12 @@ function collectVolunteerCards(event: ApiEvent, tournament: ApiTournament | unde
   const entries = tournament ? tournament.entries : event.tournaments.flatMap((candidate) => candidate.entries);
   const cards = new Map<string, ApiEntry>();
   for (const entry of entries) {
-    if (entry.kind === "FIGHTER") {
+    if (entryKindOf(entry) === "FIGHTER") {
       continue;
     }
 
     const existing = cards.get(entry.userId);
-    if (!existing || (existing.kind !== "BOTH" && entry.kind === "BOTH")) {
+    if (!existing || (entryKindOf(existing) !== "BOTH" && entryKindOf(entry) === "BOTH")) {
       cards.set(entry.userId, entry);
     }
   }
@@ -3098,7 +3097,7 @@ function renderVolunteerCard(entry: ApiEntry): string {
       <header class="editor-card-header">
         <div>
           <div class="volunteer-name">${escapeHtml(entry.user.username)}</div>
-          <p class="editor-note">${escapeHtml(roleLabel(entry.kind))}</p>
+          <p class="editor-note">${escapeHtml(roleLabel(entryKindOf(entry)))}</p>
         </div>
         ${renderVolunteerSummary(entry.user, entry.user.skills ?? [])}
       </header>
@@ -3111,7 +3110,7 @@ function renderVolunteerCard(entry: ApiEntry): string {
 
 function findVolunteerEntry(event: ApiEvent, userId: string, tournamentId?: string): ApiEntry | undefined {
   const tournaments = tournamentId ? event.tournaments.filter((candidate) => candidate.id === tournamentId) : event.tournaments;
-  return tournaments.flatMap((tournament) => tournament.entries).find((entry) => entry.userId === userId && entry.kind !== "FIGHTER");
+  return tournaments.flatMap((tournament) => tournament.entries).find((entry) => entry.userId === userId && entryKindOf(entry) !== "FIGHTER");
 }
 
 function findEntryInEvent(event: ApiEvent | undefined, id: string | undefined): ApiEntry | undefined {
@@ -3200,7 +3199,7 @@ function summarizeEvent(event: ApiEvent): {
   fighters: number;
   officials: number;
 } {
-  const fighters = event.tournaments.flatMap((tournament) => tournament.entries.filter((entry) => entry.kind !== "VOLUNTEER"));
+  const fighters = event.tournaments.flatMap((tournament) => tournament.entries.filter((entry) => entryKindOf(entry) !== "VOLUNTEER"));
   const officials = collectEventOfficials(event);
   return {
     ruleset: event.ruleset ? rulesetLabel(event.ruleset) : "Geen ruleset",
@@ -3246,7 +3245,7 @@ function collectEventOfficials(event: ApiEvent): Array<{ entry: ApiEntry; assign
   return event.tournaments
     .flatMap((tournament) =>
       tournament.entries
-        .filter((entry) => entry.kind !== "FIGHTER")
+        .filter((entry) => entryKindOf(entry) !== "FIGHTER")
         .map((entry) => ({ entry, assignments: collectEntryAssignments(tournament, entry.id) })),
     )
     .sort((left, right) => left.entry.user.username.localeCompare(right.entry.user.username));

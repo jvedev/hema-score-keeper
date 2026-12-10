@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { ApiEventParticipant, ApiMinimumOfficials } from "@hema/event-admin-api";
 import { installListPlannerEventsMock } from "../../../test/mocks/list-planner-events.mock.mjs";
 import { installLoadPlannerScheduleMock } from "../../../test/mocks/load-planner-schedule.mock.mjs";
 import "./event-planner-view";
@@ -222,9 +223,140 @@ describe("event-planner-view", () => {
     expect(eventsMock.calls).toHaveLength(2);
     expect(scheduleMock.calls).toHaveLength(1);
   });
+
+  it("leaves withdrawn fighters out of the fighter list and random pool assignment", async () => {
+    const { assignmentCalls } = installPlannerFetchMock(false, { withdrawnUserIds: ["fighter-1-4"] });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="fighters"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await waitForElement(element.shadowRoot as ShadowRoot, '.fighter-source[data-user-id="fighter-1-5"]');
+    expect(element.shadowRoot?.querySelector('.fighter-source[data-user-id="fighter-1-4"]')).toBeNull();
+
+    element.shadowRoot!.querySelector<HTMLButtonElement>('button[data-click-action="random-assign-fighters"]')!.click();
+    await expect.poll(() => assignmentCalls.filter((call) => call.scheduledPhaseId === "phase-1").length).toBe(4);
+    const phaseOne = assignmentCalls.filter((call) => call.scheduledPhaseId === "phase-1").map((call) => call.userId);
+    expect(phaseOne).not.toContain("fighter-1-4");
+    expect(phaseOne).toContain("fighter-1-8");
+  });
+
+  it("lists volunteering participants who have not withdrawn, with self and assessed levels", async () => {
+    const { participantCalls } = installPlannerFetchMock(false, {
+      participants: [
+        ...defaultParticipants(),
+        plannerParticipant("user-9", "fights-only", { isVolunteer: false }),
+        plannerParticipant("user-10", "gone", { status: "WITHDRAWN", preferences: { JUDGE: true, JURY: true, TABLE: true, OTHER: true } }),
+        plannerParticipant("user-11", "assessed-one", {
+          skills: {
+            JUDGE: { self: 2, assessed: { level: 4, by: null, at: "2026-12-01T00:00:00.000Z" }, suggestion: null },
+            JURY: { self: null, assessed: null, suggestion: null },
+          },
+        }),
+      ],
+    });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="volunteers"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+
+    await waitForElement(element.shadowRoot as ShadowRoot, '.volunteer-source[data-user-id="user-11"]');
+    expect(element.shadowRoot?.querySelector('.volunteer-source[data-user-id="user-9"]')).toBeNull();
+    expect(element.shadowRoot?.querySelector('.volunteer-source[data-user-id="user-10"]')).toBeNull();
+    const assessed = element.shadowRoot!.querySelector('.volunteer-source[data-user-id="user-11"] .volunteer-skills')!.textContent ?? "";
+    expect(assessed).toContain("self 2");
+    expect(assessed).toContain("assessed 4");
+    expect(participantCalls).toEqual(["/api/v1/events/event-1/participants"]);
+  });
+
+  it("starts the auto-assign counts at the Event's minimum officials", async () => {
+    installPlannerFetchMock(false, { minimumOfficials: { JUDGE: 2, JURY: 3, TABLE: 2, FACILITATOR: 0 } });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="volunteers"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const value = (role: string) => element.shadowRoot!.querySelector<HTMLInputElement>(`input[data-auto-count="${role}"]`)!.value;
+    await expect.poll(() => value("judge")).toBe("2");
+    expect(value("jury")).toBe("3");
+    expect(value("table")).toBe("2");
+    expect(value("facilitator")).toBe("0");
+  });
+
+  it("auto-assigns the best volunteer by preference and level, never a withdrawn one", async () => {
+    const { assignmentCalls } = installPlannerFetchMock(false, {
+      minimumOfficials: { JUDGE: 1, JURY: 0, TABLE: 0, FACILITATOR: 0 },
+      participants: [
+        ...defaultParticipants(),
+        plannerParticipant("user-10", "gone", {
+          status: "WITHDRAWN",
+          preferences: { JUDGE: true, JURY: true, TABLE: true, OTHER: true },
+          skills: { JUDGE: { self: 5, assessed: null, suggestion: null }, JURY: { self: null, assessed: null, suggestion: null } },
+        }),
+      ],
+    });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="volunteers"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const button = await waitForElement<HTMLButtonElement>(element.shadowRoot as ShadowRoot, 'button[data-click-action="auto-assign-volunteers"]');
+    button.click();
+    await expect.poll(() => assignmentCalls.length).toBeGreaterThan(0);
+    await expect.poll(() => element.shadowRoot!.querySelector<HTMLButtonElement>('button[data-click-action="auto-assign-volunteers"]')?.textContent?.trim()).toBe("Auto-assign volunteers");
+    // jury-02 already judges phase-1 in this time slot, so judge-01 is the only free volunteer left for it.
+    expect(assignmentCalls).toEqual([{ scheduledPhaseId: "phase-1", userId: "user-1", role: "JUDGE" }]);
+  });
 });
 
-function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: { checkInSlot?: boolean } = {}) {
+interface PlannerMockOptions {
+  checkInSlot?: boolean;
+  /** Fighters whose event participant has withdrawn. */
+  withdrawnUserIds?: string[];
+  /** The Event's participants; defaults to two volunteers (judge-01, jury-02). */
+  participants?: ApiEventParticipant[];
+  minimumOfficials?: ApiMinimumOfficials;
+}
+
+function plannerParticipant(userId: string, username: string, overrides: Partial<ApiEventParticipant> = {}): ApiEventParticipant {
+  return {
+    id: `event-participant-${userId}`,
+    eventId: "event-1",
+    userId,
+    user: { id: userId, name: username, username, clubId: null },
+    status: "CONFIRMED",
+    isVolunteer: true,
+    preferences: { JUDGE: false, JURY: false, TABLE: false, OTHER: false },
+    entries: [],
+    skills: {
+      JUDGE: { self: null, assessed: null, suggestion: null },
+      JURY: { self: null, assessed: null, suggestion: null },
+    },
+    withdrawnAt: null,
+    withdrawnBy: null,
+    ...overrides,
+  };
+}
+
+const defaultParticipants = (): ApiEventParticipant[] => [
+  plannerParticipant("user-1", "judge-01", {
+    preferences: { JUDGE: true, JURY: true, TABLE: true, OTHER: false },
+    skills: {
+      JUDGE: { self: 3, assessed: null, suggestion: null },
+      JURY: { self: 4, assessed: null, suggestion: null },
+    },
+  }),
+  plannerParticipant("user-2", "jury-02", {
+    preferences: { JUDGE: true, JURY: false, TABLE: true, OTHER: false },
+    skills: {
+      JUDGE: { self: 2, assessed: null, suggestion: null },
+      JURY: { self: null, assessed: null, suggestion: null },
+    },
+  }),
+];
+
+function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: PlannerMockOptions = {}) {
   const eventsMock = installListPlannerEventsMock();
   const listEventsFetch = globalThis.fetch;
   eventsMock.restore();
@@ -234,9 +366,19 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
   let scheduleState: any;
   const assignmentCalls: Array<{ scheduledPhaseId: string; userId: string; role: string }> = [];
 
+  const participants = options.participants ?? defaultParticipants();
+  const participantCalls: string[] = [];
+
   globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const requestUrl = new URL(request.url);
+    if (request.method === "GET" && requestUrl.pathname.endsWith("/events/event-1/participants")) {
+      participantCalls.push(requestUrl.pathname);
+      return new Response(JSON.stringify(participants), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
     if (request.method === "GET" && requestUrl.pathname.endsWith("/schedule")) {
       if (scheduleState) {
         return new Response(JSON.stringify(scheduleState), {
@@ -247,6 +389,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
 
       const response = await loadScheduleFetch(request);
       const data = await response.json();
+      data.event.minimumOfficials = options.minimumOfficials ?? { JUDGE: 1, JURY: 1, TABLE: 2, FACILITATOR: 1 };
       data.event.tournaments = [
         {
           id: "tournament-1",
@@ -383,27 +526,13 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
             },
           ],
           entries: [
-            {
-              id: "entry-1",
-              tournamentId: "tournament-1",
-              userId: "user-1",
-              kind: "VOLUNTEER",
-              seed: null,
-              user: {
-                id: "user-1",
-                username: "judge-01",
-                skills: [
-                  { id: "skill-1", userId: "user-1", skillName: "JUDGE", skillLevel: 3 },
-                  { id: "skill-2", userId: "user-1", skillName: "JURY", skillLevel: 4 },
-                  { id: "skill-3", userId: "user-1", skillName: "TABLE", skillLevel: 5 },
-                ],
-              },
-            },
             ...Array.from({ length: 19 }, (_, index) => ({
               id: `participant-1-${index + 1}`,
               tournamentId: "tournament-1",
               userId: `fighter-1-${index + 1}`,
-              kind: "FIGHTER",
+              eventParticipantId: `event-participant-1-${index + 1}`,
+              participantStatus: options.withdrawnUserIds?.includes(`fighter-1-${index + 1}`) ? "WITHDRAWN" : "CONFIRMED",
+              isVolunteer: false,
               seed: index + 1,
               user: {
                 id: `fighter-1-${index + 1}`,
@@ -412,7 +541,6 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
                 juryVolunteer: false,
                 tableVolunteer: false,
                 otherVolunteer: false,
-                skills: [],
               },
             })),
           ],
@@ -482,26 +610,13 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
             },
           ],
           entries: [
-            {
-              id: "entry-2",
-              tournamentId: "tournament-2",
-              userId: "user-2",
-              kind: "VOLUNTEER",
-              seed: null,
-              user: {
-                id: "user-2",
-                username: "jury-02",
-                skills: [
-                  { id: "skill-4", userId: "user-2", skillName: "JUDGE", skillLevel: 2 },
-                  { id: "skill-5", userId: "user-2", skillName: "TABLE", skillLevel: 1 },
-                ],
-              },
-            },
             ...Array.from({ length: 12 }, (_, index) => ({
               id: `participant-2-${index + 1}`,
               tournamentId: "tournament-2",
               userId: `fighter-2-${index + 1}`,
-              kind: "FIGHTER",
+              eventParticipantId: `event-participant-2-${index + 1}`,
+              participantStatus: options.withdrawnUserIds?.includes(`fighter-2-${index + 1}`) ? "WITHDRAWN" : "CONFIRMED",
+              isVolunteer: false,
               seed: index + 1,
               user: {
                 id: `fighter-2-${index + 1}`,
@@ -510,7 +625,6 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
                 juryVolunteer: false,
                 tableVolunteer: false,
                 otherVolunteer: false,
-                skills: [],
               },
             })),
           ],
@@ -569,10 +683,10 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
               user: {
                 id: "user-2",
                 username: "jury-02",
-                skills: [
-                  { id: "skill-4", userId: "user-2", skillName: "JUDGE", skillLevel: 2 },
-                  { id: "skill-5", userId: "user-2", skillName: "TABLE", skillLevel: 1 },
-                ],
+                judgeVolunteer: false,
+                juryVolunteer: false,
+                tableVolunteer: false,
+                otherVolunteer: false,
               },
             },
             {
@@ -587,7 +701,6 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
                 juryVolunteer: false,
                 tableVolunteer: false,
                 otherVolunteer: false,
-                skills: [],
               },
             },
             {
@@ -602,7 +715,6 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
                 juryVolunteer: false,
                 tableVolunteer: false,
                 otherVolunteer: false,
-                skills: [],
               },
             },
           ],
@@ -657,7 +769,6 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
                 juryVolunteer: false,
                 tableVolunteer: false,
                 otherVolunteer: false,
-                skills: [],
               },
             },
           ],
@@ -744,7 +855,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
       const scheduledPhaseId = match?.[1] ?? "";
       const body = await request.json() as { userId: string; role: string };
       const scheduledPhase = findScheduledPhase(scheduleState, scheduledPhaseId);
-      const entry = findTournamentEntry(scheduleState, body.userId);
+      const entry = findTournamentEntry(scheduleState, body.userId) ?? findParticipantAsEntry(participants, body.userId);
       if (!scheduledPhase || !entry) {
         throw new Error("Assignment target not found.");
       }
@@ -784,7 +895,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: {
     return listEventsFetch(request);
   };
 
-  return { eventsMock, scheduleMock, assignmentCalls };
+  return { eventsMock, scheduleMock, assignmentCalls, participantCalls };
 }
 
 async function flush(): Promise<void> {
@@ -841,6 +952,13 @@ function findScheduledPhase(state: any, scheduledPhaseId: string) {
     }
   }
   return undefined;
+}
+
+function findParticipantAsEntry(participants: ApiEventParticipant[], userId: string) {
+  const participant = participants.find((candidate) => candidate.userId === userId);
+  return participant
+    ? { user: { id: participant.userId, username: participant.user.username, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }
+    : undefined;
 }
 
 function findTournamentEntry(state: any, userId: string) {
