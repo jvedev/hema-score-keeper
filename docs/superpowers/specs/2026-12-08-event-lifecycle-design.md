@@ -1,6 +1,6 @@
 # Event lifecycle, participants and check-in design
 
-Status: Approved (2026-12-08). Phase 0 implemented (2026-12-09); phase 1 (lifecycle, details, check-in slot, read-only and live-editing guards) implemented 2026-12-09 — see `plans/2026-12-08-event-lifecycle-phase-1.md`.
+Status: Approved (2026-12-08). Phase 0 implemented (2026-12-09); phase 1 (lifecycle, details, check-in slot, read-only and live-editing guards) implemented 2026-12-09 — see `plans/2026-12-08-event-lifecycle-phase-1.md`; phase 2 (event participants, volunteering, skills, withdrawal) implemented 2026-12-10, pending the dev database reset and the browser check — see `plans/2026-12-09-event-lifecycle-phase-2.md`.
 Date: 2026-12-08
 Source: design interview with the product owner on 2026-12-08 (24 decisions, recorded below)
 
@@ -217,7 +217,9 @@ Transitions:
    scheduled, minimum officials per role), editing rules per status, Event-admin rights fix.
 2. **Event participant and volunteers**: event participant with registration status, Event-level
    volunteering, role preferences per Event, two skill levels with per-Event assessment and
-   suggestions, planner assigns volunteers Event-wide.
+   suggestions, planner assigns volunteers Event-wide. *Implemented 2026-12-10 (plan
+   `plans/2026-12-09-event-lifecycle-phase-2.md`), including withdrawal; pending the dev database reset and
+   the browser check.*
 3. **Event-day app** (section 3.5b): app shell with role-based sections, score-keeper as locked
    ring mode with redirect from the old URL, day overview, status actions, activating time slots,
    small interventions.

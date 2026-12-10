@@ -2,21 +2,45 @@
 title: Participants
 part: tournament
 manuals: organiser, event-admin
-summary: Add, bulk import, edit, move and remove fighters and volunteers of a tournament.
+summary: The Event's people: fighters and volunteers, role preferences, judge and jury skill levels, and withdrawing someone.
 ---
-The **Participants** tab lists everybody in the tournament with their seed, name and role: **Fighter**, **Volunteer**, or **Fighter and volunteer**.
+Everybody who takes part in an Event is one **participant** of that Event, once, however many tournaments they fight in or whether they also help as an official. The **Participants** page (`/events/<event>/participants`) lists them. Open it from the **Participants** button on the Event page or from a tournament's workspace.
 
-![The Participants tab.](screenshots/ea-tournament-participants.png)
+A participant has a **status**: **Registered**, **Confirmed** or **Withdrawn**. People you add yourself start as *Confirmed*. They can be a **fighter** (they have an entry in one or more tournaments), a **volunteer**, or both. A person who only volunteers is simply a participant without entries.
 
-## Add people
+## The Participants page
 
-- **Add participant**: enter the name; tick **Also register as volunteer** for someone who also helps (judge, jury, table).
-- **Bulk import**: paste names, one per line. Names that are already in the tournament are skipped. What you typed survives switching tabs.
+- **Filters**: **All**, **Fighters**, **Volunteers** and **Withdrawn**.
+- **Add participant**: choose an existing person or enter a new name, tick the tournaments they fight in, and tick **Volunteer** if they also help. The person's own volunteer preferences are copied to this Event.
+- **Volunteer**: the checkbox decides whether the planner may use this person as an official.
+- **Role preferences**: Judge, Jury, Table and Other volunteer work. They start as a copy of the person's own default and can be changed per Event without changing the account.
+- **Rename**: changes the person's name.
+- **Remove** takes the person out of the Event (use **Withdraw** instead when they have already fought).
 
-## Edit a participant
+## Judge and jury skills
 
-**Edit** opens the person's details: username, the **Volunteer preferences** (Judge, Jury, Table, Other volunteer work) and **Skills** (star ratings for judge and jury work; a rating can be cleared). These details belong to the person's account and apply to every tournament. A username that is already taken is refused and nothing changes.
+For Judge and Jury the page shows three things:
 
-You can also move an entry to another tournament of the Event. That is refused when the person is already there, or has matches or official roles in the current tournament.
+- the person's **own level** (what they say about themselves; read-only here),
+- the **assessed level** for this Event, which you set in the select. The auto-assign in the planner uses it,
+- a **suggestion** when the person was assessed in an earlier Event: press **Adopt** to take it over.
 
-**Delete** asks "Remove {name} from this tournament?" before removing someone.
+> **Note:** Skill levels are never public, and a person never sees the level you assessed them at.
+
+## Withdraw a participant
+
+**Withdraw** opens a dialog that explains what will happen. Withdrawal applies to the whole Event, all tournaments and volunteer jobs of the person:
+
+- **During the pools**: the bouts they have left are cancelled and do not count in the standings.
+- **After the pools, before the elimination starts**: the bracket is drawn again without them; the best fighter who did not qualify comes in.
+- **During the elimination**: their opponent goes through.
+- **A finalist for gold** is replaced by the winner of the bronze final (the bronze match is fought first). Without a bronze match, the best-ranked semi-final loser takes the place.
+- **A finalist for bronze** is replaced by the best-ranked quarter-final loser (then losers of earlier rounds). A replacement waits until the round it is picked from has been decided.
+
+A bout that is **running** blocks the withdrawal: let the table finish or correct it first. **Undo withdrawal** is possible only while none of the person's bouts has been marked as withdrawn. In the score-keeper ring, a withdrawn bout shows **Withdrawn**, cannot be started and is skipped as the next bout.
+
+## In the tournament workspace
+
+The tournament's **Participants** tab adds **fighters only**: enter a name, or paste names under **Bulk import** (one per line; names already in the tournament are skipped). Fighters carry **Volunteer** and **Withdrawn** badges, and a name can be edited there. Volunteering, role preferences and skills are managed on the Event's Participants page.
+
+**Delete** asks "Remove {name} from this tournament?" before removing a fighter from the tournament. You can also move an entry to another tournament of the Event; that is refused when the person is already there, or has matches or official roles in the current tournament.

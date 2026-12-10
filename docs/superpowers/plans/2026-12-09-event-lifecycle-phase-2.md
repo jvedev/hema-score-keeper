@@ -43,6 +43,7 @@
 10. The event payload (`GET /api/v1/events/:id`, used by public screens) no longer carries `user.skills`; skills come only from the participants route. `PATCH /api/v1/entries/:id/participant` is removed (its fields move to `PATCH /api/v1/event-participants/:id`).
 11. The planner's auto-assign counts start at the Event's minimum officials (phase 1) instead of the hard-coded 1/1/2/1; the admin can still change them per run.
 12. `packages/ui/src/components/event-view/event-view-controller.ts` is mounted by no app; it only gets the type changes needed to compile (no new behaviour).
+13. *(Task 7 ruling.)* The fighter-volunteer auto-assign rule now applies per tournament the person fights in: a volunteer keeps at least one unblocked pool phase in each of their tournaments; a tournament without pool phases does not block them.
 
 ## Review Focus
 
@@ -243,4 +244,19 @@ Page content: a table with name, club, status badge (`REGISTERED`/`CONFIRMED`/`W
 
 ## Status / next
 
-Not started. Plan written 2026-12-09; Decision 1 confirmed and amended by the user the same day (re-seed before the elimination, bronze winner replaces a gold finalist, best quarter-final loser — or the best loser of an earlier round — replaces a bronze finalist, the best semi-final loser replaces a gold finalist when there is no bronze match, walkover elsewhere in the bracket). Decisions 2–12 confirmed as written the same day. Next: choose the execution method and start Task 1.
+Implemented 2026-12-10 (Tasks 1-7 and the seed of Task 8; commits `c322649`, `2377377`, `66ba79b`, `481a8ad`, `c884678`, `fc41b5a`, `57cd07c`, `3ef4ca9`, `b1f6b25`, `8c8c677`, the seed commit and the docs commit). Each task was reviewed; Tasks 4 and 7 needed one fix round each.
+
+Built: event participants (Registered / Confirmed / Withdrawn, volunteer flag, role preferences per Event, entries = "fights in this tournament"); the Participants page `/events/:eventId/participants` (filters, add, volunteer, preferences, Judge/Jury skills with own level, assessed level and Adopt suggestion, rename, withdraw and undo, remove); withdrawal rules of Decision 1 in the backend; tournament workspace adds fighters only (badges, rename); planner with volunteers from the Event's participants, both levels, auto-assign by preference then assessed level, counts from the Event's minimums; score-keeper ring shows withdrawn bouts and skips them; privacy (levels never public, person never sees the assessed level); `GET/PUT /api/v1/me/skills` (no screen yet); OpenAPI and manual (Participants, Event planning, Events topics) updated; seed has an earlier FINISHED Event with assessments (suggestions), self-assessed skills and two volunteer-only participants.
+
+Tests at the last task review: UI 540/0, score-keeper 125, typecheck clean, seed test 4/4.
+
+Pending: (1) the user's OK to reset the dev database (`npm run backend:db:reset`, schema changed since the last reset; stop the backend first, then `npm run dev:restart`); (2) the browser check of Task 8 step 3 (participants page, volunteer-only person, preferences, assess and adopt, planner, withdraw in a pool and in the elimination, ring); (3) the final whole-branch review. Manual screenshots for the new page are not taken yet (needs the running stack).
+
+Open points (deferred minors, none blocking; the first is likely real on the day, check it in the final review):
+- A fighter who withdraws while waiting in a semi-final with a not yet known opponent: the later walkover sends them into the bronze match unmarked, the resolver ignores it and the bout is blocked.
+- Undo of a second finalist's withdrawal (not recorded on the match) leaves the final without fighter or walkover; no resolver run after an undo. A withdrawing replacement in a final or bronze is treated as "both withdrew". A slot that can never be filled (both withdrew upstream) makes a replacement wait forever; ask the user whether the next-round fighter then gets a walkover.
+- A bronze result corrected after a move-up does not update the final; `POST /matches/:id/complete` can write a result to a void pool match or a gold final awaiting the bronze winner.
+- `new Date()` instead of the app clock in `withdrawal.ts` and `bracket-advance.ts`; the "match started" logic and `loadBracket` are duplicated; untested LIVE re-seed branch; the username-taken check runs before the transaction (a race gives 500 not 409).
+- UI: `main.ts` `listUsers`/`listClubs` `.catch(() => [])` can turn adding an existing person into creating a duplicate; every event-admins error turns `canChangeStatus` off (only 403 should); tournament admins see the Add form but POST participants is Event-admin only; the `nl` texts say "evenement" where the catalog says "Event"; stale next-bout button when the offered bout becomes withdrawn on refresh; the planner fails entirely when `listEventParticipants` fails; the planner rename guard returns silently on missing ids; bulk import of the old 3-column format sends seed NaN without a line-level message.
+- Tests missing: participant delete, status select change, add with null userId, planner with a partial participant list; weak pool-results assertion.
+- Withdrawn fighters cannot be renamed in the planner (rename went through a removed route; restored through `PATCH /event-participants/:id` `username`).
