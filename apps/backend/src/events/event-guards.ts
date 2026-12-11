@@ -54,6 +54,32 @@ export function requireBoutNotWithdrawn(bout: { withdrawnSide: "LEFT" | "RIGHT" 
 }
 
 /**
+ * Refuses (409 FIGHTER_WITHDRAWN) writing a result into a match touched by a withdrawal (plan 2026-12-09 decision 1):
+ * it carries the withdrawal mark (void, walkover or a final place to be replaced), a gold final waits for the bronze
+ * winner, or a fighter in it has withdrawn from the Event.
+ */
+export async function requireMatchNotWithdrawn(executor: DbExecutor, matchId: string): Promise<void> {
+  const match = await executor
+    .selectFrom("Match")
+    .select(["entryAId", "entryBId", "withdrawnEntryId", "awaitsBronzeWinner"])
+    .where("id", "=", matchId)
+    .executeTakeFirstOrThrow();
+  const entryIds = [match.entryAId, match.entryBId].filter((id): id is string => id !== null);
+  const withdrawnFighter =
+    entryIds.length > 0 &&
+    (await executor
+      .selectFrom("Entry")
+      .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
+      .select("Entry.id")
+      .where("Entry.id", "in", entryIds)
+      .where("EventParticipant.status", "=", "WITHDRAWN")
+      .executeTakeFirst()) !== undefined;
+  if (match.withdrawnEntryId !== null || match.awaitsBronzeWinner === 1 || withdrawnFighter) {
+    throw new HttpError(409, "A fighter of this match has withdrawn from the event.", undefined, { reason: "FIGHTER_WITHDRAWN" });
+  }
+}
+
+/**
  * Refuses (409 ALREADY_FOUGHT) when any of these matches has started: a result, a winner or exchanges on the match,
  * or a live bout of it that is running, done or has exchanges (spec 2026-12-08 section 3.2: while LIVE, nothing that
  * was already fought changes). The same notion as `loadEventFacts`' `boutsStarted`, per match.

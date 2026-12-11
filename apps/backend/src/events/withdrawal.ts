@@ -165,14 +165,34 @@ export async function removeUnstartedAssignments(executor: DbExecutor, eventId: 
     .innerJoin("ScheduledPhase", "ScheduledPhase.id", "ScheduledAssignment.scheduledPhaseId")
     .innerJoin("Stage", "Stage.id", "ScheduledPhase.stageId")
     .innerJoin("Tournament", "Tournament.id", "Stage.tournamentId")
-    .select(["ScheduledAssignment.id as id", "ScheduledAssignment.scheduledPhaseId as phaseId", "ScheduledPhase.stageId as stageId"])
+    .select([
+      "ScheduledAssignment.id as id",
+      "ScheduledAssignment.scheduledPhaseId as phaseId",
+      "ScheduledPhase.stageId as stageId",
+      "ScheduledPhase.arenaId as arenaId",
+      "Stage.type as stageType",
+    ])
     .where("Tournament.eventId", "=", eventId)
     .where("ScheduledAssignment.userId", "=", userId)
     .execute();
   const touchedStages = new Set<string>();
   for (const assignment of assignments) {
-    const phaseMatches = await executor.selectFrom("ScheduledMatch").select("matchId").where("scheduledPhaseId", "=", assignment.phaseId).execute();
-    if ((await startedMatchIds(executor, phaseMatches.map((row) => row.matchId))).size > 0) continue;
+    const phaseMatchIds = (await executor.selectFrom("ScheduledMatch").select("matchId").where("scheduledPhaseId", "=", assignment.phaseId).execute()).map(
+      (row) => row.matchId,
+    );
+    if (assignment.stageType === "POOL") {
+      // A pool phase's matches are its stage's matches on its ring, whether or not they have a ring order yet (before
+      // going live they may have none): a pool fought by hand has started too.
+      const poolMatches = await executor
+        .selectFrom("Match")
+        .innerJoin("Round", "Round.id", "Match.roundId")
+        .select("Match.id as id")
+        .where("Round.stageId", "=", assignment.stageId)
+        .where("Match.arenaId", "=", assignment.arenaId)
+        .execute();
+      phaseMatchIds.push(...poolMatches.map((row) => row.id));
+    }
+    if ((await startedMatchIds(executor, [...new Set(phaseMatchIds)])).size > 0) continue;
     await executor.deleteFrom("ScheduledAssignment").where("id", "=", assignment.id).execute();
     touchedStages.add(assignment.stageId);
   }

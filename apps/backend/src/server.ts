@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
+import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireMatchNotWithdrawn, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
 import { ensureEventParticipant, registerEventParticipantRoutes, requireParticipantNotWithdrawn } from "./events/event-participants.js";
 import Fastify from "fastify";
 import type { Kysely, Updateable } from "kysely";
@@ -2225,6 +2225,7 @@ registerWebSocket(app, database);
       if (liveBout) {
         throw new HttpError(409, "This match is completed through live scoring.");
       }
+      await requireMatchNotWithdrawn(trx, matchId);
       for (const exchange of exchanges) {
         if (exchange.details === undefined) {
           throw new HttpError(400, "Match exchange details must be provided.");

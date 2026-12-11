@@ -281,6 +281,20 @@ describe("withdrawing from an event", () => {
       expect(exchange.json().reason).toBe("FIGHTER_WITHDRAWN");
     });
 
+    it("completing a void pool match is refused", async () => {
+      await poolWorld();
+      // The pool has started (f1–f2 is fought), so the fighter keeps the place and the unfought bouts become void.
+      await complete(between(await poolMatches(), "f1", "f2").id, "f1");
+      await withdrawOk("u5");
+      const voided = between(await poolMatches(), "f1", "f5");
+      expect(voided.withdrawnEntryId).toBe("f5");
+
+      const refused = await call("POST", `/api/v1/matches/${voided.id}/complete`, { scoreA: 3, scoreB: 1, winnerEntryId: "f1", exchanges: [] });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().reason).toBe("FIGHTER_WITHDRAWN");
+      expect(await matchRow(voided.id)).toMatchObject({ winnerEntryId: null, scoreA: null });
+    });
+
     it("undo only before any mark", async () => {
       await poolWorld();
       await withdrawOk("u5");
@@ -454,6 +468,27 @@ describe("withdrawing from an event", () => {
       await withdrawOk("u1");
 
       expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f2", winnerEntryId: null, awaitsBronzeWinner: 0, withdrawnEntryId: "f1" });
+    });
+
+    it("completing a gold final that waits for the bronze winner is refused; the bronze result still moves up", async () => {
+      await seededBracket();
+      await withdrawOk("u1");
+      const final = (await bracket()).at(3, 0);
+      const refused = await call("POST", `/api/v1/matches/${final.id}/complete`, { scoreA: 3, scoreB: 1, winnerEntryId: "f2", exchanges: [] });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().reason).toBe("FIGHTER_WITHDRAWN");
+
+      await complete((await bracket()).at(3, 0, "BRONZE").id, "f3");
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f2", winnerEntryId: null });
+    });
+
+    it("completing a match with a withdrawn fighter is refused even without a mark", async () => {
+      await seededBracket();
+      await markWithdrawn("u2");
+      const final = (await bracket()).at(3, 0);
+      const refused = await call("POST", `/api/v1/matches/${final.id}/complete`, { scoreA: 3, scoreB: 1, winnerEntryId: "f1", exchanges: [] });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().reason).toBe("FIGHTER_WITHDRAWN");
     });
 
     it("bronze finalist withdraws: the best quarter-final loser takes the place", async () => {

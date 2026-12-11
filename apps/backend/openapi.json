@@ -13763,7 +13763,7 @@
             }
           },
           "409": {
-            "description": "The match has already been completed, is completed through live scoring, or the next bracket match has already started.",
+            "description": "The match has already been completed, is completed through live scoring, or the next bracket match has already started; reason FIGHTER_WITHDRAWN when the match carries a withdrawal (void bout, walkover or a final place to be replaced), the gold final waits for the bronze winner, or a fighter in it has withdrawn from the Event.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15200,7 +15200,7 @@
             "description": "Machine-readable refusal code, when the refusal has one."
           }
         },
-        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished), and the transition reasons on POST /events/{id}/transitions."
+        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished, and no result can be written into such a match through POST /matches/{id}/complete), and the transition reasons on POST /events/{id}/transitions."
       },
       "ChatMemberRole": {
         "type": "string",
