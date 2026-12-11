@@ -14,6 +14,7 @@ import { checkRingToken, requireKeeper } from "./ring-keeper.js";
 import { requireLiveRingAccess } from "./ring-access.js";
 import { requireEventTournamentAdmin } from "../tournaments/access.js";
 import { correctDatabaseBoutResult, projectDatabaseBoutResult } from "./database-results.js";
+import { sourceTournamentIdOfLive, syncLiveTournaments } from "./live-sync.js";
 
 type LiveBoutRow = Selectable<BackendDatabase["LiveBout"]>;
 
@@ -181,6 +182,12 @@ async function scoreFor(db: DbExecutor, boutId: string): Promise<BoutScore> {
 }
 
 export function registerBoutRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
+  /** After a result is committed: project the live bouts of its tournament (the next bracket bout) and reload the rings. */
+  async function syncLiveAfterResult(liveTournamentId: string): Promise<void> {
+    const sourceTournamentId = await sourceTournamentIdOfLive(database, liveTournamentId);
+    if (sourceTournamentId) await syncLiveTournaments(database, [sourceTournamentId], app.now().toISOString());
+  }
+
   app.get("/api/v1/live-rings/:ringId/bouts", async (request) => {
     const user = await requireUser(request, database);
     const ringId = requirePathParam(request, "ringId");
@@ -361,8 +368,10 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
   app.post("/api/v1/live-bouts/:id/finish", async (request) => {
     const user = await requireUser(request, database);
     const boutId = requirePathParam(request, "id");
-    return database.transaction().execute(async (trx) => {
+    let liveTournamentId = "";
+    const finished = await database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      liveTournamentId = bout.tournamentId;
       // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
       await requireLiveTournamentWritable(trx, bout.tournamentId);
       requireBoutNotWithdrawn(bout);
@@ -379,6 +388,9 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       await projectDatabaseBoutResult(trx, boutId);
       return { bout: await getBout(trx, boutId), score: await scoreFor(trx, boutId) };
     });
+    // The result may have given the next bracket match both fighters: put it on its ring now.
+    await syncLiveAfterResult(liveTournamentId);
+    return finished;
   });
 
   // A timeout: starting one pauses the bout clock (the time is kept); ending one leaves the clock paused, the table
@@ -422,8 +434,10 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
       throw new HttpError(400, "clientExchangeId values must be unique within the correction.");
     }
 
-    return database.transaction().execute(async (trx) => {
+    let liveTournamentId = "";
+    const corrected = await database.transaction().execute(async (trx) => {
       const bout = await getBout(trx, boutId);
+      liveTournamentId = bout.tournamentId;
       // A finished Event is read-only (spec 2026-12-08 section 3.2), live scoring included.
       await requireLiveTournamentWritable(trx, bout.tournamentId);
       const tournament = await trx.selectFrom("LiveTournament")
@@ -441,6 +455,9 @@ export function registerBoutRoutes(app: FastifyInstance, database: Kysely<Backen
         revision,
       };
     });
+    // A corrected winner moves on in the bracket: keep the rings in step.
+    await syncLiveAfterResult(liveTournamentId);
+    return corrected;
   });
 
   // The device reports its clock; the server never counts. Allowed in any bout state (a pause sent right after

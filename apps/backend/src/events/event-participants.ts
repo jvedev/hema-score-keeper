@@ -11,6 +11,7 @@ import { isEventAdmin, requireEventAdmin } from "./access.js";
 import { applyAssessedSkills, loadParticipantSkills, parseSkillLevelChanges } from "./event-skills.js";
 import { matchIdsOfEntry, requireEventWritable, requireMatchesNotStarted } from "./event-guards.js";
 import { removeUnstartedAssignments, undoWithdrawal, withdrawParticipant } from "./withdrawal.js";
+import { syncLiveTournaments } from "../live/live-sync.js";
 
 export type EventParticipantRow = Selectable<BackendDatabase["EventParticipant"]>;
 
@@ -290,6 +291,11 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
           await trx.updateTable("User").set({ username }).where("id", "=", participant.userId).execute();
         }
       });
+      if (transition !== null) {
+        // A withdrawal can give an opponent a walkover or bring in a replacement: put the next bouts on their rings now.
+        const tournaments = await database.selectFrom("Tournament").select("id").where("eventId", "=", participant.eventId).execute();
+        await syncLiveTournaments(database, tournaments.map((tournament) => tournament.id), app.now().toISOString());
+      }
     }
     return requireEventParticipantApi(database, participant.eventId, id);
   });

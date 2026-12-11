@@ -249,6 +249,67 @@ describe("bracket auto ring placement", () => {
     expect(rows.find((row) => row.matchId === finalMatch.id)).toMatchObject({ scheduledPhaseId: "phase-final", order: 1 });
     expect(rows.find((row) => row.matchId === bronzeMatch.id)).toMatchObject({ scheduledPhaseId: "phase-bronze", order: 1 });
   });
+
+  async function fightOnRing(liveTournamentId: string, matchId: string) {
+    const bout = await ctx.database.selectFrom("LiveBout").select(["id", "ringId"])
+      .where("tournamentId", "=", liveTournamentId).where("sourceMatchId", "=", matchId).executeTakeFirstOrThrow();
+    const ring = await ctx.database.selectFrom("LiveRing").select("keeperToken").where("id", "=", bout.ringId).executeTakeFirstOrThrow();
+    const deviceId = `device-${bout.ringId}`;
+    const claim = await ctx.app.inject({
+      method: "POST",
+      url: `/api/v1/live-rings/by-token/${ring.keeperToken}/claim`,
+      headers: bearer(admin),
+      payload: { deviceId },
+    });
+    expect(claim.statusCode, claim.body).toBe(200);
+    const headers = { ...bearer(admin), "x-ring-token": ring.keeperToken, "x-device-id": deviceId };
+    const exchange = await ctx.app.inject({
+      method: "POST",
+      url: `/api/v1/live-bouts/${bout.id}/exchanges`,
+      headers,
+      payload: { clientExchangeId: `x-${bout.id}`, kind: "EXCHANGE", leftPoints: 2, rightPoints: 0 },
+    });
+    expect(exchange.statusCode, exchange.body).toBe(200);
+    const finish = await ctx.app.inject({ method: "POST", url: `/api/v1/live-bouts/${bout.id}/finish`, headers });
+    expect(finish.statusCode, finish.body).toBe(200);
+  }
+
+  it("while live, the next bracket bout is on its ring as soon as both fighters are known", async () => {
+    await setup();
+    await fill();
+    const liveTournamentId = await activate();
+    const firstRound = (await bracketMatches()).filter((m) => m.bracketRound === 0);
+    await fightOnRing(liveTournamentId, firstRound[0]!.id);
+    await fightOnRing(liveTournamentId, firstRound[1]!.id);
+
+    const semiFinal = (await bracketMatches()).find((m) => m.bracketRound === 1 && m.bracketPosition === 0)!;
+    const bout = await ctx.database.selectFrom("LiveBout").select(["status", "fighterLeft", "fighterRight", "ringId"])
+      .where("tournamentId", "=", liveTournamentId).where("sourceMatchId", "=", semiFinal.id).executeTakeFirst();
+    expect(bout).toMatchObject({ status: "PENDING", fighterLeft: "Fighter 1", fighterRight: "Fighter 6" });
+    expect(bout!.ringId).not.toBeNull();
+  });
+
+  it("while live, a bracket match planned by hand is on its ring at once", async () => {
+    await setup();
+    await fill();
+    const liveTournamentId = await activate();
+    const firstRound = (await bracketMatches()).filter((m) => m.bracketRound === 0);
+    // Take one first-round match off the rings, then plan it again by hand.
+    const target = firstRound[0]!;
+    const removed = await ctx.app.inject({ method: "DELETE", url: `/api/v1/matches/${target.id}/schedule`, headers: bearer(admin) });
+    expect(removed.statusCode, removed.body).toBe(204);
+    await ctx.database.deleteFrom("LiveBout").where("sourceMatchId", "=", target.id).execute();
+    const planned = await ctx.app.inject({
+      method: "PUT",
+      url: `/api/v1/matches/${target.id}/schedule`,
+      headers: bearer(admin),
+      payload: { scheduledPhaseId: "phase-b", order: 9 },
+    });
+    expect(planned.statusCode, planned.body).toBe(200);
+    const bout = await ctx.database.selectFrom("LiveBout").select(["status", "order"])
+      .where("tournamentId", "=", liveTournamentId).where("sourceMatchId", "=", target.id).executeTakeFirst();
+    expect(bout).toMatchObject({ status: "PENDING", order: 9 });
+  });
 });
 
 describe("pre-created Final and Bronze final stages", () => {

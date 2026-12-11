@@ -21,6 +21,7 @@ import type { BackendDatabase, DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
 import { compareStageRows, generateId, requireEventRow, requireStageApi, requireStageRow, requireTournamentRow } from "../read-model.js";
 import { requireEventTournamentAdmin } from "./access.js";
+import { syncLiveTournaments } from "../live/live-sync.js";
 import { placeUnscheduledBracketMatches } from "../live/database-mode.js";
 
 /**
@@ -37,6 +38,8 @@ export function registerBracketRoutes(app: FastifyInstance, database: Kysely<Bac
     await requireEventTournamentAdmin(database, stage.tournamentId, user);
     await requireTournamentWritable(database, stage.tournamentId);
     await database.transaction().execute((trx) => fillBracket(trx, stageId));
+    // While live, the bracket's first bouts are on their rings at once.
+    await syncLiveTournaments(database, [stage.tournamentId], app.now().toISOString());
     return requireStageApi(database, stageId);
   });
 }

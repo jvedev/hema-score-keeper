@@ -22,6 +22,7 @@ import { registerLiveRoutes } from "./live/live-routes.js";
 import { registerRingRoutes } from "./live/ring-routes.js";
 import websocket from "@fastify/websocket";
 import { registerWebSocket, broadcastToRing } from "./live/websocket.js";
+import { syncLiveTournaments, tournamentIdOfMatch } from "./live/live-sync.js";
 import { activateDatabaseTournament, projectDatabaseTournament } from "./live/database-mode.js";
 import { registerEventLifecycleRoutes, requireEventDetail } from "./events/event-lifecycle-routes.js";
 import { registerEventColorRoutes } from "./events/event-color-routes.js";
@@ -2124,6 +2125,12 @@ registerWebSocket(app, database);
 
   app.get("/api/v1/matches", async () => listMatches(database));
 
+  /** After a committed change to a match: while its tournament is live, project its live bouts and reload the rings. */
+  async function syncLiveOfMatch(matchId: string): Promise<void> {
+    const tournamentId = await tournamentIdOfMatch(database, matchId);
+    if (tournamentId) await syncLiveTournaments(database, [tournamentId], app.now().toISOString());
+  }
+
   app.put("/api/v1/matches/:id/schedule", async (request) => {
     const user = await requireUser(request, database);
     const matchId = requirePathParam(request, "id");
@@ -2145,6 +2152,8 @@ registerWebSocket(app, database);
         .onConflict((conflict) => conflict.column("matchId").doUpdateSet({ scheduledPhaseId, order }))
         .execute();
     });
+    // While live, a match planned by hand is on its ring at once.
+    await syncLiveOfMatch(matchId);
     return requireMatchApi(database, matchId);
   });
 
@@ -2163,6 +2172,7 @@ registerWebSocket(app, database);
       }
       await trx.deleteFrom("ScheduledMatch").where("matchId", "=", matchId).execute();
     });
+    await syncLiveOfMatch(matchId);
     reply.status(204).send();
   });
 
@@ -2240,6 +2250,8 @@ registerWebSocket(app, database);
       }).where("id", "=", matchId).execute();
       await advanceBracket(trx, matchId);
     });
+    // The result may have given the next bracket match both fighters: put it on its ring now.
+    await syncLiveOfMatch(matchId);
 
     return requireMatchApi(database, matchId);
   });
