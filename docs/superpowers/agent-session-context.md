@@ -142,7 +142,7 @@ events (`EVENT_READ_ONLY`), fought matches fixed while live (`ALREADY_FOUGHT`), 
 removed (all tournaments go live with the Event). Event-admin shows status, actions, dialogs and a Details section; the
 events list shows status badges and hides archived events unless "Show archived". Schema version 10. Manual and OpenAPI
 updated. Final review fixes are in; the dev database is on schema 10 and the browser check passed.
-**Next (phase 2, event participants, volunteering, skills, withdrawal):** built 2026-12-10 (plan [`plans/2026-12-09-event-lifecycle-phase-2.md`](plans/2026-12-09-event-lifecycle-phase-2.md), see its Status / next). Awaiting the user's OK for the dev database reset (`npm run backend:db:reset`, backend stopped first, then `npm run dev:restart`), then the browser check, then the final review.
+**Next (phase 2, event participants, volunteering, skills, withdrawal):** built 2026-12-10 (plan [`plans/2026-12-09-event-lifecycle-phase-2.md`](plans/2026-12-09-event-lifecycle-phase-2.md), see its Status / next). Dev database reset, browser check and final whole-branch review with its fix pass done 2026-12-11 (Decision 14 added by the user: a withdrawing replacement is replaced by the next in line). Next: the user's acceptance of phase 2, then plan phase 3.
 
 ## Previous resume point (2026-12-09, phase 0 tournament structure built):
 

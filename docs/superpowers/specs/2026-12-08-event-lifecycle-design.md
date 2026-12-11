@@ -1,6 +1,6 @@
 # Event lifecycle, participants and check-in design
 
-Status: Approved (2026-12-08). Phase 0 implemented (2026-12-09); phase 1 (lifecycle, details, check-in slot, read-only and live-editing guards) implemented 2026-12-09 — see `plans/2026-12-08-event-lifecycle-phase-1.md`; phase 2 (event participants, volunteering, skills, withdrawal) implemented 2026-12-10, pending the dev database reset and the browser check — see `plans/2026-12-09-event-lifecycle-phase-2.md`.
+Status: Approved (2026-12-08). Phase 0 implemented (2026-12-09); phase 1 (lifecycle, details, check-in slot, read-only and live-editing guards) implemented 2026-12-09 — see `plans/2026-12-08-event-lifecycle-phase-1.md`; phase 2 (event participants, volunteering, skills, withdrawal) implemented 2026-12-10, browser-checked and reviewed 2026-12-11, awaiting the user's acceptance — see `plans/2026-12-09-event-lifecycle-phase-2.md`.
 Date: 2026-12-08
 Source: design interview with the product owner on 2026-12-08 (24 decisions, recorded below)
 
