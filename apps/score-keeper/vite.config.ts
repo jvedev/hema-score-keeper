@@ -13,6 +13,12 @@ export default defineConfig({
         target: "http://localhost:3001",
         changeOrigin: true,
       },
+      // The ring and the scoreboard listen on /ws/ring/:token for "reproject" (new bouts, changed planning).
+      "/ws": {
+        target: "ws://localhost:3001",
+        ws: true,
+        changeOrigin: true,
+      },
     },
   },
 });

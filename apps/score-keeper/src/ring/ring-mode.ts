@@ -95,8 +95,8 @@ export class RingMode {
     if (session) {
       setLocale(session.user.language);
     }
-    this.#connectSocket(controller.ringToken);
-    this.#connectSocket(controller.ringToken);
+    // The controller only learns the token in open(): connect with the token itself, once.
+    this.#connectSocket(ringToken);
     await controller.open(ringToken);
   }
 
