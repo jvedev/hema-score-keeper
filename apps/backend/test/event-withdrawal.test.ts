@@ -535,6 +535,25 @@ describe("withdrawing from an event", () => {
       expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f2", winnerEntryId: null });
     });
 
+    it("a gold final that received a replacement can be completed by hand", async () => {
+      await seededBracket();
+      await complete((await bracket()).at(3, 0, "BRONZE").id, "f3");
+      await withdrawOk("u1");
+      const final = (await bracket()).at(3, 0);
+      expect(final).toMatchObject({ entryAId: "f3", entryBId: "f2", withdrawnEntryId: "f1" });
+      const done = await call("POST", `/api/v1/matches/${final.id}/complete`, { scoreA: 3, scoreB: 1, winnerEntryId: "f3", exchanges: [] });
+      expect(done.statusCode).toBe(200);
+    });
+
+    it("a bronze match that received a replacement can be completed by hand", async () => {
+      await seededBracket();
+      await withdrawOk("u4");
+      const bronze = (await bracket()).at(3, 0, "BRONZE");
+      expect(bronze).toMatchObject({ entryAId: "f5", entryBId: "f3", withdrawnEntryId: "f4" });
+      const done = await call("POST", `/api/v1/matches/${bronze.id}/complete`, { scoreA: 3, scoreB: 1, winnerEntryId: "f5", exchanges: [] });
+      expect(done.statusCode).toBe(200);
+    });
+
     it("completing a match with a withdrawn fighter is refused even without a mark", async () => {
       await seededBracket();
       await markWithdrawn("u2");

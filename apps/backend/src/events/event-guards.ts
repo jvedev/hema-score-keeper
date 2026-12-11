@@ -74,7 +74,9 @@ export async function requireMatchNotWithdrawn(executor: DbExecutor, matchId: st
       .where("Entry.id", "in", entryIds)
       .where("EventParticipant.status", "=", "WITHDRAWN")
       .executeTakeFirst()) !== undefined;
-  if (match.withdrawnEntryId !== null || match.awaitsBronzeWinner === 1 || withdrawnFighter) {
+  // The mark stays on a final after a replacement as a record; it only blocks while it names a fighter still in the match.
+  const markedFighterInMatch = match.withdrawnEntryId !== null && entryIds.includes(match.withdrawnEntryId);
+  if (markedFighterInMatch || match.awaitsBronzeWinner === 1 || withdrawnFighter) {
     throw new HttpError(409, "A fighter of this match has withdrawn from the event.", undefined, { reason: "FIGHTER_WITHDRAWN" });
   }
 }
