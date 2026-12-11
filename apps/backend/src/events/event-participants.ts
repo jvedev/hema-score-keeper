@@ -10,7 +10,7 @@ import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { isEventAdmin, requireEventAdmin } from "./access.js";
 import { applyAssessedSkills, loadParticipantSkills, parseSkillLevelChanges } from "./event-skills.js";
 import { matchIdsOfEntry, requireEventWritable, requireMatchesNotStarted } from "./event-guards.js";
-import { undoWithdrawal, withdrawParticipant } from "./withdrawal.js";
+import { removeUnstartedAssignments, undoWithdrawal, withdrawParticipant } from "./withdrawal.js";
 
 export type EventParticipantRow = Selectable<BackendDatabase["EventParticipant"]>;
 
@@ -305,6 +305,8 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
       const matchIds: string[] = [];
       for (const entry of entries) matchIds.push(...(await matchIdsOfEntry(trx, entry.id)));
       await requireMatchesNotStarted(trx, matchIds);
+      // Their places in phases that have not started (pool places, official duties) go too; the pools regenerate.
+      await removeUnstartedAssignments(trx, participant.eventId, participant.userId);
       await trx.deleteFrom("Entry").where("eventParticipantId", "=", id).execute();
       await trx.deleteFrom("EventParticipant").where("id", "=", id).execute();
     });

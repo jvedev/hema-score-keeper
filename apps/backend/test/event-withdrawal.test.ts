@@ -84,7 +84,7 @@ describe("withdrawing from an event", () => {
     }
   }
 
-  const call = (method: "GET" | "POST" | "PATCH", url: string, payload?: object) =>
+  const call = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
     ctx.app.inject({ method, url, headers: bearer(admin), ...(payload ? { payload } : {}) });
 
   async function participantIdOf(userId: string): Promise<string> {
@@ -165,6 +165,19 @@ describe("withdrawing from an event", () => {
       await db().insertInto("ScheduledAssignment").values({ id: "judge-5", scheduledPhaseId: "bracket-phase", userId: "u5", role: "JUDGE" }).execute();
       await syncStageArtifacts(db(), ["pools"]);
     }
+
+    it("deleting a participant removes their pool place and official duty and regenerates the pool", async () => {
+      await poolWorld();
+      expect(await poolMatches()).toHaveLength(10);
+
+      const response = await call("DELETE", `/api/v1/event-participants/${await participantIdOf("u5")}`);
+      expect(response.statusCode, response.body).toBe(204);
+
+      expect(await db().selectFrom("ScheduledAssignment").select("id").where("userId", "=", "u5").execute()).toEqual([]);
+      const matches = await poolMatches();
+      expect(matches).toHaveLength(6);
+      expect(matches.some((match) => match.entryAId === null || match.entryBId === null)).toBe(false);
+    });
 
     async function poolMatches() {
       return db().selectFrom("Match").innerJoin("Round", "Round.id", "Match.roundId").selectAll("Match").where("Round.stageId", "=", "pools").execute();

@@ -159,7 +159,7 @@ async function startedMatchIds(executor: DbExecutor, matchIds: string[]): Promis
  * Removes the person's places in the Event's scheduled phases that have not started (none of their matches has
  * started), then regenerates the touched stages' pool matches (plan 2026-12-09 decision 3).
  */
-async function removeUnstartedAssignments(executor: DbExecutor, eventId: string, userId: string): Promise<void> {
+export async function removeUnstartedAssignments(executor: DbExecutor, eventId: string, userId: string): Promise<void> {
   const assignments = await executor
     .selectFrom("ScheduledAssignment")
     .innerJoin("ScheduledPhase", "ScheduledPhase.id", "ScheduledAssignment.scheduledPhaseId")
