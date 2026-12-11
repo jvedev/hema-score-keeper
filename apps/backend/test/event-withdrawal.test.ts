@@ -418,7 +418,7 @@ describe("withdrawing from an event", () => {
       await playRound(2);
       const { at } = await bracket();
       expect(at(3, 0)).toMatchObject({ entryAId: "f1", entryBId: "f2" });
-      expect(at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f4", entryBId: "f3" });
+      if (options.bronzeMatch !== false) expect(at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f4", entryBId: "f3" });
     }
 
     it("gold finalist withdraws before the bronze final: the bronze winner takes the place", async () => {
@@ -504,7 +504,44 @@ describe("withdrawing from an event", () => {
       expect(start.json().reason).toBe("FIGHTER_WITHDRAWN");
     }
 
-    it("both gold finalists withdraw after the bronze final: nobody advances", async () => {
+    async function undo(userId: string) {
+      return call("PATCH", `/api/v1/event-participants/${await participantIdOf(userId)}`, { status: "CONFIRMED" });
+    }
+
+    async function expectUndoRefused(userId: string): Promise<void> {
+      const refused = await undo(userId);
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json().reason).toBe("WITHDRAWAL_APPLIED");
+    }
+
+    it("semi-finalist withdraws while the other quarter-final is open: they are replaced in the bronze match", async () => {
+      await seededBracket({ playSemis: false });
+      await playRound(0);
+      // Quarter-final f1–f8 is fought; f4–f5 (the other quarter-final feeding f1's semi-final) is still open.
+      await complete((await bracket()).at(1, 0).id, "f1");
+
+      await withdrawOk("u1");
+
+      let { at } = await bracket();
+      expect(at(2, 0)).toMatchObject({ entryAId: "f1", entryBId: null, winnerEntryId: null, withdrawnEntryId: "f1" });
+
+      // f4 wins the quarter-final and the semi-final by walkover; f1 lands in the bronze match and must be marked there.
+      await complete(at(1, 1).id, "f4");
+      ({ at } = await bracket());
+      expect(at(2, 0)).toMatchObject({ winnerEntryId: "f4", withdrawnEntryId: "f1" });
+      expect(at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f1", winnerEntryId: null, withdrawnEntryId: "f1" });
+
+      // The bottom-half quarter-finals decide who is the best quarter-final loser: f5 (seed 5).
+      await complete(at(1, 2).id, "f2");
+      await complete(at(1, 3).id, "f3");
+      ({ at } = await bracket());
+      expect(at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f5", winnerEntryId: null, withdrawnEntryId: "f1" });
+      await complete(at(2, 1).id, "f2");
+      expect((await bracket()).at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f5", entryBId: "f3", winnerEntryId: null });
+      await expectUndoRefused("u1");
+    });
+
+    it("second gold finalist withdraws after the bronze winner moved up: the bronze loser takes the place", async () => {
       await seededBracket({ ringPhases: true });
       await complete((await bracket()).at(3, 0, "BRONZE").id, "f3");
       await withdrawOk("u1");
@@ -512,8 +549,42 @@ describe("withdrawing from an event", () => {
 
       await withdrawOk("u2");
 
-      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f2", winnerEntryId: null, withdrawnEntryId: "f1" });
-      await expectFinalBlocked();
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f4", winnerEntryId: null, withdrawnEntryId: "f2" });
+      // f1's place was taken even though the mark moved on: the undo stays refused.
+      await expectUndoRefused("u1");
+      await expectUndoRefused("u2");
+      const live = await goLive(ctx, "ev", admin);
+      expect(live.statusCode, live.body).toBe(200);
+      const bout = await db().selectFrom("LiveBout").select("withdrawnSide").where("sourceMatchId", "=", (await bracket()).at(3, 0).id).executeTakeFirstOrThrow();
+      expect(bout.withdrawnSide).toBeNull();
+    });
+
+    it("gold replacement withdraws: the next in line takes the place, then the opponent wins by walkover", async () => {
+      await seededBracket();
+      await complete((await bracket()).at(3, 0, "BRONZE").id, "f3");
+      await withdrawOk("u1");
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f2", withdrawnEntryId: "f1" });
+
+      // The bronze winner who moved up withdraws: the bronze loser is next in line.
+      await withdrawOk("u3");
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f4", entryBId: "f2", winnerEntryId: null, withdrawnEntryId: "f3" });
+      await expectUndoRefused("u1");
+      await expectUndoRefused("u3");
+
+      // Nobody is left: f2 wins by walkover.
+      await withdrawOk("u4");
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f4", entryBId: "f2", winnerEntryId: "f2", scoreA: null, withdrawnEntryId: "f4" });
+    });
+
+    it("gold replacement withdraws without a bronze match: the next semi-final loser takes the place", async () => {
+      await seededBracket({ bronzeMatch: false });
+      // Without a bronze match the semi-final losers are f4 (seed 4) and f3 (seed 3): f3 takes f1's place.
+      await withdrawOk("u1");
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f3", entryBId: "f2", withdrawnEntryId: "f1" });
+
+      await withdrawOk("u3");
+
+      expect((await bracket()).at(3, 0)).toMatchObject({ entryAId: "f4", entryBId: "f2", winnerEntryId: null, withdrawnEntryId: "f3" });
     });
 
     it("both gold finalists withdraw before the bronze final: nobody advances", async () => {
@@ -528,7 +599,7 @@ describe("withdrawing from an event", () => {
       await expectFinalBlocked();
     });
 
-    it("both bronze finalists withdraw: nobody advances in the bronze final", async () => {
+    it("the other bronze finalist withdraws after a replacement: the next quarter-final loser takes that place", async () => {
       await seededBracket();
       await withdrawOk("u4");
       expect((await bracket()).at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f5", entryBId: "f3" });
@@ -536,7 +607,36 @@ describe("withdrawing from an event", () => {
       await withdrawOk("u3");
 
       const bronze = (await bracket()).at(3, 0, "BRONZE");
-      expect(bronze).toMatchObject({ entryAId: "f5", entryBId: "f3", winnerEntryId: null, withdrawnEntryId: "f4" });
+      expect(bronze).toMatchObject({ entryAId: "f5", entryBId: "f6", winnerEntryId: null, withdrawnEntryId: "f3" });
+      await expectUndoRefused("u4");
+    });
+
+    it("bronze replacement withdraws: the next quarter-final loser takes the place", async () => {
+      await seededBracket();
+      await withdrawOk("u4");
+      expect((await bracket()).at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f5", entryBId: "f3", withdrawnEntryId: "f4" });
+
+      await withdrawOk("u5");
+
+      expect((await bracket()).at(3, 0, "BRONZE")).toMatchObject({ entryAId: "f6", entryBId: "f3", winnerEntryId: null, withdrawnEntryId: "f5" });
+      await expectUndoRefused("u4");
+      await expectUndoRefused("u5");
+    });
+
+    it("both current bronze finalists withdraw: nobody advances in the bronze final", async () => {
+      await seededBracket();
+      await withdrawOk("u4");
+      await withdrawOk("u3");
+      await markWithdrawn("u6");
+      await markWithdrawn("u7");
+      await markWithdrawn("u8");
+      for (let index = 9; index <= 16; index += 1) await markWithdrawn(`u${index}`);
+      // The bronze match is f5 against f6, and f6 is withdrawn now: when f5 withdraws too, both fighters currently in
+      // the match have withdrawn, so nobody advances (no replacement, no walkover).
+      await withdrawOk("u5");
+      const bronze = (await bracket()).at(3, 0, "BRONZE");
+      expect(bronze).toMatchObject({ entryAId: "f5", entryBId: "f6", winnerEntryId: null });
+      expect(bronze.withdrawnEntryId).not.toBeNull();
     });
 
     it("both sides withdrawn in elimination: nobody advances", async () => {

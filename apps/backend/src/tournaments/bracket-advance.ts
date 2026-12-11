@@ -36,13 +36,8 @@ export async function advanceBracket(executor: DbExecutor, matchId: string): Pro
   const winner = match.winnerEntryId;
 
   if (match.bracketKind === "BRONZE") {
-    const final = bracket.find((item) => item.bracketKind === "MAIN" && item.bracketRound === lastRound);
-    if (winner === null || !final || final.awaitsBronzeWinner !== 1) return;
-    // The withdrawn finalist's side: the one still holding the withdrawn entry. Never put a fighter in twice.
-    const side = final.entryAId === final.withdrawnEntryId ? "A" : final.entryBId === final.withdrawnEntryId ? "B" : null;
-    if (side === null || winner === final.entryAId || winner === final.entryBId) return;
-    await executor.updateTable("Match").set({ awaitsBronzeWinner: 0 }).where("id", "=", final.id).execute();
-    await placeInSlot(executor, match.tournamentId, final, side, winner, false);
+    // A gold final waiting for the bronze final takes its winner (or the next in line): resolveWithdrawnPlaces.
+    await resolveWithdrawnPlaces(executor, match.tournamentId);
     return;
   }
 
@@ -227,10 +222,14 @@ export async function bestLoserFrom(executor: DbExecutor, stageId: string, brack
 }
 
 /**
- * Settles the withdrawn places of the finals (plan 2026-12-09 decision 1): a gold final without a bronze match takes
- * the best-ranked semi-final loser, a bronze final the best-ranked quarter-final loser (or of an earlier round). The
- * choice waits until every match of the round searched is decided; with no loser left in any round the other
- * finalist wins by walkover (once known). Skipped when both finalists withdrew: nobody advances. Called after a
+ * Settles the withdrawn places of the finals (plan 2026-12-09 decisions 1 and 14). It acts on the fighters currently
+ * in the gold final and the bronze final: a withdrawn one there always gets the match's withdrawal mark (the mark
+ * moves to them when the marked fighter is no longer in the match) and is replaced by the next in line:
+ * - gold final with a bronze match: the bronze final's winner, then its loser (waiting while the bronze final is open);
+ * - gold final without a bronze match: the best-ranked semi-final loser, then earlier rounds;
+ * - bronze final: the best-ranked quarter-final loser, then earlier rounds.
+ * A loser search waits until every match of the round searched is decided. With nobody left the other finalist wins
+ * by walkover (once known). When both fighters currently in the match have withdrawn, nobody advances. Called after a
  * withdrawal and after every decided bracket match.
  */
 export async function resolveWithdrawnPlaces(executor: DbExecutor, tournamentId: string): Promise<void> {
@@ -240,36 +239,81 @@ export async function resolveWithdrawnPlaces(executor: DbExecutor, tournamentId:
   const lastRound = Math.max(...main.map((item) => item.bracketRound ?? 0));
   const final = main.find((item) => item.bracketRound === lastRound);
   const bronze = bracket.find((item) => item.bracketKind === "BRONZE");
-  const targets: Array<[BracketSlotMatch, number]> = [];
-  if (final && !bronze) targets.push([final, lastRound - 1]);
-  if (bronze) targets.push([bronze, lastRound - 2]);
+  if (final) await settleWithdrawnPlace(executor, tournamentId, final.id, { kind: "GOLD", lastRound, bronzeId: bronze?.id ?? null });
+  if (bronze) await settleWithdrawnPlace(executor, tournamentId, bronze.id, { kind: "BRONZE", lastRound, bronzeId: null });
+}
 
-  for (const [target, fromRound] of targets) {
-    const withdrawn = target.withdrawnEntryId;
-    if (withdrawn === null || target.winnerEntryId !== null || target.awaitsBronzeWinner === 1) continue;
-    const side = target.entryAId === withdrawn ? "A" : target.entryBId === withdrawn ? "B" : null;
-    if (side === null) continue; // already replaced
-    const other = side === "A" ? target.entryBId : target.entryAId;
-    if (other !== null && (await entryWithdrawn(executor, other))) continue; // both withdrawn: nobody advances
-    const stage = await executor
-      .selectFrom("Stage")
-      .select("id")
-      .where("tournamentId", "=", tournamentId)
-      .where("type", "=", "ELIMINATION")
-      .executeTakeFirst();
-    if (!stage) continue;
-    const exclude = [withdrawn, ...(other ? [other] : [])];
-    const result: LoserSearch = fromRound >= 0 ? await searchLosers(executor, stage.id, fromRound, exclude, true) : { kind: "none" };
-    if (result.kind === "wait") continue;
-    if (result.kind === "found") {
-      await placeReplacement(executor, tournamentId, target.id, side, result.entryId);
-      continue;
-    }
-    if (other === null) continue; // the walkover follows once the opponent is known
-    await executor.updateTable("Match").set({ winnerEntryId: other, scoreA: null, scoreB: null }).where("id", "=", target.id).execute();
-    await executor.updateTable("LiveBout").set({ status: "DONE" }).where("sourceMatchId", "=", target.id).where("status", "=", "PENDING").execute();
-    await advanceBracket(executor, target.id);
+async function loadSlotMatch(executor: DbExecutor, matchId: string): Promise<BracketSlotMatch> {
+  return executor
+    .selectFrom("Match")
+    .select(["id", "entryAId", "entryBId", "winnerEntryId", "withdrawnEntryId", "awaitsBronzeWinner", "bracketRound", "bracketPosition", "bracketKind"])
+    .where("id", "=", matchId)
+    .executeTakeFirstOrThrow();
+}
+
+async function setAwaitsBronzeWinner(executor: DbExecutor, match: BracketSlotMatch, value: 0 | 1): Promise<void> {
+  if (match.awaitsBronzeWinner === value) return;
+  await executor.updateTable("Match").set({ awaitsBronzeWinner: value }).where("id", "=", match.id).execute();
+}
+
+async function settleWithdrawnPlace(
+  executor: DbExecutor,
+  tournamentId: string,
+  matchId: string,
+  target: { kind: "GOLD" | "BRONZE"; lastRound: number; bronzeId: string | null },
+): Promise<void> {
+  // Fresh: an earlier settlement in the same call may have decided matches (a walkover advances the bracket).
+  const match = await loadSlotMatch(executor, matchId);
+  if (match.winnerEntryId !== null) return;
+  const aOut = match.entryAId !== null && (await entryWithdrawn(executor, match.entryAId));
+  const bOut = match.entryBId !== null && (await entryWithdrawn(executor, match.entryBId));
+  if (!aOut && !bOut) return;
+
+  // The mark always names a withdrawn fighter who is in the match, so the live bout is blocked and undo is refused.
+  if (match.withdrawnEntryId === null || (match.withdrawnEntryId !== match.entryAId && match.withdrawnEntryId !== match.entryBId)) {
+    await executor.updateTable("Match").set({ withdrawnEntryId: aOut ? match.entryAId : match.entryBId }).where("id", "=", match.id).execute();
+    await refreshLiveBoutForMatch(executor, match.id, new Date().toISOString());
   }
+  if (aOut && bOut) {
+    // Both fighters in the match withdrew: nobody advances (a waiting bronze winner no longer moves up).
+    await setAwaitsBronzeWinner(executor, match, 0);
+    return;
+  }
+
+  const side = aOut ? "A" : "B";
+  const other = aOut ? match.entryBId : match.entryAId;
+  const exclude = [match.entryAId, match.entryBId].filter((id): id is string => id !== null);
+  let result: LoserSearch;
+  if (target.kind === "GOLD" && target.bronzeId !== null) {
+    const bronze = await loadSlotMatch(executor, target.bronzeId);
+    if (!(await matchSettled(executor, bronze))) {
+      // The gold final before the bronze final waits for its winner.
+      await setAwaitsBronzeWinner(executor, match, 1);
+      return;
+    }
+    const bronzeLoser = bronze.winnerEntryId === null ? null : bronze.winnerEntryId === bronze.entryAId ? bronze.entryBId : bronze.entryAId;
+    result = { kind: "none" };
+    for (const candidate of [bronze.winnerEntryId, bronzeLoser]) {
+      if (candidate === null || exclude.includes(candidate) || (await entryWithdrawn(executor, candidate))) continue;
+      result = { kind: "found", entryId: candidate };
+      break;
+    }
+  } else {
+    const fromRound = target.kind === "GOLD" ? target.lastRound - 1 : target.lastRound - 2;
+    const stage = await executor.selectFrom("Stage").select("id").where("tournamentId", "=", tournamentId).where("type", "=", "ELIMINATION").executeTakeFirst();
+    if (!stage) return;
+    result = fromRound >= 0 ? await searchLosers(executor, stage.id, fromRound, exclude, true) : { kind: "none" };
+  }
+  if (result.kind === "wait") return;
+  if (result.kind === "found") {
+    await placeReplacement(executor, tournamentId, match.id, side, result.entryId);
+    return;
+  }
+  await setAwaitsBronzeWinner(executor, match, 0);
+  if (other === null) return; // the walkover follows once the opponent is known
+  await executor.updateTable("Match").set({ winnerEntryId: other, scoreA: null, scoreB: null }).where("id", "=", match.id).execute();
+  await executor.updateTable("LiveBout").set({ status: "DONE" }).where("sourceMatchId", "=", match.id).where("status", "=", "PENDING").execute();
+  await advanceBracket(executor, match.id);
 }
 
 /**
