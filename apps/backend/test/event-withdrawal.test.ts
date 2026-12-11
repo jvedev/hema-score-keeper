@@ -346,6 +346,59 @@ describe("withdrawing from an event", () => {
       expect(at(0, 0)).toMatchObject({ entryAId: "f1", entryBId: "f17" });
       expect(rows.every((row) => row.withdrawnEntryId === null && row.winnerEntryId === null)).toBe(true);
     });
+
+    it("while LIVE, the re-seeded bracket gets new live bouts with ring places and none for the withdrawn fighter", async () => {
+      await baseEvent();
+      await db().insertInto("Stage").values([
+        stageRow("pools", "POOL"),
+        stageRow("bracket", "ELIMINATION", { eliminationParticipantCount: 16, pairing: "standard" }),
+      ] as never).execute();
+      await db().insertInto("EventSchedule").values({ id: "schedule", eventId: "ev", currentTimeSlotId: null }).execute();
+      await db().insertInto("ScheduleTimeSlot").values({ id: "slot-bracket", scheduleId: "schedule", order: 1, durationMinutes: 60, label: "Bracket", color: null, isBreak: 0 }).execute();
+      await db().insertInto("ScheduledPhase").values([
+        { id: "phase-a1", stageId: "bracket", arenaId: "a1", timeSlotId: "slot-bracket" },
+        { id: "phase-a2", stageId: "bracket", arenaId: "a2", timeSlotId: "slot-bracket" },
+      ]).execute();
+      await addFighters(17);
+      // Fought by hand without a ring, so going live leaves the pool alone.
+      await insertFoughtPool(null as never, Array.from({ length: 17 }, (_, index) => `f${index + 1}`), 5, "pm");
+      await fill();
+      const live = await goLive(ctx, "ev", admin);
+      expect(live.statusCode, live.body).toBe(200);
+
+      const liveBouts = async () =>
+        db()
+          .selectFrom("LiveBout")
+          .innerJoin("Match", "Match.id", "LiveBout.sourceMatchId")
+          .innerJoin("Round", "Round.id", "Match.roundId")
+          .select(["LiveBout.id as id", "LiveBout.sourceMatchId as matchId", "LiveBout.ringId as ringId", "LiveBout.scheduledPhaseId as phaseId", "LiveBout.status as status", "LiveBout.fighterLeft as left", "LiveBout.fighterRight as right", "LiveBout.withdrawnSide as withdrawnSide"])
+          .where("Round.stageId", "=", "bracket")
+          .execute();
+      const before = await liveBouts();
+      expect(before.length).toBeGreaterThanOrEqual(8);
+      expect(before.some((bout) => bout.left === "Fighter 3" || bout.right === "Fighter 3")).toBe(true);
+
+      await withdrawOk("u3");
+
+      const { rows, at } = await bracket();
+      expect(rows.flatMap((row) => [row.entryAId, row.entryBId])).not.toContain("f3");
+      expect(at(0, 0)).toMatchObject({ entryAId: "f1", entryBId: "f17" });
+      const after = await liveBouts();
+      expect(after.some((bout) => bout.left === "Fighter 3" || bout.right === "Fighter 3")).toBe(false);
+      // Every first-round match has a waiting live bout on a ring, with its fighters as they are now.
+      const names = new Map((await db().selectFrom("Entry").innerJoin("User", "User.id", "Entry.userId").select(["Entry.id as id", "User.name as name"]).execute()).map((row) => [row.id, row.name]));
+      for (const match of rows.filter((row) => row.bracketKind === "MAIN" && row.bracketRound === 0)) {
+        const place = await db().selectFrom("ScheduledMatch").select("scheduledPhaseId").where("matchId", "=", match.id).executeTakeFirst();
+        expect(place, `ring place of ${match.entryAId}–${match.entryBId}`).toBeDefined();
+        const bout = after.find((item) => item.matchId === match.id);
+        expect(bout, `live bout of ${match.entryAId}–${match.entryBId}`).toBeDefined();
+        expect(bout).toMatchObject({ status: "PENDING", withdrawnSide: null });
+        expect(bout!.phaseId).toBe(place!.scheduledPhaseId);
+        expect([bout!.left, bout!.right].sort()).toEqual([names.get(match.entryAId!), names.get(match.entryBId!)].sort());
+      }
+      // No live bout points at a match of the old bracket.
+      expect(after.every((bout) => rows.some((row) => row.id === bout.matchId))).toBe(true);
+    });
   });
 
   describe("elimination with pools (8 fighters, seeds f1 f5 f2 f6 f3 f7 f4 f8)", () => {
