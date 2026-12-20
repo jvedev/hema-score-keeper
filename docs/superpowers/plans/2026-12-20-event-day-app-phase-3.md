@@ -1,0 +1,87 @@
+# Event-day App Base (Event lifecycle phase 3) Implementation Plan
+
+> **For agentic workers:** execute task by task; keep **Status / next** at the bottom current after every task so work can stop and resume at any point.
+
+**Goal:** The participant app (`apps/competition`) becomes the event-day app: it knows which Events a signed-in person takes part in today and with which roles, shows a section per role, and lets a participant show their own QR code. Event admins assign the new per-Event roles, and every event participant gets a single-use **linking code** (link, QR, CSV export) that ties an account to the person.
+
+**Spec:** `docs/superpowers/specs/2026-12-08-event-lifecycle-design.md` sections 3.5 (roles), 3.5c (linking code, own QR, one app) and section 5 item 3.
+
+**Depends on:** phases 1 and 2 (Event status, `EventParticipant`).
+
+## Current state (verified 2026-12-20)
+
+- `EventAdmin(eventId, userId)` is the only per-Event role; check-in desk / gear checker / head referee / coordinator / director do not exist in code. `User.role` is the account role (`USER | COMPETITION_ADMIN | SYSTEM_ADMIN`).
+- A person is a `User` row. People added by an admin are Users with only a username and `passwordHash` NULL ("placeholder"). `EventParticipant.userId` is NOT NULL.
+- `EnrollmentToken` (single-use, sets a password on a passwordless User) exists in the backend but has no UI; nothing links an existing account to a placeholder.
+- Bulk import is client-side in `apps/event-admin/src/main.ts` (createUser + `POST /events/:id/participants` per name), so every add goes through `ensureEventParticipant` / the POST route.
+- `<invite-share>` (`packages/ui`, `qrcode-generator`) gives Copy link + QR. No CSV export exists yet.
+- Participant app: static nav (home, competitions, profile), home built from blocks, `/join/:code` landing with join-after-sign-in.
+- The FACILITATOR label is "Facilitators" in the catalog and hardcoded "Facilitator" in `event-planner-view.ts`.
+
+## Global constraints
+
+- English in the repo; UI text through `t()` with keys in both `en.ts` and `nl.ts`.
+- Schema: edit `apps/backend/src/schema.ts` + `BackendDatabase` in `src/db.ts`, bump `SCHEMA_VERSION` 11 → 12, update `test/schema.test.ts`. The dev database reset needs the user's approval (memory rule); until then the running backend keeps the old build.
+- Refusals: `throw new HttpError(status, message, details?, { reason: "<CODE>" })`.
+- Do not stage the user's unrelated working-tree changes (they include one line in `packages/event-admin-api/src/index.ts`, `allowAfterBlow`): stage only our hunks.
+- Bash, not PowerShell. `npm run dev:restart` after code changes (once the database is reset).
+
+## Decisions made in this plan (agent decisions within the spec; for the user's review)
+
+1. **Roles table.** New `EventRole(id, eventId, userId, role, tournamentId NULL, addedByUserId, createdAt)`, role in `HEAD_REFEREE | VOLUNTEER_COORDINATOR | DIRECTOR | CHECK_IN_DESK | GEAR_CHECKER`. `tournamentId` is allowed only for `HEAD_REFEREE` (NULL = whole Event). Unique per (eventId, userId, role, tournamentId). Event admins stay in `EventAdmin`; tournament admins in `TournamentAdmin`. Ringmaster is not a role here: it is the FACILITATOR official assignment, shown as "Ringmaster".
+2. **Who manages roles.** Only Event admins (and system admins) add and remove roles. Candidates are the Event's participants (any status but WITHDRAWN) and the Event admins.
+3. **Linking code storage.** `EventParticipant.linkCode` (random 16 characters, unique), `linkCodeCreatedAt`, `linkedAt`. Stored in plain text because the admin must be able to copy the link at any time; it is single-use (after linking the code stays but is "used") and an admin can replace it ("New link"), which makes the old one invalid.
+4. **Linking flow.** `GET /api/v1/participant-links/:code` (public) returns Event name, person name, username, whether the person already has a password, and whether it is used.
+   - *Choose a password* (`POST .../claim`, signed out): only when the person has no password yet. Sets username (prefilled, changeable), password and ACTIVE status on that User, marks the link used and returns a session, like registration with an enrollment token.
+   - *Sign in with an existing account* (`POST .../link`, signed in): if the signed-in user is the participant's user, just mark used. If the participant's user is a placeholder (no password), **merge** the placeholder into the signed-in account in one transaction: every column that references `User.id` (found with `PRAGMA foreign_key_list`, so new tables are covered automatically) is moved to the account; the placeholder's sessions, tokens, push subscriptions and self-assessed skills are dropped; then the placeholder User is deleted. A unique clash (the account already takes part in the same Event or tournament) refuses with 409 `ALREADY_PARTICIPANT` and changes nothing. If the participant's user is a different real account, refuse 409 `LINKED_TO_OTHER_ACCOUNT`.
+   - A used or replaced code: 410 `LINK_USED` / 404 `LINK_NOT_FOUND`; the landing says "already linked, sign in in the app".
+5. **Link URL** is `<participant app>/link/<code>`; the Event admin builds it with the same `participantAppUrl()` logic as the competition admin (`VITE_PARTICIPANT_APP_URL`, dev port 5173).
+6. **CSV export** is generated in the browser from the participants list: columns `name, username, club, status, link`, UTF-8 with BOM, comma separated, every field quoted, file name `<event-name>-participants.csv`. Withdrawn participants are included with their status.
+7. **Event-day endpoint.** `GET /api/v1/me/event-day` returns the Events in status PLANNED, CHECK_IN or LIVE in which the signed-in user is a participant, has an Event role or is Event admin: Event id, name, date, status, participant id (or null), whether they fight / volunteer, roles (with tournament for head referee), `isEventAdmin`, and today's official duties count is left to phase 4.
+8. **App sections.** Home gets an "Event day" block per such Event with the person's role chips and one card per role section: *My code* (participants), and for each role a section card with a one-line description; sections whose content comes in a later phase say so ("Available in a later update"). No new nav tab yet: the Event block on Home is the entry. Route `/events/:id` shows the Event-day page with all sections; `/events/:id/my-code` shows the own QR.
+9. **Own QR content** is `hema-ep:<eventParticipantId>`: opaque, useless without desk rights; scanning arrives in phase 5.
+10. **Ringmaster label**: the catalog label for FACILITATOR becomes "Ringmasters" (nl "Ringmeesters"), and the planner's hardcoded "Facilitator" strings go through the catalog as "Ringmaster". The OTHER preference label stays "Other".
+
+## Tasks
+
+### Task 1: Schema (EventRole, linking code columns)
+- Modify `apps/backend/src/schema.ts`, `src/db.ts`, `test/schema.test.ts`.
+- `EventRole` table with indexes; `EventParticipant.linkCode TEXT UNIQUE`, `linkCodeCreatedAt TEXT`, `linkedAt TEXT`; `SCHEMA_VERSION = 12`.
+- [ ] Tests green (`schema.test.ts`), typecheck clean.
+
+### Task 2: Backend roles
+- New `apps/backend/src/events/event-roles.ts`: routes `GET /api/v1/events/:id/roles`, `POST /api/v1/events/:id/roles` `{userId, role, tournamentId?}`, `DELETE /api/v1/event-roles/:roleId`; Event admin only; validation (tournament belongs to Event, only HEAD_REFEREE has a tournament, user is participant or admin of the Event; duplicate → 409 `ROLE_EXISTS`).
+- Helper `loadEventRoles(db, eventId, userId)` and `hasEventRole(db, eventId, userId, roles, tournamentId?)` for later phases (head referee with NULL tournament covers all tournaments).
+- API client (`@hema/event-admin-api`): types `EventRoleName`, `ApiEventRole`, methods `eventRoles`, `addEventRole`, `removeEventRole`. OpenAPI entries.
+- [ ] Backend tests `test/event-roles.test.ts` (RED → GREEN).
+
+### Task 3: Backend linking code
+- `ensureEventParticipant` and the POST route create a link code; `GET /events/:id/participants` returns `linkCode` and `linkedAt` to Event admins only.
+- `POST /api/v1/event-participants/:id/link-code` (Event admin): replaces the code; `linkedAt` is cleared so the new link can be used once more; the old code stops working.
+- Public `GET /api/v1/participant-links/:code`, `POST /api/v1/participant-links/:code/claim`, `POST /api/v1/participant-links/:code/link` (Decision 4), with the merge in `apps/backend/src/users/merge-placeholder.ts`.
+- API client methods + participant app client methods; OpenAPI.
+- [ ] Tests `test/participant-links.test.ts`: code on single add and on entry-created participant, admin-only visibility, new code invalidates old, claim sets password and returns a session, claim refused when the person has a password, link with same user, merge moves EventParticipant/Entry/ScheduledAssignment and deletes the placeholder, merge conflict 409 leaves everything unchanged, used code 410.
+
+### Task 4: Backend event-day endpoint
+- `GET /api/v1/me/event-day` (Decision 7) in `apps/backend/src/events/event-day-routes.ts`; participant app client method and type.
+- [ ] Tests `test/event-day.test.ts`.
+
+### Task 5: Event-admin screens
+- Participants view: per row a **Link** action opening a dialog with `<invite-share>` (link + QR), status "Linked on …" / "Not linked yet", and **New link**; header button **Export CSV** (Decision 6, pure helper with unit test).
+- New `event-roles-view` component and route `/events/:eventId/roles` (event-admin router + nav entry next to Participants): list per role, add (person, role, tournament for head referee), remove.
+- Ringmaster label (Decision 10).
+- [ ] UI tests (browser mode) for both components; event-admin typecheck.
+
+### Task 6: Participant app
+- Route `/link/:code` with landing (Decision 4): shows Event and person; "Choose a password" form when the person has none; "Sign in and link" (sign in first when signed out, then link); used/unknown code states.
+- `/me/event-day` on Home: Event-day block per Event (Decision 8); routes `/events/:id` (sections) and `/events/:id/my-code` (QR via `<invite-share>`-like QR rendering, large, with the person's name).
+- [ ] Mapper and router tests (vitest), typecheck.
+
+### Task 7: Docs, database reset, browser check
+- Manual topics: participant account (linking), participants (link, CSV), new topic or section for Event roles; OpenAPI already done per task.
+- Ask the user for the dev database reset; then reset, seed, `npm run dev:restart`; browser check: add a participant, copy link, open it in the participant app, choose a password, see the Event block and own QR; assign a head referee role and see the role chip.
+- Update spec section 5 item 3, this plan's status, `agent-session-context.md`.
+
+## Status / next
+
+- 2026-12-20: plan written. Next: Task 1.
