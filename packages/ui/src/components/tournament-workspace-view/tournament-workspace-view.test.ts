@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../i18n/i18n.js";
-import type { ApiEvent, ApiTournament } from "@hema/event-admin-api";
+import type { ApiEvent, ApiEventParticipant, ApiTournament } from "@hema/event-admin-api";
 import "./tournament-workspace-view.js";
 import type { TournamentWorkspaceView } from "./tournament-workspace-view.js";
 
@@ -86,6 +86,25 @@ const mockEvent: ApiEvent = {
   colors: [],
 };
 
+function participantsFor(event: ApiEvent): ApiEventParticipant[] {
+  return event.tournaments.flatMap((tournament) => tournament.entries.map((entry) => ({
+    id: entry.eventParticipantId,
+    eventId: event.id,
+    userId: entry.userId,
+    user: { id: entry.userId, name: entry.user.username, username: entry.user.username, clubId: null },
+    status: entry.participantStatus,
+    isVolunteer: entry.isVolunteer,
+    preferences: { JUDGE: false, JURY: false, TABLE: false, OTHER: false },
+    entries: [{ id: entry.id, tournamentId: entry.tournamentId, seed: entry.seed }],
+    skills: {
+      JUDGE: { self: null, assessed: null, suggestion: null },
+      JURY: { self: null, assessed: null, suggestion: null },
+    },
+    withdrawnAt: null,
+    withdrawnBy: null,
+  })));
+}
+
 let view: TournamentWorkspaceView;
 const $$ = (selector: string) => [...view.shadowRoot!.querySelectorAll<HTMLElement>(selector)];
 const $ = (selector: string) => view.shadowRoot!.querySelector<HTMLElement>(selector);
@@ -94,6 +113,7 @@ beforeEach(() => {
   setLocale("en");
   view = document.createElement("tournament-workspace-view") as TournamentWorkspaceView;
   view.event = mockEvent;
+  view.eventParticipants = participantsFor(mockEvent);
   view.tournamentId = "trn-1";
   document.body.appendChild(view);
 });
@@ -162,16 +182,15 @@ describe("tournament-workspace-view", () => {
     expect($(".nav-tab.active")?.dataset.tab).toBe("participants");
   });
 
-  it("renders participants tab with entries list and action triggers", () => {
+  it("renders event participants with tournament participation labels", () => {
     view.activeTab = "participants";
 
     const rows = $$(".entry-row");
     expect(rows.length).toBe(2);
     expect(rows[0]?.textContent).toContain("Fighter 1");
     expect(rows[1]?.textContent).toContain("Fighter 2");
-
-    expect($("[data-action='add-participant']")).not.toBeNull();
-    expect($("[data-action='add-bulk']")).not.toBeNull();
+    expect($$(".participation-toggle").map((button) => button.textContent?.trim())).toEqual(["Participating", "Participating"]);
+    expect($("[name='username']")).toBeNull();
   });
 
   it("puts the focus in the first field of the entry form when editing starts", () => {
@@ -180,17 +199,36 @@ describe("tournament-workspace-view", () => {
     expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='username']"));
   });
 
-  it("adds fighters only: the add forms have no kind choice and no volunteer option", () => {
+  it("filters to participating entries and sorts by name or ranking", () => {
+    const event = structuredClone(mockEvent);
+    event.tournaments[0]!.entries[0]!.seed = 2;
+    event.tournaments[0]!.entries[1]!.seed = 1;
+    view.event = event;
+    const existing = participantsFor(event);
+    view.eventParticipants = [
+      ...existing,
+      {
+        ...existing[0]!,
+        id: "p3",
+        userId: "u3",
+        user: { id: "u3", name: "Fighter 3", username: "Fighter 3", clubId: null },
+        entries: [],
+      },
+    ];
     view.activeTab = "participants";
-    $("[data-action='add-participant']")!.click();
-    expect($("form[data-form='add-participant']")).not.toBeNull();
-    expect($("form[data-form='add-participant'] [name='kind']")).toBeNull();
-    expect($("form[data-form='add-participant'] [name='alsoVolunteer']")).toBeNull();
-    $("[data-action='add-bulk']")!.click();
-    expect($("form[data-form='add-bulk']")).not.toBeNull();
-    expect($("form[data-form='add-bulk'] [name='defaultKind']")).toBeNull();
-    expect($("form[data-form='add-bulk'] [name='alsoVolunteer']")).toBeNull();
-    expect($(".entry-row select[data-inline='role']")).toBeNull();
+    expect($$(".entry-row").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Fighter 1"),
+      expect.stringContaining("Fighter 2"),
+      expect.stringContaining("Fighter 3"),
+    ]);
+
+    view.shadowRoot!.querySelector<HTMLSelectElement>("[data-participant-sort]")!.value = "ranking";
+    view.shadowRoot!.querySelector<HTMLSelectElement>("[data-participant-sort]")!.dispatchEvent(new Event("change", { bubbles: true }));
+    expect($$(".entry-row").map((row) => row.textContent?.match(/Fighter \d/)?.[0])).toEqual(["Fighter 2", "Fighter 1", "Fighter 3"]);
+
+    $("[data-action='toggle-participants-only']")!.click();
+    expect($$(".entry-row").map((row) => row.textContent?.match(/Fighter \d/)?.[0])).toEqual(["Fighter 2", "Fighter 1"]);
+    expect($("[data-action='toggle-participants-only']")?.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows a Volunteer and a Withdrawn badge from the entry", () => {
@@ -222,7 +260,8 @@ describe("tournament-workspace-view", () => {
     updated.tournaments[0]!.entries[0]!.seed = 3;
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(updated.tournaments[0]!.entries[0]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(participantsFor(updated)), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
@@ -254,190 +293,71 @@ describe("tournament-workspace-view", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("removes a confirmed participant and refreshes the list", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("marks a participant as not participating when its label is clicked", async () => {
     const updated = structuredClone(mockEvent);
     updated.tournaments[0]!.entries = updated.tournaments[0]!.entries.filter((entry) => entry.id !== "e1");
+    const updatedParticipants = participantsFor(mockEvent).map((participant) =>
+      participant.id === "p1" ? { ...participant, entries: [] } : participant,
+    );
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200, headers: { "Content-Type": "application/json" } }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updatedParticipants), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
 
-    $("[data-action='delete-entry'][data-id='e1']")!.click();
+    $("[data-action='toggle-participation'][data-participant-id='p1']")!.click();
 
-    await vi.waitFor(() => expect($$(".entry-row")).toHaveLength(1));
+    await vi.waitFor(() => expect($$(".participation-toggle").map((button) => button.textContent?.trim())).toEqual(["Not participating", "Participating"]));
     expect(fetchMock.mock.calls[0]?.[0]).toContain("/entries/e1");
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("DELETE");
-    expect($(".entry-row")?.textContent).toContain("Fighter 2");
-  });
-
-  it("adds a new participant and displays the refreshed entry", async () => {
-    const updated = structuredClone(mockEvent);
-    updated.tournaments[0]!.entries.push({ ...updated.tournaments[0]!.entries[0]!, id: "e3", userId: "u3", user: { ...updated.tournaments[0]!.entries[0]!.user, id: "u3", username: "New Fighter" } });
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
-      .mockImplementationOnce((_url, options) => {
-        const body = JSON.parse(options.body as string);
-        return Promise.resolve(body.name === "New Fighter" && body.username === "New Fighter"
-          ? new Response(JSON.stringify(updated.tournaments[0]!.entries[2]!.user), { status: 200 })
-          : new Response(JSON.stringify({ error: "Name must be a string" }), { status: 400 }));
-      })
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated.tournaments[0]!.entries[2]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 })));
-    view.activeTab = "participants";
-    $("[data-action='add-participant']")!.click();
-    const input = view.shadowRoot!.querySelector<HTMLInputElement>("[name='username']");
-    expect(input).not.toBeNull();
-    input!.value = "New Fighter";
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-participant']")!.requestSubmit();
-    await vi.waitFor(() => expect(view.shadowRoot!.textContent).toContain("New Fighter"));
-  });
-
-  it("imports multiple names without duplicating existing users or entries", async () => {
-    const updated = structuredClone(mockEvent);
-    const user = { ...updated.tournaments[0]!.entries[0]!.user, id: "u3", username: "New Fighter" };
-    updated.tournaments[0]!.entries.push({ ...updated.tournaments[0]!.entries[0]!, id: "e3", userId: "u3", user });
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify([mockEvent.tournaments[0]!.entries[0]!.user]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(mockEvent), { status: 200 }))
-      .mockImplementationOnce((_url, options) => {
-        const body = JSON.parse(options.body as string);
-        return Promise.resolve(body.name === "New Fighter" && body.username === "New Fighter"
-          ? new Response(JSON.stringify(user), { status: 200 })
-          : new Response(JSON.stringify({ error: "Name must be a string" }), { status: 400 }));
-      })
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated.tournaments[0]!.entries[2]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    const input = view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']");
-    expect(input).not.toBeNull();
-    input!.value = " Fighter 1 \nNew Fighter\nnew fighter\n\n";
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
-    await vi.waitFor(() => expect($$(".entry-row").map((row) => row.textContent).join(" ")).toContain("New Fighter"));
-    expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(JSON.parse(fetchMock.mock.calls[3]![1]!.body as string)).toEqual({ tournamentId: "trn-1", userId: "u3" });
-  });
-
-  it("retains names after a partial failure and safely retries", async () => {
-    const user = { ...mockEvent.tournaments[0]!.entries[0]!.user, id: "u3", username: "New Fighter" };
-    const partial = structuredClone(mockEvent);
-    partial.tournaments[0]!.entries.push({ ...partial.tournaments[0]!.entries[0]!, id: "e3", userId: user.id, user });
-    const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(json([user]))
-      .mockResolvedValueOnce(json(mockEvent))
-      .mockResolvedValueOnce(json(partial.tournaments[0]!.entries[2]))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "No access" }), { status: 403 }))
-      .mockResolvedValueOnce(json(partial))
-      .mockResolvedValueOnce(json([user]))
-      .mockResolvedValueOnce(json(partial))
-      .mockResolvedValueOnce(json({ ...user, id: "u4", username: "Second" }))
-      .mockResolvedValueOnce(json({ ...partial.tournaments[0]!.entries[2], id: "e4", userId: "u4" }))
-      .mockResolvedValueOnce(json(partial));
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value = "New Fighter\nSecond";
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
-    await vi.waitFor(() => expect($("[role='alert']")?.textContent).toContain("No access"));
-    expect(view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value).toBe("New Fighter\nSecond");
-    expect($$(".entry-row")).toHaveLength(3);
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
-    await vi.waitFor(() => expect($("form[data-form='add-bulk']")).toBeNull());
-    const entries = fetchMock.mock.calls.filter(([url, options]) => String(url).endsWith("/entries") && options?.method === "POST");
-    expect(entries).toHaveLength(2);
-  });
-
-  it("preserves edited bulk names when switching tabs", () => {
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    const input = view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!;
-    input.value = "First\nSecond";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    view.activeTab = "overview";
-    view.activeTab = "participants";
-    expect(view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value).toBe("First\nSecond");
-  });
-
-  it("cancels bulk import without making requests", () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    $("[data-action='cancel-bulk']")!.click();
-    expect($("form[data-form='add-bulk']")).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("passes a bulk line's seed when it creates the entry", async () => {
-    const user = { ...mockEvent.tournaments[0]!.entries[0]!.user, id: "u3", username: "New" };
-    const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
-    const fetchMock = vi.fn().mockResolvedValueOnce(json([user])).mockResolvedValueOnce(json(mockEvent))
-      .mockResolvedValueOnce(json({ ...mockEvent.tournaments[0]!.entries[0], id: "e3", userId: user.id, seed: 4 }))
-      .mockResolvedValueOnce(json(mockEvent));
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value = "New; 4";
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
-    await vi.waitFor(() => expect($("form[data-form='add-bulk']")).toBeNull());
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(JSON.parse(fetchMock.mock.calls[2]![1]!.body as string)).toEqual({ tournamentId: "trn-1", userId: "u3", seed: 4 });
-  });
-
-  it("does not start a second import while one is in progress", async () => {
-    let resolveUsers!: (response: Response) => void;
-    const fetchMock = vi.fn().mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveUsers = resolve; }))
-      .mockImplementation(() => Promise.resolve(new Response(JSON.stringify(mockEvent), { status: 200 })));
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    const form = view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!;
-    form.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value = "Fighter 1";
-    form.requestSubmit();
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    resolveUsers(new Response(JSON.stringify([mockEvent.tournaments[0]!.entries[0]!.user]), { status: 200 }));
-    await vi.waitFor(() => expect($("form[data-form='add-bulk']")).toBeNull());
-  });
-
-  it("does not show an import error in another tournament", async () => {
-    let resolveUsers!: (response: Response) => void;
-    const fetchMock = vi.fn().mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveUsers = resolve; }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(mockEvent), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    view.event = { ...mockEvent, tournaments: [...mockEvent.tournaments, { ...mockEvent.tournaments[0]!, id: "trn-2", name: "Other" }] };
-    view.activeTab = "participants";
-    $("[data-action='add-bulk']")!.click();
-    view.shadowRoot!.querySelector<HTMLTextAreaElement>("[name='usernames']")!.value = "First";
-    view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='add-bulk']")!.requestSubmit();
-    view.tournamentId = "trn-2";
-    resolveUsers(new Response(JSON.stringify({ error: "No access" }), { status: 403 }));
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect($("[role='alert']")).toBeNull();
-    expect(view.shadowRoot!.textContent).toContain("Other");
-  });
-
-  it("does not remove a participant when confirmation is cancelled", () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    view.activeTab = "participants";
-    $("[data-action='delete-entry'][data-id='e1']")!.click();
-    expect(fetchMock).not.toHaveBeenCalled();
     expect($$(".entry-row")).toHaveLength(2);
   });
 
-  it("shows a deletion error and keeps the participant visible", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("adds an event participant to the tournament by toggling participation", async () => {
+    const participants = participantsFor(mockEvent);
+    const candidate: ApiEventParticipant = {
+      ...participants[0]!,
+      id: "p3",
+      userId: "u3",
+      user: { id: "u3", name: "New Fighter", username: "new-fighter", clubId: null },
+      entries: [],
+    };
+    view.eventParticipants = [...participants, candidate];
+    const updated = structuredClone(mockEvent);
+    const newEntry = {
+      ...updated.tournaments[0]!.entries[0]!,
+      id: "e3",
+      eventParticipantId: "p3",
+      userId: "u3",
+      seed: null,
+      user: { ...updated.tournaments[0]!.entries[0]!.user, id: "u3", username: "new-fighter" },
+    };
+    updated.tournaments[0]!.entries.push(newEntry);
+    const updatedParticipants = [...participants, { ...candidate, entries: [{ id: "e3", tournamentId: "trn-1", seed: null }] }];
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(newEntry), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updatedParticipants), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    view.activeTab = "participants";
+
+    $("[data-action='toggle-participation'][data-participant-id='p3']")!.click();
+
+    await vi.waitFor(() => expect($("[data-action='toggle-participation'][data-participant-id='p3']")?.textContent).toContain("Participating"));
+    expect(String(fetchMock.mock.calls[0]![0])).toContain("/entries");
+    expect(fetchMock.mock.calls[0]![1]!.method).toBe("POST");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ tournamentId: "trn-1", userId: "u3" });
+    expect($$(".entry-row")).toHaveLength(3);
+  });
+
+  it("shows a participation update error and keeps the current value", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })));
     view.activeTab = "participants";
-    $("[data-action='delete-entry'][data-id='e1']")!.click();
+    $("[data-action='toggle-participation'][data-participant-id='p1']")!.click();
     await vi.waitFor(() => expect($("[role='alert']")?.textContent ?? "").toContain("Forbidden"));
     expect($$(".entry-row")).toHaveLength(2);
+    expect($("[data-action='toggle-participation'][data-participant-id='p1']")?.textContent).toContain("Participating");
   });
 
   it("renders a destination tournament selector in the edit form", () => {
@@ -461,9 +381,11 @@ describe("tournament-workspace-view", () => {
       { ...updated.tournaments[0]!, entries: updated.tournaments[0]!.entries.filter((entry) => entry.id !== "e1") },
       { ...updated.tournaments[0]!, id: "trn-2", name: "Open Sabre", entries: [movedEntry] },
     ];
+    const updatedParticipants = participantsFor(updated);
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(movedEntry), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(updated), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(updatedParticipants), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     view.event = { ...mockEvent, tournaments: [...mockEvent.tournaments, { ...mockEvent.tournaments[0]!, id: "trn-2", name: "Open Sabre", entries: [] }] };
     view.activeTab = "participants";
@@ -472,7 +394,8 @@ describe("tournament-workspace-view", () => {
     select.value = "trn-2";
     select.dispatchEvent(new Event("input", { bubbles: true }));
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
-    await vi.waitFor(() => expect($$(".entry-row")).toHaveLength(1));
+    await vi.waitFor(() => expect($("[data-action='toggle-participation'][data-participant-id='p1']")?.textContent).toContain("Not participating"));
+    expect($$(".entry-row")).toHaveLength(2);
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ tournamentId: "trn-2", seed: 1 });
   });
 
@@ -533,7 +456,8 @@ describe("tournament-workspace-view", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "p1" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(renamed.tournaments[0]!.entries[0]), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(renamed), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(renamed), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(participantsFor(renamed)), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
@@ -546,7 +470,7 @@ describe("tournament-workspace-view", () => {
     expect(fetchMock.mock.calls[0]![1]!.method).toBe("PATCH");
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ username: "Ruler Renamed" });
     expect(String(fetchMock.mock.calls[1]![0])).toMatch(/\/entries\/e1$/);
-    expect($(".entry-row")!.textContent).toContain("Ruler Renamed");
+    expect($(".entry-row[data-participant-id='p1']")!.textContent).toContain("Ruler Renamed");
   });
 
   it("keeps the typed name and shows the error when the rename is refused", async () => {
@@ -1652,6 +1576,42 @@ describe("fill bracket", () => {
     expect($("[data-action='fill-bracket']")).toBeNull();
   });
 
+  it("offers to fill the semi-finals from the pools and shows the bracket there", () => {
+    const event = withBracketStage(false);
+    const tournament = event.tournaments[0]!;
+    const base = tournament.stages[0]!;
+    const settings = { seeding: "by-pool-place" as const, pairing: "standard-pools-apart" as const, bronzeMatch: true, separateFinalStages: true };
+    tournament.stages[1] = { ...tournament.stages[1]!, type: "SEMI_FINAL", name: "Semi-finals", eliminationParticipantCount: 4, ...settings, rounds: [] };
+    tournament.stages.push(
+      { ...base, id: "stg-bronze", type: "BRONZE_FINAL", name: "Bronze final", minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, rounds: [] },
+      { ...base, id: "stg-final", type: "FINAL", name: "Final", minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, rounds: [] },
+    );
+    view.event = event;
+    view.activeTab = "stages";
+    view.selectedStageId = "stg-elim";
+    expect($(".stage-page [data-action='fill-bracket']")?.textContent).toContain("Fill semi-finals from the pools");
+    expect($(".stage-bracket-pane")).not.toBeNull();
+    view.selectedStageId = "stg-final";
+    expect($("[data-action='fill-bracket']")).toBeNull();
+    expect($(".stage-bracket-pane")).toBeNull();
+  });
+
+  it("offers to fill the bronze and gold finals directly when there are no semi-finals", () => {
+    const event = withBracketStage(false);
+    const tournament = event.tournaments[0]!;
+    const base = tournament.stages[0]!;
+    const settings = { seeding: "by-pool-place" as const, pairing: "standard-pools-apart" as const, bronzeMatch: true, separateFinalStages: true };
+    tournament.stages[1] = { ...tournament.stages[1]!, id: "stg-final", type: "FINAL", name: "Final", eliminationParticipantCount: 4, ...settings, rounds: [] };
+    tournament.stages.push(
+      { ...base, id: "stg-bronze", type: "BRONZE_FINAL", name: "Bronze final", minPoolSize: null, maxPoolSize: null, preferredPoolSize: null, rounds: [] },
+    );
+    view.event = event;
+    view.activeTab = "stages";
+    view.selectedStageId = "stg-final";
+    expect($(".stage-page [data-action='fill-bracket']")?.textContent).toContain("Fill finals from the pools");
+    expect($(".stage-bracket-pane")).not.toBeNull();
+  });
+
   it("fills the bracket through the API and reloads the event", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(json({ id: "stg-elim" })).mockResolvedValueOnce(json(withBracketStage(true)));
     vi.stubGlobal("fetch", fetchMock);
@@ -1722,4 +1682,3 @@ describe("bracket view", () => {
     expect($(".stage-bracket-pane")).toBeNull();
   });
 });
-

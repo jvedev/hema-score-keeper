@@ -23,4 +23,6 @@ With **Finals as separate stages** switched on for the elimination stage (the de
 
 In a tournament with **Elimination only**, **Fill bracket** seeds by the participants' seeds; fighters without a seed are drawn once and keep their place in the draw when you fill again.
 
+In a **Pools → Semi-finals → Bronze → Gold** tournament, fill the semi-finals from the finished pools: the top four seed places play 1 v 4 and 2 v 3 (pool-mates kept apart). Winners advance to the **Final** stage and losers to the **Bronze final** stage. In a **Pools → Bronze → Gold** tournament, **Fill finals from the pools** places the top two straight into the gold final and (with a bronze match) places three and four into the bronze final. The same fill/refill rules apply, and the finals stages can be planned in Event planning before they are filled.
+
 > **Note:** A tournament has one bracket. With live scoring on, a planned bracket bout shows the right fighters in the score-keeper as soon as the previous round is decided.

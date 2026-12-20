@@ -46,6 +46,31 @@ describe("structureChoiceFrom", () => {
     });
   });
 
+  it("recognises pools then finals and pools then semi-finals", () => {
+    const finals = structureChoiceFrom(tournament(1, [
+      stage("POOL"),
+      stage("FINAL", { bronzeMatch: true, separateFinalStages: true }),
+      stage("BRONZE_FINAL"),
+    ]));
+    expect(finals).toEqual({
+      structure: "POOLS_FINALS",
+      eliminationParticipantCount: null,
+      bronzeMatch: true,
+      separateFinalStages: true,
+    });
+    const semiFinals = structureChoiceFrom(tournament(1, [
+      stage("POOL"),
+      stage("SEMI_FINAL", { bronzeMatch: false, separateFinalStages: true }),
+      stage("FINAL"),
+    ]));
+    expect(semiFinals).toEqual({
+      structure: "POOLS_SEMI_FINALS",
+      eliminationParticipantCount: null,
+      bronzeMatch: false,
+      separateFinalStages: true,
+    });
+  });
+
   it("recognises pools only and elimination only", () => {
     expect(structureChoiceFrom(tournament(1, [stage("POOL")])).structure).toBe("POOLS_ONLY");
     expect(structureChoiceFrom(tournament(1, [stage("ELIMINATION", { separateFinalStages: true }), stage("FINAL")])).structure).toBe("ELIMINATION_ONLY");

@@ -184,3 +184,10 @@
     until an EventAdmin row is added (phase 1's Event-admin rights fix covers this).
 - Phase 0 is complete. Next: the user reviews the phase 1 plan
   (`plans/2026-12-08-event-lifecycle-phase-1.md`).
+- 2026-12-20: two extra tournament structures added to the create dialog and backend: `POOLS_FINALS`
+  (pools → bronze → gold; top four pool seeds directly into FINAL/BRONZE_FINAL) and `POOLS_SEMI_FINALS`
+  (pools → semi-finals → bronze → gold; top four into SEMI_FINAL, winners to FINAL, losers to
+  BRONZE_FINAL). Backend bracket fill now roots on ELIMINATION, SEMI_FINAL, or a FINAL stage without
+  elimination/semi-final; withdrawal/advancement follow the root stage. UI fill buttons/labels, i18n,
+  tests, spec 3.5a, OpenAPI and manual updated. Verified: backend targeted tests (36 passed), UI targeted
+  tests (155 passed), backend/UI typecheck.

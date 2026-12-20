@@ -27,7 +27,20 @@ export function structureChoiceFrom(previous: ApiTournament | undefined): Tourna
   const pool = previous.stages.some((stage) => stage.type === "POOL");
   const elimination = previous.stages.find((stage) => stage.type === "ELIMINATION");
   if (!elimination) {
-    return pool ? { ...DEFAULT_STRUCTURE_CHOICE, structure: "POOLS_ONLY" } : { ...DEFAULT_STRUCTURE_CHOICE };
+    if (!pool) return { ...DEFAULT_STRUCTURE_CHOICE };
+    const semiFinal = previous.stages.find((stage) => stage.type === "SEMI_FINAL");
+    const final = previous.stages.find((stage) => stage.type === "FINAL");
+    const finalsRoot = semiFinal ?? final;
+    if (finalsRoot) {
+      const bronzeMatch = finalsRoot.bronzeMatch ?? previous.stages.some((stage) => stage.type === "BRONZE_FINAL");
+      return {
+        structure: semiFinal ? "POOLS_SEMI_FINALS" : "POOLS_FINALS",
+        eliminationParticipantCount: null,
+        bronzeMatch,
+        separateFinalStages: true,
+      };
+    }
+    return { ...DEFAULT_STRUCTURE_CHOICE, structure: "POOLS_ONLY" };
   }
   const separateFinalStages = elimination.separateFinalStages ?? false;
   const structure: TournamentStructure = !pool ? "ELIMINATION_ONLY" : separateFinalStages ? "POOLS_ELIMINATION_FINALS" : "POOLS_ELIMINATION";

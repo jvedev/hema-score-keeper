@@ -300,9 +300,21 @@ async function settleWithdrawnPlace(
     }
   } else {
     const fromRound = target.kind === "GOLD" ? target.lastRound - 1 : target.lastRound - 2;
-    const stage = await executor.selectFrom("Stage").select("id").where("tournamentId", "=", tournamentId).where("type", "=", "ELIMINATION").executeTakeFirst();
-    if (!stage) return;
-    result = fromRound >= 0 ? await searchLosers(executor, stage.id, fromRound, exclude, true) : { kind: "none" };
+    if (fromRound < 0) {
+      result = { kind: "none" };
+    } else {
+      const stages = await executor
+        .selectFrom("Stage")
+        .select(["id", "type"])
+        .where("tournamentId", "=", tournamentId)
+        .where("type", "in", ["ELIMINATION", "SEMI_FINAL", "FINAL"])
+        .execute();
+      const stage = stages.find((item) => item.type === "ELIMINATION")
+        ?? stages.find((item) => item.type === "SEMI_FINAL")
+        ?? stages.find((item) => item.type === "FINAL");
+      if (!stage) return;
+      result = await searchLosers(executor, stage.id, fromRound, exclude, true);
+    }
   }
   if (result.kind === "wait") return;
   if (result.kind === "found") {

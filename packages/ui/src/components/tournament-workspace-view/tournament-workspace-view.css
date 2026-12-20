@@ -229,6 +229,67 @@
   background: var(--admin-surface);
 }
 
+.participant-list-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+}
+
+.participant-list-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+}
+
+.participant-list-controls select {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+}
+
+.participant-filter.active {
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
+}
+
+.filter-count {
+  margin-left: 0.25rem;
+  opacity: 0.75;
+}
+
+.participation-toggle {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.participation-toggle.is-participating {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.participation-toggle.is-not-participating {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.participation-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .empty-state {
   text-align: center;
   padding: 2.5rem 1rem;

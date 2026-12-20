@@ -74,6 +74,28 @@ describe("ruleset-view", () => {
     const cards = await waitForElements<HTMLElement>(element.shadowRoot as ShadowRoot, ".ruleset-card", 2);
     expect(cards.some((card) => card.textContent?.includes("Offhand v2"))).toBe(true);
   });
+
+  it("keeps the editor open with its filled values when clicking beside the popup", async () => {
+    installRulesetViewMock([]);
+    const element = document.createElement("ruleset-view");
+    element.setAttribute("event-id", "event-1");
+    document.body.appendChild(element);
+
+    const addButton = await waitForElement<HTMLButtonElement>(element.shadowRoot as ShadowRoot, 'button[data-action="new-ruleset"]');
+    addButton.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await flush();
+
+    setInputValue(element.shadowRoot as ShadowRoot, 'input[name="name"]', "Offhand");
+    setInputValue(element.shadowRoot as ShadowRoot, 'input[name="weaponClass"]', "Longsword");
+    const backdrop = await waitForElement<HTMLElement>(element.shadowRoot as ShadowRoot, ".modal-backdrop");
+    backdrop.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await flush();
+
+    const modal = element.shadowRoot?.querySelector(".modal-card");
+    expect(modal).not.toBeNull();
+    expect((element.shadowRoot?.querySelector('input[name="name"]') as HTMLInputElement).value).toBe("Offhand");
+    expect((element.shadowRoot?.querySelector('input[name="weaponClass"]') as HTMLInputElement).value).toBe("Longsword");
+  });
 });
 
 function installRulesetViewMock(requests: Array<{ method: string; url: string; body?: unknown }>) {

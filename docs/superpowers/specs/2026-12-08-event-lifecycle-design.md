@@ -106,9 +106,9 @@ Transitions:
 
 - The **ruleset is about the bouts only** (scoring, time, point or exchange limits, extension and
   sudden death, cards). Tournament structure is stored separately.
-- The four bracket settings **move from the ruleset to the ELIMINATION stage**, next to
-  `eliminationParticipantCount`: **seeding**, **pairing**, **bronze match** and **separate final
-  stages**. Pool sizes stay on the POOL stage.
+- The four bracket settings live on the **bracket root stage** (the ELIMINATION stage, or the SEMI_FINAL/FINAL
+  stage of a finals-only structure), next to `eliminationParticipantCount`: **seeding**, **pairing**,
+  **bronze match** and **separate final stages**. Pool sizes stay on the POOL stage.
 - Each stage gets a "Structure" block in the tournament workspace where these settings are shown
   and editable while nothing in that stage has been fought.
 - **Creating a tournament** chooses a structure; all chosen stages are created at once so they can
@@ -116,9 +116,16 @@ Transitions:
   - *Pools → Elimination → Finals* (default): POOL, ELIMINATION, and BRONZE_FINAL + FINAL as
     separate stages;
   - *Pools → Elimination*: POOL, ELIMINATION (final and bronze inside the elimination stage);
+  - *Pools → Semi-finals → Bronze → Gold*: POOL, SEMI_FINAL, BRONZE_FINAL and FINAL; filling from the
+    pool results takes the top four seed places into the semi-finals (1 v 4 and 2 v 3, pool-mates
+    kept apart), and the semi-final winners go to the FINAL while the losers go to the BRONZE_FINAL;
+  - *Pools → Bronze → Gold*: POOL, FINAL and BRONZE_FINAL (no elimination bracket); filling from the
+    pool results takes the top two seed places into the FINAL and, with a bronze match, places three
+    and four into the BRONZE_FINAL;
   - *Pools only*;
   - *Elimination only* (with or without separate finals).
-  Other structures (two pool rounds, a separate semi-final stage) are added by hand afterwards;
+  Without a bronze match the SEMI_FINAL/FINAL structures omit the BRONZE_FINAL stage (and POOLS_FINALS
+  takes only the top two). Other structures (such as two pool rounds) are added by hand afterwards;
   stages can be added or removed while nothing has been fought.
 - Creation dialog fields and defaults: structure *Pools → Elimination → Finals*; number to the
   elimination **16** (or "everyone"); seeding by pool result; pairing keeps pool-mates apart as long

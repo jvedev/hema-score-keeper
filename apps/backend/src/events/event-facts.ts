@@ -29,6 +29,7 @@ const OFFICIAL_ROLES: readonly OfficialRole[] = ["JUDGE", "JURY", "TABLE", "FACI
 const STAGE_LABELS: Record<string, string> = {
   POOL: "Pools",
   ELIMINATION: "Elimination",
+  SEMI_FINAL: "Semi-final",
   FINAL: "Final",
   BRONZE_FINAL: "Bronze final",
 };
@@ -135,7 +136,7 @@ export async function loadGoLiveChecklist(executor: DbExecutor, eventId: string)
     .where("tournamentId", "in", tournamentIds)
     .execute();
   const tournamentOrder = new Map(tournaments.map((tournament, index) => [tournament.id, index] as const));
-  const stageOrder = ["POOL", "ELIMINATION", "FINAL", "BRONZE_FINAL"];
+  const stageOrder = ["POOL", "ELIMINATION", "SEMI_FINAL", "BRONZE_FINAL", "FINAL"];
   const tournamentName = new Map(tournaments.map((tournament) => [tournament.id, tournament.name] as const));
 
   const schedule = await executor.selectFrom("EventSchedule").select("id").where("eventId", "=", eventId).executeTakeFirst();

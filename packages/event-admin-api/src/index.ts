@@ -198,7 +198,13 @@ export interface ApiRound {
 }
 
 /** The stage set a new tournament gets (spec 2026-12-08 section 3.5a). */
-export type TournamentStructure = "POOLS_ELIMINATION_FINALS" | "POOLS_ELIMINATION" | "POOLS_ONLY" | "ELIMINATION_ONLY";
+export type TournamentStructure =
+  | "POOLS_ELIMINATION_FINALS"
+  | "POOLS_ELIMINATION"
+  | "POOLS_FINALS"
+  | "POOLS_SEMI_FINALS"
+  | "POOLS_ONLY"
+  | "ELIMINATION_ONLY";
 
 export type StageSeeding = "by-pool-place" | "by-entry-seed";
 export type StagePairing = "standard" | "standard-pools-apart";

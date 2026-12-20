@@ -12,9 +12,11 @@ A **tournament** is one competition with a winner, such as *Open Steel Longsword
 2. Enter its name and choose the **Structure**:
    - **Pools → Elimination → Finals** (the default): pools, an elimination bracket, and the final and bronze final as stages of their own, so you can plan them in their own time slots;
    - **Pools → Elimination**: the final and bronze match stay inside the bracket;
+   - **Pools → Bronze → Gold**: straight from the pool results to the gold final (1 v 2) and, with a bronze match, the bronze final (3 v 4), without an elimination round;
+   - **Pools → Semi-finals → Bronze → Gold**: the top four from the pools play semi-finals; the winners go to the gold final and the losers to the bronze final;
    - **Pools only**;
    - **Elimination only**: the bracket is seeded by the participants' seeds; fighters without a seed are drawn once, and the draw is kept when you fill the bracket again.
-3. Set the **Number to the elimination** (16 by default; leave it empty for *Everyone*) and whether there is a **Bronze match**. The dialog starts with the choices of the Event's previous tournament.
+3. For the elimination structures, set the **Number to the elimination** (16 by default; leave it empty for *Everyone*), and for all structures where it applies whether there is a **Bronze match**. The dialog starts with the choices of the Event's previous tournament.
 4. Press the create button. The tournament gets the Event's ruleset unless you choose another, and its stages are created at once.
 
 ## The tournament page

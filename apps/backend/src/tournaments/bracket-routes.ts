@@ -11,18 +11,29 @@ import {
   poolStandings,
   SEEDING_RULES,
   seedsByEntrySeed,
+  type BracketMatchPlan,
   type BracketSettings,
   type Seed,
 } from "@hema/ranking";
 import { requirePathParam } from "../access-user.js";
 import { requireUser } from "../bouts/bout-routes.js";
-import type { ApiStage } from "../api-types.js";
+import type { ApiStage, StageType } from "../api-types.js";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
 import { compareStageRows, generateId, requireEventRow, requireStageApi, requireStageRow, requireTournamentRow } from "../read-model.js";
 import { requireEventTournamentAdmin } from "./access.js";
 import { syncLiveTournaments } from "../live/live-sync.js";
 import { placeUnscheduledBracketMatches } from "../live/database-mode.js";
+
+/**
+ * True for the stage a bracket is filled from: an elimination stage, a semi-final stage, or a final stage in a
+ * tournament without an elimination or semi-final stage (pools followed directly by the bronze and gold finals).
+ */
+export function isBracketRootStage(type: StageType, stages: readonly { type: StageType }[]): boolean {
+  if (type === "ELIMINATION" || type === "SEMI_FINAL") return true;
+  if (type === "FINAL") return !stages.some((item) => item.type === "ELIMINATION" || item.type === "SEMI_FINAL");
+  return false;
+}
 
 /**
  * Elimination brackets. `POST /api/v1/stages/:id/bracket` fills an elimination stage from the finished pool
@@ -50,19 +61,22 @@ export function registerBracketRoutes(app: FastifyInstance, database: Kysely<Bac
  */
 export async function fillBracket(executor: DbExecutor, stageId: string): Promise<void> {
   const stage = await requireStageRow(executor, stageId);
-  if (stage.type !== "ELIMINATION") {
-    throw new HttpError(409, "Only an elimination stage holds a bracket.");
-  }
   const tournament = await requireTournamentRow(executor, stage.tournamentId);
   const event = await requireEventRow(executor, tournament.eventId);
   const stages = (await executor.selectFrom("Stage").selectAll().where("tournamentId", "=", tournament.id).execute()).sort(compareStageRows);
+  if (!isBracketRootStage(stage.type, stages)) {
+    throw new HttpError(409, "Only an elimination, semi-final or final stage holds a bracket.");
+  }
   const position = stages.findIndex((item) => item.id === stage.id);
+  const finalsOnly = stage.type === "FINAL";
+  const semiFinals = stage.type === "SEMI_FINAL";
 
   const settings = bracketSettingsOfStage(stage);
-  const later = stages.slice(position + 1);
-  // With separate final stages the ruleset wants a Final (and Bronze final) stage after the bracket: create what is missing.
+  const finalStages = stages.filter((item) => item.id !== stage.id && (item.type === "FINAL" || item.type === "BRONZE_FINAL"));
+  // With separate final stages (and for the finals structures) a Final (and Bronze final) stage holds the last
+  // round: create what is missing.
   const ensureStage = async (type: "FINAL" | "BRONZE_FINAL", name: string) => {
-    const existing = later.find((item) => item.type === type);
+    const existing = finalStages.find((item) => item.type === type);
     if (existing) return existing;
     const created = {
       id: generateId(),
@@ -82,27 +96,41 @@ export async function fillBracket(executor: DbExecutor, stageId: string): Promis
       drawOrderJson: null,
     };
     await executor.insertInto("Stage").values(created).execute();
+    finalStages.push(created);
     return created;
   };
-  const finalStage = settings.separateFinalStages ? await ensureStage("FINAL", "Final") : undefined;
-  const bronzeStage = settings.separateFinalStages && settings.bronzeMatch ? await ensureStage("BRONZE_FINAL", "Bronze final") : undefined;
+  const separateFinals = finalsOnly || semiFinals || settings.separateFinalStages;
+  const finalStage = finalsOnly ? stage : separateFinals ? await ensureStage("FINAL", "Final") : undefined;
+  const bronzeStage = separateFinals && settings.bronzeMatch ? await ensureStage("BRONZE_FINAL", "Bronze final") : undefined;
   // Final and Bronze final stages after the bracket only ever hold this bracket's matches, so refilling replaces
   // theirs too (also when the ruleset no longer puts the final in its own stage).
-  const ownStageIds = later.filter((item) => item.type === "FINAL" || item.type === "BRONZE_FINAL").map((item) => item.id);
+  const ownStageIds = finalStages.map((item) => item.id);
   const bracketStageIds = [...new Set([stage.id, finalStage?.id, bronzeStage?.id, ...ownStageIds].filter((id): id is string => id !== undefined))];
   await requireBracketUntouched(executor, bracketStageIds);
 
   // Seeds: by entry seed plus the stored draw, or from the pool standings (pools in arena order); withdrawn fighters
   // are left out (plan 2026-12-09 decision 3), so the next-ranked fighter moves up.
   const seeds = await bracketSeeds(executor, stage, stages, position, event.id, settings, "fill");
-  const wanted = stage.eliminationParticipantCount ?? seeds.length;
+  // Semi-finals always take the top four; the finals-only structure takes the top two for the gold final and,
+  // with a bronze match, the next two for the bronze final.
+  const wanted = finalsOnly ? (settings.bronzeMatch ? 4 : 2) : semiFinals ? 4 : (stage.eliminationParticipantCount ?? seeds.length);
   const qualified = seeds.slice(0, Math.min(wanted, seeds.length));
   if (qualified.length < 2) {
     throw new HttpError(409, "A bracket needs at least two fighters.");
   }
-  const firstRound = PAIRING_RULES[settings.pairing]!(qualified);
-  const plan = planBracket(firstRound, settings.bronzeMatch);
-  const lastRound = Math.log2(firstRound.size) - 1;
+  let plan: BracketMatchPlan[];
+  let lastRound: number;
+  if (finalsOnly) {
+    plan = [{ round: 0, position: 0, kind: "MAIN", entryAId: qualified[0]!.entryId, entryBId: qualified[1]!.entryId }];
+    if (settings.bronzeMatch && qualified.length >= 4) {
+      plan.push({ round: 0, position: 0, kind: "BRONZE", entryAId: qualified[2]!.entryId, entryBId: qualified[3]!.entryId });
+    }
+    lastRound = 0;
+  } else {
+    const firstRound = PAIRING_RULES[settings.pairing]!(qualified);
+    plan = planBracket(firstRound, settings.bronzeMatch);
+    lastRound = Math.log2(firstRound.size) - 1;
+  }
 
   // Replace what was there: rounds of the bracket's stages (their matches and schedule go with them).
   await executor.deleteFrom("Round").where("stageId", "in", bracketStageIds).execute();
@@ -118,13 +146,19 @@ export async function fillBracket(executor: DbExecutor, stageId: string): Promis
     return id;
   };
   for (const match of plan) {
-    const inOwnStage = match.round === lastRound && (match.kind === "MAIN" ? finalStage : bronzeStage);
-    const targetStageId = inOwnStage ? inOwnStage.id : stage.id;
+    let targetStageId = stage.id;
+    if (finalsOnly) {
+      targetStageId = match.kind === "MAIN" ? stage.id : bronzeStage!.id;
+    } else {
+      const inOwnStage = match.round === lastRound && (match.kind === "MAIN" ? finalStage : bronzeStage);
+      if (inOwnStage) targetStageId = inOwnStage.id;
+    }
+    const inOwnRound = finalsOnly || targetStageId !== stage.id;
     await executor
       .insertInto("Match")
       .values({
         id: generateId(),
-        roundId: await roundFor(targetStageId, inOwnStage ? 0 : match.round),
+        roundId: await roundFor(targetStageId, inOwnRound ? 0 : match.round),
         arenaId: null,
         entryAId: match.entryAId,
         entryBId: match.entryBId,

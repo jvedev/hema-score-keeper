@@ -119,9 +119,7 @@ export class RulesetView extends BaseComponent {
     const origin = event.composedPath()[0];
     const target = origin instanceof Element ? origin.closest<HTMLElement>("[data-action]") : null;
     if (!target) {
-      if (origin instanceof Element && origin.classList.contains("modal-backdrop")) {
-        this.closeEditor();
-      }
+      // Clicking the backdrop does not close the editor, so a half-filled ruleset is not lost.
       return;
     }
 

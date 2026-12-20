@@ -11031,7 +11031,7 @@
           "Tournaments"
         ],
         "summary": "Create a tournament for an event",
-        "description": "Requires event admin access. rulesetId must belong to the event. order defaults to 0 and must be a non-negative integer. A colour is picked from the palette, preferring unused colours. The stages follow structure (default POOLS_ELIMINATION_FINALS): a POOL stage (pools of 4-6, preferred 5), an ELIMINATION stage and, with separate final stages, a FINAL and a BRONZE_FINAL stage. The first stage becomes the current stage. ELIMINATION_ONLY seeds by entry seed. The creator becomes the tournament's first admin.",
+        "description": "Requires event admin access. rulesetId must belong to the event. order defaults to 0 and must be a non-negative integer. A colour is picked from the palette, preferring unused colours. The stages follow structure (default POOLS_ELIMINATION_FINALS): POOLS_ELIMINATION_FINALS creates a POOL stage, an ELIMINATION stage and, with separate final stages, a FINAL and a BRONZE_FINAL stage; POOLS_ELIMINATION keeps the finals inside the ELIMINATION stage; POOLS_SEMI_FINALS creates a POOL stage, a SEMI_FINAL stage and, with a bronze match, a BRONZE_FINAL stage, plus a FINAL stage; POOLS_FINALS creates a POOL stage, a FINAL stage and, with a bronze match, a BRONZE_FINAL stage; POOLS_ONLY creates only a POOL stage; ELIMINATION_ONLY seeds by entry seed. The first stage becomes the current stage. The creator becomes the tournament's first admin.",
         "security": [
           {
             "bearerAuth": []
@@ -11067,6 +11067,8 @@
                     "enum": [
                       "POOLS_ELIMINATION_FINALS",
                       "POOLS_ELIMINATION",
+                      "POOLS_FINALS",
+                      "POOLS_SEMI_FINALS",
                       "POOLS_ONLY",
                       "ELIMINATION_ONLY"
                     ],
@@ -11085,7 +11087,7 @@
                   },
                   "separateFinalStages": {
                     "type": "boolean",
-                    "description": "Defaults to true except for POOLS_ELIMINATION."
+                    "description": "Defaults to true except for POOLS_ELIMINATION; always true for structures with separate final stages."
                   }
                 }
               }

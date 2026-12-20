@@ -18,7 +18,13 @@ describe("filling an elimination bracket", () => {
     separateFinalStages: bracket.separateFinalStages === undefined ? null : bracket.separateFinalStages ? 1 : 0,
   });
 
-  async function setup(options: { bracketCount?: number | null; poolsFinished?: boolean; bracket?: Record<string, unknown>; finalStages?: boolean } = {}) {
+  async function setup(options: {
+    bracketCount?: number | null;
+    poolsFinished?: boolean;
+    bracket?: Record<string, unknown>;
+    finalStages?: boolean;
+    root?: "ELIMINATION" | "SEMI_FINAL" | "FINAL";
+  } = {}) {
     const db = ctx.database;
     await db.insertInto("Event").values({ id: "ev", eventName: "Day", rulesetId: null, allFightersAreVolunteers: 0 }).execute();
     await db.insertInto("Arena").values([
@@ -46,12 +52,26 @@ describe("filling an elimination bracket", () => {
       eliminationParticipantCount,
       timeBetweenMatchesMinutes: 2,
     });
+    const root = options.root ?? "ELIMINATION";
+    const bronzeMatch = options.bracket?.bronzeMatch === undefined ? true : Boolean(options.bracket.bronzeMatch);
+    const rootStageId = root === "ELIMINATION" ? "bracket" : root === "SEMI_FINAL" ? "semis" : "final";
+    const rootCount = root === "ELIMINATION"
+      ? options.bracketCount === undefined ? 8 : options.bracketCount
+      : root === "SEMI_FINAL" ? 4 : bronzeMatch ? 4 : 2;
+    const rootBracket = root === "ELIMINATION"
+      ? bracketColumns(options.bracket)
+      : bracketColumns({ seeding: "by-pool-place", pairing: "standard-pools-apart", separateFinalStages: true, ...options.bracket });
+    const finals = root === "ELIMINATION"
+      ? options.finalStages ? [stage("bronze", "BRONZE_FINAL"), stage("final", "FINAL")] : []
+      : root === "SEMI_FINAL"
+        ? [...(bronzeMatch ? [stage("bronze", "BRONZE_FINAL")] : []), stage("final", "FINAL")]
+        : bronzeMatch ? [stage("bronze", "BRONZE_FINAL")] : [];
     await db
       .insertInto("Stage")
       .values([
         stage("pools", "POOL"),
-        { ...stage("bracket", "ELIMINATION", options.bracketCount === undefined ? 8 : options.bracketCount), ...bracketColumns(options.bracket) },
-        ...(options.finalStages ? [stage("bronze", "BRONZE_FINAL"), stage("final", "FINAL")] : []),
+        { ...stage(rootStageId, root, rootCount), ...rootBracket },
+        ...finals,
       ] as never)
       .execute();
     for (let index = 1; index <= 8; index += 1) {
@@ -89,6 +109,13 @@ describe("filling an elimination bracket", () => {
 
   const fill = (stageId = "bracket", user: TestUser = admin) =>
     ctx.app.inject({ method: "POST", url: `/api/v1/stages/${stageId}/bracket`, headers: bearer(user) });
+  const completeMatch = (matchId: string, winner: string) =>
+    ctx.app.inject({
+      method: "POST",
+      url: `/api/v1/matches/${matchId}/complete`,
+      headers: bearer(admin),
+      payload: { winnerEntryId: winner, scoreA: 3, scoreB: 1, exchanges: [{ scoreA: 3, scoreB: 1, details: null }] },
+    });
 
   async function bracketMatches(stageIds: string[] = ["bracket"]) {
     return ctx.database
@@ -178,6 +205,51 @@ describe("filling an elimination bracket", () => {
     await setup({ bracket: { bronzeMatch: false } });
     await fill();
     expect((await bracketMatches()).some((m) => m.bracketKind === "BRONZE")).toBe(false);
+  });
+
+  it("fills pools -> semi-finals -> bronze -> gold and advances winners to gold and losers to bronze", async () => {
+    await setup({ root: "SEMI_FINAL" });
+    expect((await fill("semis")).statusCode).toBe(200);
+    const matches = await bracketMatches(["semis", "final", "bronze"]);
+    expect(matches.filter((m) => m.stageId === "semis").map((m) => [m.bracketRound, m.bracketPosition, m.bracketKind, m.entryAId, m.entryBId])).toEqual([
+      [0, 0, "MAIN", "f1", "f6"],
+      [0, 1, "MAIN", "f5", "f2"],
+    ]);
+    expect(matches.filter((m) => m.stageId === "final").map((m) => [m.roundNumber, m.bracketRound, m.bracketKind, m.entryAId, m.entryBId])).toEqual([
+      [0, 1, "MAIN", null, null],
+    ]);
+    expect(matches.filter((m) => m.stageId === "bronze").map((m) => [m.roundNumber, m.bracketRound, m.bracketKind, m.entryAId, m.entryBId])).toEqual([
+      [0, 1, "BRONZE", null, null],
+    ]);
+
+    const semis = matches.filter((m) => m.stageId === "semis");
+    expect((await completeMatch(semis[0]!.id, "f1")).statusCode).toBe(200);
+    expect((await completeMatch(semis[1]!.id, "f5")).statusCode).toBe(200);
+    const advanced = await bracketMatches(["semis", "final", "bronze"]);
+    expect(advanced.find((m) => m.stageId === "final")).toMatchObject({ entryAId: "f1", entryBId: "f5" });
+    expect(advanced.find((m) => m.stageId === "bronze")).toMatchObject({ entryAId: "f6", entryBId: "f2" });
+  });
+
+  it("fills pools -> bronze -> gold directly from the top four pool places", async () => {
+    await setup({ root: "FINAL" });
+    expect((await fill("final")).statusCode).toBe(200);
+    const matches = await bracketMatches(["final", "bronze"]);
+    expect(matches.filter((m) => m.stageId === "final").map((m) => [m.roundNumber, m.bracketRound, m.bracketKind, m.entryAId, m.entryBId])).toEqual([
+      [0, 0, "MAIN", "f1", "f5"],
+    ]);
+    expect(matches.filter((m) => m.stageId === "bronze").map((m) => [m.roundNumber, m.bracketRound, m.bracketKind, m.entryAId, m.entryBId])).toEqual([
+      [0, 0, "BRONZE", "f2", "f6"],
+    ]);
+  });
+
+  it("leaves out the bronze final when pools -> finals has no bronze match", async () => {
+    await setup({ root: "FINAL", bracket: { bronzeMatch: false } });
+    expect((await fill("final")).statusCode).toBe(200);
+    const matches = await bracketMatches(["final"]);
+    expect(matches.map((m) => [m.bracketRound, m.bracketPosition, m.bracketKind, m.entryAId, m.entryBId])).toEqual([
+      [0, 0, "MAIN", "f1", "f5"],
+    ]);
+    expect(await ctx.database.selectFrom("Stage").select("id").where("type", "=", "BRONZE_FINAL").execute()).toEqual([]);
   });
 
   it("puts the final and the bronze match in their own stages when the stage asks for it", async () => {

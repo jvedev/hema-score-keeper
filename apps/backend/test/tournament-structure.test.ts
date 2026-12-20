@@ -47,6 +47,45 @@ describe("tournament structure at creation", () => {
     expect(elimination(tournament).separateFinalStages).toBe(false);
   });
 
+  it("creates pools, semi-finals and the finals for pools then semi-finals then bronze then gold", async () => {
+    const tournament = (await create({ structure: "POOLS_SEMI_FINALS" })).json() as Tournament;
+    expect(types(tournament)).toEqual(["POOL", "SEMI_FINAL", "BRONZE_FINAL", "FINAL"]);
+    const semiFinal = tournament.stages.find((stage) => stage.type === "SEMI_FINAL")!;
+    expect(semiFinal).toMatchObject({
+      eliminationParticipantCount: 4,
+      seeding: "by-pool-place",
+      pairing: "standard-pools-apart",
+      bronzeMatch: true,
+      separateFinalStages: true,
+    });
+    expect(tournament.currentStageId).toBe(tournament.stages.find((stage) => stage.type === "POOL")!.id);
+
+    const withoutBronze = (await create({ structure: "POOLS_SEMI_FINALS", bronzeMatch: false })).json() as Tournament;
+    expect(types(withoutBronze)).toEqual(["POOL", "SEMI_FINAL", "FINAL"]);
+    expect(withoutBronze.stages.find((stage) => stage.type === "SEMI_FINAL")!.bronzeMatch).toBe(false);
+  });
+
+  it("creates pools followed directly by the bronze and gold finals", async () => {
+    const tournament = (await create({ structure: "POOLS_FINALS" })).json() as Tournament;
+    expect(types(tournament)).toEqual(["POOL", "BRONZE_FINAL", "FINAL"]);
+    expect(tournament.stages.find((stage) => stage.type === "FINAL")).toMatchObject({
+      eliminationParticipantCount: 4,
+      seeding: "by-pool-place",
+      pairing: "standard-pools-apart",
+      bronzeMatch: true,
+      separateFinalStages: true,
+    });
+    expect(tournament.currentStageId).toBe(tournament.stages.find((stage) => stage.type === "POOL")!.id);
+
+    const withoutBronze = (await create({ structure: "POOLS_FINALS", bronzeMatch: false, separateFinalStages: false })).json() as Tournament;
+    expect(types(withoutBronze)).toEqual(["POOL", "FINAL"]);
+    expect(withoutBronze.stages.find((stage) => stage.type === "FINAL")).toMatchObject({
+      eliminationParticipantCount: 2,
+      bronzeMatch: false,
+      separateFinalStages: true,
+    });
+  });
+
   it("creates only a pool stage for pools only", async () => {
     const tournament = (await create({ structure: "POOLS_ONLY" })).json() as Tournament;
     expect(types(tournament)).toEqual(["POOL"]);

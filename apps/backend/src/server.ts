@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireMatchNotWithdrawn, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
 import { ensureEventParticipant, registerEventParticipantRoutes, requireParticipantNotWithdrawn } from "./events/event-participants.js";
 import Fastify from "fastify";
-import type { Kysely, Updateable } from "kysely";
+import type { Insertable, Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
 import { db, type BackendDatabase, type DbExecutor, toSqliteBoolean } from "./db.js";
 import {
@@ -1477,7 +1477,7 @@ registerWebSocket(app, database);
         createdAt: app.now().toISOString(),
       }).execute();
 
-      const stageRow = (id: string, type: "POOL" | "ELIMINATION") => ({
+      const baseStage = (id: string, type: StageType): Insertable<BackendDatabase["Stage"]> => ({
         id,
         tournamentId,
         type,
@@ -1486,24 +1486,40 @@ registerWebSocket(app, database);
         minPoolSize: type === "POOL" ? 4 : null,
         maxPoolSize: type === "POOL" ? 6 : null,
         preferredPoolSize: type === "POOL" ? 5 : null,
-        eliminationParticipantCount: type === "ELIMINATION" ? structure.eliminationParticipantCount : null,
+        eliminationParticipantCount: null,
         timeBetweenMatchesMinutes: 2,
-        ...(type === "ELIMINATION" ? bracketColumns(structure.bracket) : {}),
       });
-      const eliminationStageId = structure.elimination ? generateId() : null;
-      await trx.insertInto("Stage").values([
-        ...(structure.pools ? [stageRow(poolStageId, "POOL")] : []),
-        ...(eliminationStageId ? [stageRow(eliminationStageId, "ELIMINATION")] : []),
-      ]).execute();
+      const rootStageId = structure.root ? generateId() : null;
+      const stagesToInsert: Array<Insertable<BackendDatabase["Stage"]>> = [];
+      if (structure.pools) stagesToInsert.push(baseStage(poolStageId, "POOL"));
+      if (structure.root && rootStageId) {
+        const rootCount = structure.root === "ELIMINATION"
+          ? structure.eliminationParticipantCount
+          : structure.root === "SEMI_FINAL"
+            ? 4
+            : structure.bracket.bronzeMatch ? 4 : 2;
+        stagesToInsert.push({
+          ...baseStage(rootStageId, structure.root),
+          eliminationParticipantCount: rootCount,
+          ...bracketColumns(structure.bracket),
+        });
+      }
+      // Pools directly to the finals: the finals stages exist from the start so their time slots can be planned
+      // before the finals are filled from the pool results.
+      if (structure.root === "SEMI_FINAL" || structure.root === "FINAL") {
+        if (structure.bracket.bronzeMatch) stagesToInsert.push(baseStage(generateId(), "BRONZE_FINAL"));
+        if (structure.root === "SEMI_FINAL") stagesToInsert.push(baseStage(generateId(), "FINAL"));
+      }
+      if (stagesToInsert.length > 0) await trx.insertInto("Stage").values(stagesToInsert).execute();
 
       await trx
         .updateTable("Tournament")
-        .set({ currentStageId: structure.pools ? poolStageId : eliminationStageId })
+        .set({ currentStageId: structure.pools ? poolStageId : rootStageId })
         .where("id", "=", tournamentId)
         .execute();
       // Separate Final / Bronze final stages (per the elimination stage's settings) exist from the start, so
       // their time slots can be planned in the Event planner before the bracket is generated.
-      if (eliminationStageId) await syncFinalStages(trx, eliminationStageId);
+      if (structure.root === "ELIMINATION" && rootStageId) await syncFinalStages(trx, rootStageId);
       // The Event is the only live switch: a tournament added to a live Event is live at once (spec section 3.4).
       const event = await trx.selectFrom("Event").select("status").where("id", "=", eventId).executeTakeFirstOrThrow();
       if (event.status === "LIVE") {
@@ -2000,9 +2016,14 @@ registerWebSocket(app, database);
       changes.minPoolSize = null;
       changes.maxPoolSize = null;
       changes.preferredPoolSize = null;
-      changes.eliminationParticipantCount = null;
       rejectBracketFields(body);
-      Object.assign(changes, NO_BRACKET_COLUMNS);
+      // A semi-final or final stage of a finals structure keeps its bracket settings and count while its type
+      // stays the same (the stage form only edits its name, ruleset and timing).
+      const keepsBracket = currentStage.type === nextType && (nextType === "SEMI_FINAL" || nextType === "FINAL");
+      if (!keepsBracket) {
+        changes.eliminationParticipantCount = null;
+        Object.assign(changes, NO_BRACKET_COLUMNS);
+      }
     }
 
     const nextRulesetId = changes.rulesetId === undefined ? currentStage.rulesetId : changes.rulesetId;
@@ -2528,13 +2549,21 @@ function parseMinimumOfficials(value: unknown): Partial<Record<(typeof OFFICIAL_
   return columns;
 }
 
-const TOURNAMENT_STRUCTURES = ["POOLS_ELIMINATION_FINALS", "POOLS_ELIMINATION", "POOLS_ONLY", "ELIMINATION_ONLY"] as const;
+const TOURNAMENT_STRUCTURES = [
+  "POOLS_ELIMINATION_FINALS",
+  "POOLS_ELIMINATION",
+  "POOLS_FINALS",
+  "POOLS_SEMI_FINALS",
+  "POOLS_ONLY",
+  "ELIMINATION_ONLY",
+] as const;
 type TournamentStructure = (typeof TOURNAMENT_STRUCTURES)[number];
+type TournamentStageRoot = "ELIMINATION" | "SEMI_FINAL" | "FINAL";
 
 /** The stages a new tournament gets (spec 2026-12-08 section 3.5a), from the request body and the defaults. */
 function parseTournamentStructure(body: Record<string, unknown>): {
   pools: boolean;
-  elimination: boolean;
+  root: TournamentStageRoot | null;
   eliminationParticipantCount: number | null;
   bracket: BracketSettings;
 } {
@@ -2552,15 +2581,25 @@ function parseTournamentStructure(body: Record<string, unknown>): {
     }
   }
   const pools = structure !== "ELIMINATION_ONLY";
+  const root: TournamentStageRoot | null = structure === "POOLS_ONLY"
+    ? null
+    : structure === "POOLS_FINALS"
+      ? "FINAL"
+      : structure === "POOLS_SEMI_FINALS"
+        ? "SEMI_FINAL"
+        : "ELIMINATION";
+  const finalsStructure = root === "FINAL" || root === "SEMI_FINAL";
   const bracket: BracketSettings = {
     seeding: pools ? "by-pool-place" : "by-entry-seed",
     pairing: pools ? "standard-pools-apart" : "standard",
     bronzeMatch: body.bronzeMatch === undefined ? true : requireBoolean(body.bronzeMatch, "Bronze match"),
-    separateFinalStages: body.separateFinalStages === undefined
-      ? structure !== "POOLS_ELIMINATION"
-      : requireBoolean(body.separateFinalStages, "Separate final stages"),
+    separateFinalStages: finalsStructure
+      ? true
+      : body.separateFinalStages === undefined
+        ? structure !== "POOLS_ELIMINATION"
+        : requireBoolean(body.separateFinalStages, "Separate final stages"),
   };
-  return { pools, elimination: structure !== "POOLS_ONLY", eliminationParticipantCount, bracket };
+  return { pools, root, eliminationParticipantCount: finalsStructure ? null : eliminationParticipantCount, bracket };
 }
 
 const BRACKET_FIELDS = ["seeding", "pairing", "bronzeMatch", "separateFinalStages"] as const;

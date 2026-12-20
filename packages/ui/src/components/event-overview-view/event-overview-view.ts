@@ -2,7 +2,14 @@ import css from "./event-overview-view.css?raw";
 import type { TournamentStructure } from "@hema/event-admin-api";
 import { previousTournament, structureChoiceFrom, type TournamentStructureChoice } from "./tournament-structure-defaults.js";
 
-const TOURNAMENT_STRUCTURES: readonly TournamentStructure[] = ["POOLS_ELIMINATION_FINALS", "POOLS_ELIMINATION", "POOLS_ONLY", "ELIMINATION_ONLY"];
+const TOURNAMENT_STRUCTURES: readonly TournamentStructure[] = [
+  "POOLS_ELIMINATION_FINALS",
+  "POOLS_ELIMINATION",
+  "POOLS_FINALS",
+  "POOLS_SEMI_FINALS",
+  "POOLS_ONLY",
+  "ELIMINATION_ONLY",
+];
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
@@ -1145,23 +1152,25 @@ export class EventOverviewView extends BaseComponent {
   /** Shows only the fields that apply to the chosen structure. */
   #syncStructureFields(form: HTMLFormElement): void {
     const structure = form.querySelector<HTMLSelectElement>("select[name='structure']")!.value as TournamentStructure;
+    const finalsStructure = structure === "POOLS_FINALS" || structure === "POOLS_SEMI_FINALS";
     form.querySelector<HTMLElement>(".structure-elimination-fields")!.hidden = structure === "POOLS_ONLY";
-    form.querySelector<HTMLElement>(".structure-count-field")!.hidden = structure === "ELIMINATION_ONLY";
+    form.querySelector<HTMLElement>(".structure-count-field")!.hidden = structure === "ELIMINATION_ONLY" || finalsStructure;
     form.querySelector<HTMLElement>(".structure-separate-field")!.hidden = structure !== "ELIMINATION_ONLY";
   }
 
   /** Reads the structure choice from the "New tournament" form. */
   #readStructureFields(form: HTMLFormElement): TournamentStructureChoice {
     const structure = form.querySelector<HTMLSelectElement>("select[name='structure']")!.value as TournamentStructure;
+    const finalsStructure = structure === "POOLS_FINALS" || structure === "POOLS_SEMI_FINALS";
     const countText = form.querySelector<HTMLInputElement>("input[name='eliminationParticipantCount']")!.value.trim();
     const count = Number.parseInt(countText, 10);
     return {
       structure,
-      eliminationParticipantCount: structure === "ELIMINATION_ONLY" || countText === "" || !Number.isFinite(count) ? null : count,
+      eliminationParticipantCount: structure === "ELIMINATION_ONLY" || finalsStructure || countText === "" || !Number.isFinite(count) ? null : count,
       bronzeMatch: form.querySelector<HTMLInputElement>("input[name='bronzeMatch']")!.checked,
       separateFinalStages: structure === "ELIMINATION_ONLY"
         ? form.querySelector<HTMLInputElement>("input[name='separateFinalStages']")!.checked
-        : structure === "POOLS_ELIMINATION_FINALS",
+        : structure === "POOLS_ELIMINATION_FINALS" || finalsStructure,
     };
   }
 }

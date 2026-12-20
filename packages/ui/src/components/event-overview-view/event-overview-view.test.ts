@@ -230,6 +230,38 @@ describe("event-overview-view", () => {
     expect(detail).toMatchObject({ structure: "POOLS_ELIMINATION_FINALS", eliminationParticipantCount: null, separateFinalStages: true });
   });
 
+  it("offers pools -> semi-finals -> bronze -> gold and pools -> bronze -> gold with separate finals and no elimination count", () => {
+    let detail: any = null;
+    view.addEventListener("tournament-create-requested", (e: any) => (detail = e.detail));
+    const options = $$("select[name='structure'] option").map((option) => option.textContent);
+    expect(options).toContain("Pools → Bronze → Gold");
+    expect(options).toContain("Pools → Semi-finals → Bronze → Gold");
+    $(".create-tournament-btn")!.click();
+    const dialog = $("dialog.create-tournament-dialog") as HTMLDialogElement;
+    const structure = $("select[name='structure']") as HTMLSelectElement;
+    for (const value of ["POOLS_FINALS", "POOLS_SEMI_FINALS"]) {
+      structure.value = value;
+      structure.dispatchEvent(new Event("change"));
+      expect(($(".structure-count-field") as HTMLElement).hidden).toBe(true);
+      expect(($(".structure-separate-field") as HTMLElement).hidden).toBe(true);
+    }
+    structure.value = "POOLS_SEMI_FINALS";
+    structure.dispatchEvent(new Event("change"));
+    ($("input[name='tournamentName']") as HTMLInputElement).value = "Sabre";
+    ($("input[name='eliminationParticipantCount']") as HTMLInputElement).value = "8";
+    ($("input[name='bronzeMatch']") as HTMLInputElement).checked = true;
+    ($("form.create-tournament-form") as HTMLFormElement).requestSubmit();
+    expect(detail).toEqual({
+      eventId: "evt-1",
+      name: "Sabre",
+      structure: "POOLS_SEMI_FINALS",
+      eliminationParticipantCount: null,
+      bronzeMatch: true,
+      separateFinalStages: true,
+    });
+    expect(dialog.open).toBe(false);
+  });
+
   it("creates a new competition from the add-competition dialog", () => {
     let detail: any = null;
     view.addEventListener("competition-create-requested", (e: any) => (detail = e.detail));

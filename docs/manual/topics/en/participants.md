@@ -42,6 +42,6 @@ A bout that is **running** blocks the withdrawal: let the table finish or correc
 
 ## In the tournament workspace
 
-The tournament's **Participants** tab adds **fighters only**: enter a name, or paste names under **Bulk import** (one per line; names already in the tournament are skipped). Fighters carry **Volunteer** and **Withdrawn** badges, and a name can be edited there. Volunteering, role preferences and skills are managed on the Event's Participants page.
+The tournament's **Participants** tab lists everyone on the Event's Participants page. Click the green **Participating** or red **Not participating** label to add or remove that person from this tournament. **Participants only** filters out everyone not entered. Sort by **Name** or **Ranking**; ranking uses the tournament rating in the first column. Add new people to the Event on its Participants page first. Fighters carry **Volunteer** and **Withdrawn** badges, and a name can be edited here. Volunteering, role preferences and skills are managed on the Event's Participants page.
 
-**Delete** asks "Remove {name} from this tournament?" before removing a fighter from the tournament. You can also move an entry to another tournament of the Event; that is refused when the person is already there, or has matches or official roles in the current tournament.
+You can move an entry to another tournament of the Event from **Edit**; that is refused when the person is already there, or has matches or official roles in the current tournament.

@@ -19,6 +19,19 @@ is the only source of truth. Nothing is in production, so no data, migrations, o
 compatibility need preserving, and the dev database may be discarded. All work is on `master`
 and pushed to `origin` (2026-11-17, last commit `396b3df`).
 
+**Resume point (2026-12-20):** added the `POOLS_FINALS` (Pools → Bronze → Gold) and
+`POOLS_SEMI_FINALS` (Pools → Semi-finals → Bronze → Gold) tournament structures to the New tournament
+dialog and backend (stage creation, bracket fill from pools into SEMI_FINAL/FINAL/BRONZE_FINAL,
+advancement/withdrawal support, UI fill actions, i18n, tests, spec 3.5a, OpenAPI, manual). Backend and
+UI targeted tests and typechecks pass; dev services restarted. Working tree still has the pre-existing
+line-ending noise; do not normalize it. Also 2026-12-20: the ruleset editor no longer closes when
+clicking the backdrop, so filled values are kept; covered by a ruleset-view test.
+
+**Follow-up (2026-12-20):** the tournament Participants tab now lists Event participants with green/red
+participation toggles, a participants-only filter, and name/ranking sorting. Add people on the Event's
+Participants page first. The targeted tournament-workspace UI tests and workspace typechecks pass; the
+manual was rebuilt and dev services restarted.
+
 Done 2026-11-17 (each plan's **Status / next** has details and verification):
 - [`plans/2026-11-17-remove-spreadsheet-mode.md`](plans/2026-11-17-remove-spreadsheet-mode.md)
   (commit `88c4dac`): spreadsheet mode removed; ring links/colours/rules in the Event-admin

@@ -487,11 +487,11 @@ function renderTournamentWorkspace(
 
   const activeView = view;
   activeView.loading = true;
-  api
-    .getEvent(eventId)
-    .then((event) => {
+  Promise.all([api.getEvent(eventId), api.listEventParticipants(eventId)])
+    .then(([event, participants]) => {
       activeEvent = event;
       activeView.event = event;
+      activeView.eventParticipants = participants;
       activeView.tournamentId = tournamentId;
       activeView.loading = false;
       const session = api.currentSession();

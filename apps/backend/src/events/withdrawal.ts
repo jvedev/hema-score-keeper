@@ -232,17 +232,21 @@ async function withdrawFromTournament(executor: DbExecutor, entryId: string, tou
 }
 
 async function reseedBracket(executor: DbExecutor, tournamentId: string, bracket: BracketMatch[], now: string): Promise<void> {
-  const eliminationStage = await executor
+  const bracketStageIds = [...new Set(bracket.map((match) => match.stageId))];
+  const bracketStages = await executor
     .selectFrom("Stage")
-    .select("id")
+    .select(["id", "type"])
     .where("tournamentId", "=", tournamentId)
-    .where("type", "=", "ELIMINATION")
-    .where("id", "in", [...new Set(bracket.map((match) => match.stageId))])
-    .executeTakeFirst();
-  if (!eliminationStage) return;
+    .where("id", "in", bracketStageIds)
+    .where("type", "in", ["ELIMINATION", "SEMI_FINAL", "FINAL"])
+    .execute();
+  const rootStage = bracketStages.find((stage) => stage.type === "ELIMINATION")
+    ?? bracketStages.find((stage) => stage.type === "SEMI_FINAL")
+    ?? bracketStages.find((stage) => stage.type === "FINAL");
+  if (!rootStage) return;
   // The bracket's waiting live bouts go with its matches; the projection below makes the new ones.
   await executor.deleteFrom("LiveBout").where("sourceMatchId", "in", bracket.map((match) => match.id)).where("status", "=", "PENDING").execute();
-  await fillBracket(executor, eliminationStage.id);
+  await fillBracket(executor, rootStage.id);
   const live = await executor.selectFrom("LiveTournament").select("id").where("sourceTournamentId", "=", tournamentId).executeTakeFirst();
   if (live) await projectDatabaseTournament(executor, live.id, now);
 }
