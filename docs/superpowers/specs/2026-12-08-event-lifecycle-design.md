@@ -1,6 +1,8 @@
 # Event lifecycle, participants and check-in design
 
 Status: Approved (2026-12-08). Phase 0 implemented (2026-12-09); phase 1 (lifecycle, details, check-in slot, read-only and live-editing guards) implemented 2026-12-09 — see `plans/2026-12-08-event-lifecycle-phase-1.md`; phase 2 (event participants, volunteering, skills, withdrawal) implemented 2026-12-10, browser-checked and reviewed 2026-12-11, awaiting the user's acceptance — see `plans/2026-12-09-event-lifecycle-phase-2.md`.
+Event-day app extended in a design interview on 2026-12-20 (section 3.5c, new roles in 3.5, checks in 3.8,
+phases 3–9 in section 5 replace the former phases 3–4).
 Date: 2026-12-08
 Source: design interview with the product owner on 2026-12-08 (24 decisions, recorded below)
 
@@ -36,7 +38,7 @@ optional gear check, a final ranking per tournament, and a public event page.
 - An Event has a **start time** and an optional **end time** (user decision 2026-12-09). The start time is
   also the start of the Event planning (one source). Every planning starts with a **check-in time slot**
   from the start time; fighting begins after it. Check-in desk and gear checker volunteers are assigned
-  to that slot when the check-in desk is built (phase 4). The go-live checklist warns when the programme
+  to that slot when the check-in desk is built (phase 5). The go-live checklist warns when the programme
   runs past the end time. The checklist only warns; only "no scheduled phase at all" blocks going live.
 - An Event has an explicit **status**; nothing about it is derived from its tournaments.
 
@@ -78,7 +80,7 @@ Transitions:
   - **officials per scheduled phase**: every scheduled phase (pools, elimination and finals) meets
     the Event's **minimum per role**, an Event setting with defaults Judge 1, Jury 1, Table 1,
     Facilitator 0 (e.g. "Longsword pool 2, Arena B 10:00: 0 of 1 Table");
-  - **everyone checked in**: added together with the check-in desk (section 5, phase 4).
+  - **everyone checked in**: added together with the check-in desk (section 5, phase 5).
 
 ### 3.4 Editing rules per status
 
@@ -98,8 +100,21 @@ Transitions:
   status. (Fixes the code mismatch in section 2.)
 - **Tournament admin**: rights scoped to one tournament (participants, stages, brackets,
   corrections); cannot change the Event status.
-- **Check-in desk** (per Event): may check people in and fill in check-in data; nothing else.
-- **Gear checker** (per Event): may record gear checks only.
+- **Check-in desk** (per Event): may check people in, fill in check-in data and add participants at
+  the door (section 3.5c); nothing else.
+- **Gear checker** (per Event): may record protection and weapon checks only (section 3.8).
+- Added 2026-12-20 (section 3.5c):
+  - **Head referee** (per tournament or for the whole Event): inspects and edits score and warning
+    events, disqualifies, withdraws a no-show, moves a match to another arena, checks people in and
+    records checks, within their tournament(s).
+  - **Volunteer coordinator** (per Event): assigns, swaps and replaces officials, sends confirmation
+    requests and records answers on someone's behalf, approves replacement proposals, sends messages,
+    checks people in and adds participants at the door.
+  - **Director** (per Event): controls the display screens only.
+  - The existing FACILITATOR official role is shown as **Ringmaster** (fighters' armbands, point of
+    contact for the ring's progress, water, etc.).
+- A person may hold several roles; the app shows the sections of all of them. The Event admin may do
+  everything.
 - Every check records who did it and when.
 
 ### 3.5a Tournament structure (added 2026-12-08)
@@ -153,6 +168,113 @@ Transitions:
     official, move a bout to another ring, correct a result.
 - Large planning changes, rulesets and tournament structure stay in the Event admin.
 
+### 3.5c Event-day app, extended (user decisions 2026-12-20)
+
+Design interview of 2026-12-20; extends 3.5b, which stays valid where not changed here.
+
+**One app.** The event-day app is the existing participant app (`apps/competition`) extended with
+sections per role and Event status; Competitions stay in it. One install, one sign-in. Preparation
+stays in the Event admin.
+
+**Linking code (account ↔ event participant).**
+- When a person is added to an Event (single add or bulk import), their event participant gets a
+  **linking code** at once. The Event admin shows per participant **Copy link** and a QR code, plus a
+  **CSV export** of all participants (name, club, linking link) for the organiser's own mail or group
+  app. No sending from the app, no printable cards (later, if wanted).
+- The link is **single-use**: opening it lets the person choose a password or sign in with an existing
+  account; the account is then linked to the person and the event participant. Afterwards the link
+  says "already linked, sign in in the app". An admin can make a new link.
+- The check-in desk shows no QR code. The app is **optional**: check-in never requires a linked account.
+- In the app a participant can show their **own QR code** so a desk or checker finds them at once
+  (NFC later). Searching or picking a name from a list is always possible and is the default.
+
+**Adding participants at the door.**
+- The check-in desk, volunteer coordinator, head referee and Event admin may add a participant on the
+  day (name, club, tournaments, volunteer); they are checked in at once and get a linking code.
+- Allowed only when the **Event switch** ("participants may be added at the door"; it also covers
+  volunteers) is on **and**, per tournament, that tournament's switch is on.
+- A tournament disappears from this choice as soon as its pool stage starts, whatever the switch says.
+  A fighter added while the pools are already assigned gives the admin a notice on the day overview
+  ("new fighter: re-assign pools?"); re-assignment is never automatic.
+
+**Overviews (everyone with a role on the day, and fighters).**
+- **Arena overview**: all arenas side by side; per arena ahead/behind the schedule, matches fought and
+  to go, and an ETA for the end of the running pool. Tapping an arena shows its matches, progress and a
+  result list per match per pool.
+- **ETA**: from the planned durations while few matches are fought, then increasingly from the arena's
+  measured pace. **Ahead/behind** always compares with the (possibly shifted) schedule. Fighters see
+  when their pool is expected to start.
+- **Event timeline**: progress of the whole Event, ahead/behind, and what happens where.
+- **Fighters** also see the bracket in the eliminations and **their own matches in full detail**
+  (every score, warning and correction with its time, read-only); other matches show result and
+  standings only.
+- **Volunteers** see their duties: role, arena and when they are expected.
+- **Ringmaster**: read-only view of their arena (current and next matches, progress, ETA).
+
+**Results, corrections and disqualification (head referee and Event admin only).**
+- Drill down per match to all score and warning events and edit them.
+- **Disqualify** either for the match only (the fighter loses it and continues) or for the whole
+  tournament (reuses the withdrawal logic with its own status and reason; the remaining matches are
+  walkovers and the fighter gets no place in the final ranking).
+- **Within a phase** a change is recomputed automatically (pool table; in the bracket the new winner
+  moves on while the next match has not been fought). **Across phases** nothing is recomputed: the app
+  warns what already depends on it (e.g. "bracket already filled from this pool") and the head referee
+  or admin adjusts by hand (swap a fighter, set a result). A change is never refused; every change
+  records who, when and why.
+
+**Time slots.**
+- The Event admin moves to the next time slot by hand ("Next time slot"); nothing is automatic.
+- When ahead (or behind), the admin can move the next slot with a start time (e.g. "starts in 15
+  minutes"). All later slots shift with it; ETAs and ahead/behind use the new schedule; fighters and
+  volunteers with a duty in a shifted slot get one notification with their new time.
+
+**Volunteers on the day.**
+- The planner's pre-assignment stays the assignment. Per phase it is **confirmed**: the request "can
+  and will you still?" goes out when the previous phase on that arena has finished; the coordinator or
+  admin can assign and ask by hand earlier (e.g. a pool is done and it is clear who goes through).
+- Asking happens through the app or in person; the coordinator records answers on behalf of people
+  without a phone (most people do not have their phone at hand, so the coordinator walking round is
+  the main channel).
+- A missing answer triggers nothing automatically: the coordinator sees open requests and how long
+  they have been open; the day overview shows e.g. "2 of 3 judges confirmed". Starting a phase is
+  never blocked.
+- On a refusal, a no-show, a person not registered or late, the app makes a **replacement proposal**
+  that the coordinator or admin approves and the replacement confirms.
+
+**Messages and notifications.**
+- Event admin and coordinator send messages to everyone, all volunteers, a role, an arena (everyone
+  assigned there, including the fighters of the running pool), a tournament's fighters, or one person.
+  A message can be a **yes/no question**; the sender sees each answer. Volunteer confirmation requests
+  use the same mechanism. No chat.
+- Notifications always arrive **in the app over the local network** (WebSocket, sound/vibration,
+  badge) while it is open; the coordinator sees whether a request was seen. **Web Push** is an extra
+  that works only when the venue has internet (push services are on the internet). Automatic
+  notifications: pool starts in about 15 minutes, duty expected in about 15 minutes, "your match is
+  next", one update when an ETA moves a lot, shifted time slots.
+
+**Ring mode.** A person confirmed for the table of an arena sees a large "Open ring <arena>" button;
+Event admins and head referees can open any ring. The coordinator assigns a stand-in first. Old ring
+links keep redirecting (3.5b).
+
+**Screens.** The director panel and all-screens control of the display-screens spec (its phase 2)
+become a section of this app for the Director role and Event admins; the layout editor and state rules
+stay in the Event admin.
+
+**Rights on the day** (Event admin: all):
+
+| Action | Head referee | Coordinator | Check-in desk | Gear checker | Director | Ringmaster |
+|---|---|---|---|---|---|---|
+| Check in, add at the door | ✓ | ✓ | ✓ | | | |
+| Record protection / weapon checks | ✓ | | | ✓ | | |
+| Withdraw a no-show | ✓ | | | | | |
+| Replace officials, assign volunteers | | ✓ | | | | |
+| Move a match to another arena | ✓ | | | | | |
+| Edit score / warning events, disqualify | ✓ | | | | | |
+| Time slots, Event status | | | | | | |
+| Control screens | | | | | ✓ | |
+| Send messages | | ✓ | | | | |
+| Overviews (read) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
 ### 3.6 Event participant
 
 - New concept: **event participant** = person × Event. Check-in, gear check, volunteer role and
@@ -187,6 +309,16 @@ Transitions:
   check in, record the gear check.
 - Gear check is **registration only**: `PASSED`, `FAILED` or not done, with who, when and a note;
   re-checking is possible. It never warns or blocks anywhere.
+- Changed 2026-12-20 — two optional checks:
+  - **Protection check**: an Event setting *not recorded* (also when referees check it in the pools),
+    *once per Event*, or *per tournament* (then each tournament has its own on/off).
+  - **Weapon check**: per tournament, a list of weapons to check (e.g. longsword and buckler); empty
+    when the tournament supplies its own weapons. Result: approved or rejected (flex, length and weight
+    are not recorded separately).
+  - The checker searches or picks a name (or scans the participant's own QR code) and sees only the
+    tiles that apply, e.g. *Gear*, *Longsword*, *Buckler*. Tiles are grey (not checked), green
+    (approved) or red (rejected, optional note); a tap changes the state. One Gear checker role does
+    both checks. The overview shows the head referee and admin who has not been checked.
 - From CHECK_IN on, automatic pool assignment uses **checked-in fighters only** (can be switched
   off). The planner shows per pool who has not checked in yet.
 - No-shows are withdrawn manually by an admin; nothing is withdrawn automatically.
@@ -227,13 +359,25 @@ Transitions:
    suggestions, planner assigns volunteers Event-wide. *Implemented 2026-12-10 (plan
    `plans/2026-12-09-event-lifecycle-phase-2.md`), including withdrawal; pending the dev database reset and
    the browser check.*
-3. **Event-day app** (section 3.5b): app shell with role-based sections, score-keeper as locked
-   ring mode with redirect from the old URL, day overview, status actions, activating time slots,
-   small interventions.
-4. **Check-in desk**, built in the event-day app: check-in desk and gear checker roles, gear check,
-   checked-in-only auto-assignment, not-checked-in indicators in the planner, manual no-show
-   withdrawal, "everyone checked in" in the go-live checklist.
-5. **Results and public**: final ranking per tournament, public event page with map link,
+Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); order agreed 2026-12-20
+(sections 3.5b and 3.5c):
+
+3. **App base**: the participant app becomes the event-day app with sections per role; new roles
+   (head referee, volunteer coordinator, director, gear checker; FACILITATOR shown as Ringmaster);
+   linking code per event participant with link, QR and CSV export; own QR code in the app.
+4. **Overviews for everyone**: arena overview (ahead/behind, fought/to go, ETA), Event timeline,
+   results per pool and arena, bracket, own matches in detail, volunteer duties, ringmaster view.
+5. **Check-in and checks**: check-in, adding at the door with its switches, protection and weapon
+   check tiles and settings, checked-in-only auto-assignment, not-checked-in indicators in the
+   planner, re-assign-pools notice, "everyone checked in" in the go-live checklist.
+6. **Ring mode**: score-keeper as a module, opened from the assignment, redirect from the old URL.
+7. **Match control**: drill-down and editing of score/warning events, disqualification, recompute
+   within a phase and warn across phases, small interventions, Event status actions, next/shifted
+   time slots.
+8. **Volunteers on the day**: confirmation per phase, replacement proposals, coordinator screens,
+   messages with yes/no questions, in-app notifications and Web Push.
+9. **Screens**: director panel in the app (display-screens spec phase 2).
+10. **Results and public**: final ranking per tournament, public event page with map link,
    Glicko-2 export.
 
 Later: brainstorm on the Event admin (laptop) with tabs at the top, plus the items in section 4.
