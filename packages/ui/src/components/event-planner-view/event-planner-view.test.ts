@@ -333,12 +333,38 @@ describe("event-planner-view", () => {
     // jury-02 already judges phase-1 in this time slot, so judge-01 is the only free volunteer left for it.
     expect(assignmentCalls).toEqual([{ scheduledPhaseId: "phase-1", userId: "user-1", role: "JUDGE" }]);
   });
+
+  it("can assign a volunteer who already has a scheduled fighter assignment in their tournament", async () => {
+    const { assignmentCalls } = installPlannerFetchMock(false, {
+      minimumOfficials: { JUDGE: 1, JURY: 0, TABLE: 0, FACILITATOR: 0 },
+      preassignedFighterUserId: "user-1",
+      participants: [
+        plannerParticipant("user-1", "judge-01", {
+          entries: [{ id: "entry-1", tournamentId: "tournament-1", seed: 1 }],
+          preferences: { JUDGE: true, JURY: true, TABLE: true, OTHER: false },
+        }),
+        plannerParticipant("user-2", "jury-02", { isVolunteer: false }),
+      ],
+    });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="volunteers"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const button = await waitForElement<HTMLButtonElement>(element.shadowRoot as ShadowRoot, 'button[data-click-action="auto-assign-volunteers"]');
+    button.click();
+
+    await expect.poll(() => assignmentCalls.length).toBe(1);
+    expect(assignmentCalls).toEqual([{ scheduledPhaseId: "phase-1", userId: "user-1", role: "JUDGE" }]);
+  });
 });
 
 interface PlannerMockOptions {
   checkInSlot?: boolean;
   /** Fighters whose event participant has withdrawn. */
   withdrawnUserIds?: string[];
+  /** A fighter already scheduled in the finals slot. */
+  preassignedFighterUserId?: string;
   /** The Event's participants; defaults to two volunteers (judge-01, jury-02). */
   participants?: ApiEventParticipant[];
   minimumOfficials?: ApiMinimumOfficials;
@@ -868,6 +894,26 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
           id: "slot-check-in", scheduleId: "schedule-1", order: 0, durationMinutes: 30, label: "Check-in",
           color: null, isBreak: false, isCheckIn: true, scheduledPhases: [],
         });
+      }
+      if (options.preassignedFighterUserId) {
+        const phase = findScheduledPhase(data, "phase-3");
+        const participant = participants.find((candidate) => candidate.userId === options.preassignedFighterUserId);
+        if (phase && participant) {
+          phase.assignments.push({
+            id: "preassigned-fighter",
+            scheduledPhaseId: phase.id,
+            userId: participant.userId,
+            role: "FIGHTER",
+            user: {
+              id: participant.userId,
+              username: participant.user.username,
+              judgeVolunteer: false,
+              juryVolunteer: false,
+              tableVolunteer: false,
+              otherVolunteer: false,
+            },
+          });
+        }
       }
       scheduleState = data;
       return new Response(JSON.stringify(data), {

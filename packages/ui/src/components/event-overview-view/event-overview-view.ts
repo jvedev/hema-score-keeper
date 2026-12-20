@@ -794,17 +794,17 @@ export class EventOverviewView extends BaseComponent {
                             : t("events.stages", { count: stagesCount });
 
                         return `
-                          <div
-                            class="tournament-card"
-                            data-tournament-id="${escapeHtml(trn.id)}"
-                            role="button"
-                            tabindex="0"
-                          >
-                            <h3 class="card-title">${escapeHtml(trn.name)}</h3>
-                            <div class="card-meta">
-                              <span class="badge">${escapeHtml(participantText)}</span>
-                              <span class="badge">${escapeHtml(stageText)}</span>
-                            </div>
+                          <div class="tournament-card-row">
+                            <button type="button" class="tournament-card" data-tournament-id="${escapeHtml(trn.id)}">
+                              <h3 class="card-title">${escapeHtml(trn.name)}</h3>
+                              <div class="card-meta">
+                                <span class="badge">${escapeHtml(participantText)}</span>
+                                <span class="badge">${escapeHtml(stageText)}</span>
+                              </div>
+                            </button>
+                            <button type="button" class="tournament-delete-btn" data-tournament-id="${escapeHtml(trn.id)}" aria-label="${escapeHtml(t("tournament.deleteTournamentNamed", { name: trn.name }))}">
+                              ${escapeHtml(t("tournament.deleteTournament"))}
+                            </button>
                           </div>
                         `;
                       })
@@ -996,7 +996,7 @@ export class EventOverviewView extends BaseComponent {
       const tournamentId = card.dataset.tournamentId;
       if (!tournamentId) return;
 
-      const select = () => {
+      card.addEventListener("click", () => {
         this.dispatchEvent(
           new CustomEvent("tournament-selected", {
             detail: { tournamentId },
@@ -1004,13 +1004,21 @@ export class EventOverviewView extends BaseComponent {
             composed: true,
           }),
         );
-      };
-      card.addEventListener("click", select);
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          select();
-        }
+      });
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>(".tournament-delete-btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        const tournamentId = button.dataset.tournamentId;
+        const tournament = this.#event?.tournaments.find((item) => item.id === tournamentId);
+        if (!tournament || !window.confirm(t("tournament.deleteTournamentConfirm", { name: tournament.name }))) return;
+        this.dispatchEvent(
+          new CustomEvent("tournament-delete-requested", {
+            detail: { tournamentId },
+            bubbles: true,
+            composed: true,
+          }),
+        );
       });
     });
 

@@ -42,7 +42,7 @@ The **Details** section holds the **Date**, **Venue**, **Address**, the **Start 
 ![The Event page with its tournaments and rating competitions.](screenshots/ea-event-overview.png)
 
 - **Event planning**, **Participants**, **Rulesets** and **Displays** (top right) open the Event's planning, people, rulesets and hall screens. The **Participants** page lists everybody who fights or volunteers, their role preferences and judge and jury levels, and lets you withdraw someone; see [Participants](topic:participants).
-- **Tournaments**: one card per tournament with its number of fighters and stages. **New tournament** adds one; see [Tournaments](topic:tournament-create).
+- **Tournaments**: one card per tournament with its number of fighters and stages. **New tournament** adds one. Use **Delete** and confirm to remove a tournament that has not had a bout fought; see [Tournaments](topic:tournament-create).
 - **Rating competitions**: competitions that are part of this Event. **Add competition** creates a new one or attaches an existing one; see [Rating competitions inside an Event](topic:competitions-in-event-admin).
 - The arena count shows how many arenas the Event has; see [Arenas and fighter colours](topic:event-arenas).
 - The breadcrumb at the top (Events / Event / …) and the Event selector in the top bar take you back up or to another Event.

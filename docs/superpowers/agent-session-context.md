@@ -32,6 +32,19 @@ participation toggles, a participants-only filter, and name/ranking sorting. Add
 Participants page first. The targeted tournament-workspace UI tests and workspace typechecks pass; the
 manual was rebuilt and dev services restarted.
 
+**Follow-up (2026-12-20):** Event-admin's Event overview now has a per-tournament Delete button with a
+localized confirmation. It calls the existing protected delete endpoint; deletion refusals (for example,
+a tournament with a fought bout) are shown to the admin. Event-overview UI tests and UI/Event-admin
+typechecks pass; the manual was updated and dev services restarted and checked. After the user
+reported viewing the backend-hosted URL (`localhost:3001/event-admin/...`), rebuilt
+`apps/event-admin/dist` and verified that URL serves the bundle containing the Delete label.
+
+**Follow-up (2026-12-20):** volunteer auto-assignment now recognizes when a dual-role participant already
+has a scheduled fighter assignment in their tournament. That fixed bout time is respected, without
+incorrectly requiring another free pool phase; the planner regression test and UI typecheck pass.
+Updated the planning manual, rebuilt the backend-served Event-admin, restarted services and verified
+the Event-admin route and backend health.
+
 Done 2026-11-17 (each plan's **Status / next** has details and verification):
 - [`plans/2026-11-17-remove-spreadsheet-mode.md`](plans/2026-11-17-remove-spreadsheet-mode.md)
   (commit `88c4dac`): spreadsheet mode removed; ring links/colours/rules in the Event-admin

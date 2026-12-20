@@ -284,6 +284,13 @@
   gap: 1rem;
 }
 
+.tournament-card-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .tournament-card, .competition-card {
   background: var(--color-surface, var(--admin-surface));
   border: 1px solid var(--color-border, var(--admin-line));
@@ -296,10 +303,36 @@
   justify-content: space-between;
 }
 
+.tournament-card {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
 .tournament-card:hover, .competition-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   border-color: var(--color-primary, var(--admin-accent));
+}
+
+.tournament-delete-btn {
+  align-self: flex-start;
+  flex: none;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--color-border, var(--admin-line));
+  border-radius: 6px;
+  background: var(--color-surface, var(--admin-surface));
+  color: var(--color-danger, #b42318);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tournament-delete-btn:hover {
+  background: var(--color-surface-subtle, var(--admin-surface));
 }
 
 .card-title {

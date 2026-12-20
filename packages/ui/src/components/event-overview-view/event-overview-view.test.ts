@@ -135,6 +135,31 @@ describe("event-overview-view", () => {
     expect(selectedTournamentId).toBe("trn-1");
   });
 
+  it("requests tournament deletion only after confirmation", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let deletedTournamentId = "";
+    view.addEventListener("tournament-delete-requested", (e: any) => {
+      deletedTournamentId = e.detail.tournamentId;
+    });
+
+    $(".tournament-delete-btn")!.click();
+
+    expect(confirm).toHaveBeenCalledWith("Delete tournament Open Longsword? This cannot be undone.");
+    expect(deletedTournamentId).toBe("trn-1");
+  });
+
+  it("does not request tournament deletion when confirmation is cancelled", () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    let deleteRequested = false;
+    view.addEventListener("tournament-delete-requested", () => {
+      deleteRequested = true;
+    });
+
+    $(".tournament-delete-btn")!.click();
+
+    expect(deleteRequested).toBe(false);
+  });
+
   it("fires competition-selected when clicking competition card", () => {
     let selectedCompetitionId = "";
     view.addEventListener("competition-selected", (e: any) => {

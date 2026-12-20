@@ -1388,6 +1388,18 @@ export class EventPlannerView extends BaseComponent {
 
       const blockedTimeSlotsByUserId = this.buildBlockedTimeSlotsByUserId(scheduleData.schedule.timeSlots);
       const poolPhases = this.buildPoolStates(scheduleData.schedule.timeSlots);
+      const assignedFightersByTournamentId = new Map<string, Set<string>>();
+      for (const timeSlot of scheduleData.schedule.timeSlots) {
+        for (const phase of timeSlot.scheduledPhases) {
+          for (const assignment of phase.assignments ?? []) {
+            if (assignment.role !== "FIGHTER") continue;
+            const tournamentId = phase.stage.tournament.id;
+            const fighters = assignedFightersByTournamentId.get(tournamentId) ?? new Set<string>();
+            fighters.add(assignment.userId);
+            assignedFightersByTournamentId.set(tournamentId, fighters);
+          }
+        }
+      }
       // sort by time slot
       poolPhases.sort((left, right) => {
         const leftIndex = scheduleData.schedule.timeSlots.findIndex((slot) => slot.id === left.timeSlotId);
@@ -1396,8 +1408,9 @@ export class EventPlannerView extends BaseComponent {
         return left.scheduledPhaseId.localeCompare(right.scheduledPhaseId);
       });
 
-      // A volunteer who also fights keeps at least one free pool phase in each of their tournaments for fighting.
+      // Keep one free pool phase for a fighter until their bout time has been scheduled.
       const keepsTimeToFight = (volunteer: VolunteerCandidate): boolean => volunteer.fightsInTournamentIds.every((tournamentId) => {
+        if (assignedFightersByTournamentId.get(tournamentId)?.has(volunteer.userId)) return true;
         const ownPhases = poolPhases.filter((state) => state.tournamentId === tournamentId);
         if (ownPhases.length === 0) return true;
         const unblocked = ownPhases.filter((state) => !blockedTimeSlotsByUserId.get(volunteer.userId)?.has(state.timeSlotId));

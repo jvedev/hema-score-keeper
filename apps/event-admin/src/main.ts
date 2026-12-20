@@ -367,6 +367,20 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
       }
     });
 
+    view.addEventListener("tournament-delete-requested", async (e: any) => {
+      const targetView = container.querySelector<EventOverviewView>("event-overview-view");
+      if (targetView) targetView.loading = true;
+      try {
+        await api.deleteTournament(e.detail.tournamentId);
+        renderEventOverview(container, eventId);
+      } catch (err) {
+        if (targetView) {
+          targetView.loading = false;
+          targetView.error = refusalMessage(err);
+        }
+      }
+    });
+
     view.addEventListener("competition-create-requested", async (e: any) => {
       const targetView = container.querySelector<EventOverviewView>("event-overview-view");
       if (targetView) targetView.loading = true;
