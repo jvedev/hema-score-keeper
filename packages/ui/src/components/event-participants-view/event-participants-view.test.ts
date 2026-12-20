@@ -112,18 +112,38 @@ describe("event-participants-view", () => {
     expect($$("tbody tr[data-participant-id]").map((element) => element.dataset.participantId)).toEqual(["p3"]);
   });
 
-  it("dispatches participant-update when the assessed Judge level changes", () => {
+  it("sets the assessed Judge level by clicking a star", () => {
     const updates = collect("participant-update");
-    const select = row("p1").querySelector<HTMLSelectElement>("select[data-assessed-skill='JUDGE']")!;
-    select.value = "3";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    const stars = row("p1").querySelectorAll<HTMLButtonElement>("[data-skill='JUDGE'] .skill-row-assessed .star-button");
+    stars[2]!.click();
     expect(updates).toEqual([{ id: "p1", changes: { assessedSkills: [{ skillName: "JUDGE", skillLevel: 3 }] } }]);
   });
 
-  it("shows the self and assessed levels", () => {
+  it("clears the assessed level when the star of the current level is clicked again", () => {
+    const updates = collect("participant-update");
+    const stars = row("p2").querySelectorAll<HTMLButtonElement>("[data-skill='JURY'] .skill-row-assessed .star-button");
+    stars[3]!.click();
+    expect(updates).toEqual([{ id: "p2", changes: { assessedSkills: [{ skillName: "JURY", skillLevel: null }] } }]);
+  });
+
+  it("shows five stars per level, red for self and green for assessed", () => {
+    const judge = row("p2").querySelector("[data-skill='JUDGE']")!;
+    const selfStars = [...judge.querySelectorAll(".skill-row-self .star")];
+    expect(selfStars).toHaveLength(5);
+    expect(selfStars.filter((star) => star.classList.contains("star-self"))).toHaveLength(2);
+    expect(selfStars.filter((star) => star.classList.contains("star-empty"))).toHaveLength(3);
+
     const jury = row("p2").querySelector("[data-skill='JURY']")!;
-    expect(jury.textContent).toContain("★★★★");
-    expect(jury.textContent).toContain("Admin");
+    const assessedStars = [...jury.querySelectorAll(".skill-row-assessed .star-button")];
+    expect(assessedStars).toHaveLength(5);
+    expect(assessedStars.filter((star) => star.classList.contains("star-assessed"))).toHaveLength(4);
+    expect(assessedStars.filter((star) => star.classList.contains("star-empty"))).toHaveLength(1);
+    expect(jury.querySelector(".skill-by")!.textContent).toBe("assessed by Admin, 2026-12-01");
+  });
+
+  it("shows no assessment line without an assessed level", () => {
+    expect(row("p1").querySelector("[data-skill='JUDGE'] .skill-by")).toBeNull();
+    expect(row("p1").querySelectorAll("[data-skill='JUDGE'] .star-self")).toHaveLength(0);
   });
 
   it("adopts a suggestion and names its event and date", () => {
@@ -198,5 +218,84 @@ describe("event-participants-view", () => {
   it("shows an error message", () => {
     view.error = "A bout is still running.";
     expect($("[role='alert']")!.textContent).toContain("A bout is still running.");
+  });
+
+  it("keeps the status cell a table cell and stacks its content inside", () => {
+    const cell = row("p1").querySelector<HTMLTableCellElement>("td.participant-status")!;
+    expect(getComputedStyle(cell).display).toBe("table-cell");
+    const content = cell.querySelector<HTMLElement>(".participant-status-content")!;
+    expect(content.querySelector(".status-badge")!.textContent).toContain("Confirmed");
+    expect(content.querySelector("select[data-field='status']")).not.toBeNull();
+    expect(getComputedStyle(content).display).toBe("flex");
+    expect(getComputedStyle(content).flexDirection).toBe("column");
+  });
+
+  it("opens the bulk form and dispatches every name with the chosen defaults", () => {
+    const adds = collect("participant-bulk-add");
+    $<HTMLButtonElement>("button[data-action='show-bulk']")!.click();
+    expect($<HTMLButtonElement>("button[data-action='show-bulk']")!.disabled).toBe(true);
+    const form = $<HTMLFormElement>("form[data-form='bulk-add-participant']")!;
+    expect($("form[data-form='add-participant']")).toBeNull();
+    form.querySelector<HTMLTextAreaElement>("textarea[name='usernames']")!.value = "  Dirk \nEva\n\ndirk\n";
+    form.querySelector<HTMLInputElement>("input[name='tournamentIds'][value='trn-1']")!.checked = true;
+    form.querySelector<HTMLInputElement>("input[name='isVolunteer']")!.checked = true;
+    form.querySelector<HTMLInputElement>("input[name='preferences'][value='JUDGE']")!.checked = true;
+    form.querySelector<HTMLInputElement>("input[name='preferences'][value='TABLE']")!.checked = true;
+    form.querySelector<HTMLSelectElement>("select[name='assessedJudge']")!.value = "4";
+    form.requestSubmit();
+    expect(adds).toEqual([{
+      usernames: ["Dirk", "Eva"],
+      isVolunteer: true,
+      tournamentIds: ["trn-1"],
+      preferences: { JUDGE: true, TABLE: true },
+      assessedSkills: [{ skillName: "JUDGE", skillLevel: 4 }],
+    }]);
+  });
+
+  it("sends both assessed skill levels when chosen", () => {
+    const adds = collect("participant-bulk-add");
+    $<HTMLButtonElement>("button[data-action='show-bulk']")!.click();
+    const form = $<HTMLFormElement>("form[data-form='bulk-add-participant']")!;
+    form.querySelector<HTMLTextAreaElement>("textarea[name='usernames']")!.value = "Dirk";
+    form.querySelector<HTMLSelectElement>("select[name='assessedJudge']")!.value = "2";
+    form.querySelector<HTMLSelectElement>("select[name='assessedJury']")!.value = "5";
+    form.requestSubmit();
+    expect(adds).toEqual([{
+      usernames: ["Dirk"],
+      isVolunteer: false,
+      tournamentIds: [],
+      preferences: {},
+      assessedSkills: [{ skillName: "JUDGE", skillLevel: 2 }, { skillName: "JURY", skillLevel: 5 }],
+    }]);
+  });
+
+  it("keeps the bulk names and defaults after an error and closes the form after a successful retry", () => {
+    const adds = collect("participant-bulk-add");
+    $<HTMLButtonElement>("button[data-action='show-bulk']")!.click();
+    const form = $<HTMLFormElement>("form[data-form='bulk-add-participant']")!;
+    const textarea = form.querySelector<HTMLTextAreaElement>("textarea[name='usernames']")!;
+    textarea.value = "Dirk\nEva";
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    form.querySelector<HTMLInputElement>("input[name='isVolunteer']")!.checked = true;
+    form.querySelector<HTMLInputElement>("input[name='isVolunteer']")!.dispatchEvent(new Event("change", { bubbles: true }));
+    form.querySelector<HTMLInputElement>("input[name='preferences'][value='JURY']")!.checked = true;
+    form.querySelector<HTMLInputElement>("input[name='preferences'][value='JURY']")!.dispatchEvent(new Event("change", { bubbles: true }));
+    form.querySelector<HTMLSelectElement>("select[name='assessedJury']")!.value = "3";
+    form.querySelector<HTMLSelectElement>("select[name='assessedJury']")!.dispatchEvent(new Event("change", { bubbles: true }));
+    form.requestSubmit();
+    expect(adds).toHaveLength(1);
+    view.error = "Import stopped: No access";
+    expect($<HTMLTextAreaElement>("form[data-form='bulk-add-participant'] textarea[name='usernames']")!.value).toBe("Dirk\nEva");
+    expect($<HTMLInputElement>("form[data-form='bulk-add-participant'] input[name='isVolunteer']")!.checked).toBe(true);
+    expect($<HTMLInputElement>("form[data-form='bulk-add-participant'] input[name='preferences'][value='JURY']")!.checked).toBe(true);
+    expect($<HTMLSelectElement>("form[data-form='bulk-add-participant'] select[name='assessedJury']")!.value).toBe("3");
+    // A reload after the error (what the host does to show what was added) keeps the form open.
+    view.data = { event, participants, canChangeStatus: true };
+    expect($("form[data-form='bulk-add-participant']")).not.toBeNull();
+    $<HTMLFormElement>("form[data-form='bulk-add-participant']")!.requestSubmit();
+    expect(adds).toHaveLength(2);
+    expect(adds[1]).toMatchObject({ preferences: { JURY: true }, assessedSkills: [{ skillName: "JURY", skillLevel: 3 }] });
+    view.data = { event, participants, canChangeStatus: true };
+    expect($("form[data-form='bulk-add-participant']")).toBeNull();
   });
 });

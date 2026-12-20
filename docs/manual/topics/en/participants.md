@@ -12,6 +12,7 @@ A participant has a **status**: **Registered**, **Confirmed** or **Withdrawn**. 
 
 - **Filters**: **All**, **Fighters**, **Volunteers** and **Withdrawn**.
 - **Add participant**: choose an existing person or enter a new name, tick the tournaments they fight in, and tick **Volunteer** if they also help. The person's own volunteer preferences are copied to this Event.
+- **Bulk import**: paste several names (one per line) and choose the tournaments, **Volunteer**, the volunteer roles they want to do and an assessed Judge or Jury level for this Event once; those defaults apply to everyone in the list. Only ticked roles are set; unticked roles keep the person's own preferences. A name that is not known yet creates a new person, and someone who already takes part is skipped, so trying again after an error is safe.
 - **Volunteer**: the checkbox decides whether the planner may use this person as an official.
 - **Role preferences**: Judge, Jury, Table and Other volunteer work. They start as a copy of the person's own default and can be changed per Event without changing the account.
 - **Rename**: changes the person's name.
@@ -22,7 +23,7 @@ A participant has a **status**: **Registered**, **Confirmed** or **Withdrawn**. 
 For Judge and Jury the page shows three things:
 
 - the person's **own level** (what they say about themselves; read-only here),
-- the **assessed level** for this Event, which you set in the select. The auto-assign in the planner uses it,
+- the **assessed level** for this Event, which you set by clicking a star. The auto-assign in the planner uses it,
 - a **suggestion** when the person was assessed in an earlier Event: press **Adopt** to take it over.
 
 > **Note:** Skill levels are never public, and a person never sees the level you assessed them at.

@@ -774,8 +774,20 @@ export interface ApiClient {
   deleteEntry(id: string): Promise<void>;
   /** The Event's participants (all for Event admins; those with an entry in their tournaments for tournament admins). */
   listEventParticipants(eventId: string): Promise<ApiEventParticipant[]>;
-  /** Adds a person to the Event (409 `PARTICIPANT_EXISTS` when already in), optionally with entries in tournaments. */
-  addEventParticipant(eventId: string, body: { userId: string; isVolunteer?: boolean; tournamentIds?: string[] }): Promise<ApiEventParticipant>;
+  /**
+   * Adds a person to the Event (409 `PARTICIPANT_EXISTS` when already in), optionally with entries in tournaments,
+   * role preferences overriding the person's defaults and this Event's assessed Judge/Jury levels.
+   */
+  addEventParticipant(
+    eventId: string,
+    body: {
+      userId: string;
+      isVolunteer?: boolean;
+      tournamentIds?: string[];
+      preferences?: Partial<Record<ParticipantPreferenceRole, boolean>>;
+      assessedSkills?: ApiSkillLevelChange[];
+    },
+  ): Promise<ApiEventParticipant>;
   /** `status` is for Event admins; WITHDRAWN and its undo have Event-wide effects. Refusals carry `body.reason`. */
   updateEventParticipant(
     id: string,

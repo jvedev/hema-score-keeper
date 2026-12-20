@@ -215,23 +215,30 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
     const userId = requireString(body.userId, "User ID");
     const isVolunteer = body.isVolunteer === undefined ? undefined : requireBoolean(body.isVolunteer, "Volunteer");
     const tournamentIds = body.tournamentIds === undefined ? [] : parseStringList(body.tournamentIds, "Tournament IDs");
+    const preferences = body.preferences === undefined ? [] : parsePreferences(body.preferences);
+    const assessedSkills = body.assessedSkills === undefined ? [] : parseSkillLevelChanges(body.assessedSkills, "Assessed skills");
     if (tournamentIds.length > 0) {
       const found = await database.selectFrom("Tournament").select("id").where("eventId", "=", eventId).where("id", "in", tournamentIds).execute();
       if (found.length !== tournamentIds.length) throw new HttpError(400, "Every tournament must belong to this event.");
     }
 
+    const now = app.now().toISOString();
     const id = await database.transaction().execute(async (trx) => {
       const existing = await trx.selectFrom("EventParticipant").select("id").where("eventId", "=", eventId).where("userId", "=", userId).executeTakeFirst();
       if (existing) {
         throw new HttpError(409, "This person already takes part in the event.", undefined, { reason: "PARTICIPANT_EXISTS" });
       }
-      const participant = await ensureEventParticipant(trx, eventId, userId, app.now().toISOString());
-      if (isVolunteer !== undefined) {
-        await trx.updateTable("EventParticipant").set({ isVolunteer: toSqliteBoolean(isVolunteer) }).where("id", "=", participant.id).execute();
+      const participant = await ensureEventParticipant(trx, eventId, userId, now);
+      const changes: Partial<Pick<EventParticipantRow, "isVolunteer" | "judgeVolunteer" | "juryVolunteer" | "tableVolunteer" | "otherVolunteer">> = {};
+      if (isVolunteer !== undefined) changes.isVolunteer = toSqliteBoolean(isVolunteer);
+      for (const [role, flag] of preferences) changes[PREFERENCE_COLUMNS[role]] = toSqliteBoolean(flag);
+      if (Object.keys(changes).length > 0) {
+        await trx.updateTable("EventParticipant").set(changes).where("id", "=", participant.id).execute();
       }
       for (const tournamentId of tournamentIds) {
         await trx.insertInto("Entry").values({ id: generateId(), tournamentId, userId, eventParticipantId: participant.id, seed: null }).execute();
       }
+      await applyAssessedSkills(trx, participant.id, assessedSkills, user.id, now);
       return participant.id;
     });
     return requireEventParticipantApi(database, eventId, id);

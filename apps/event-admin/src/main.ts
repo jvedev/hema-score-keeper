@@ -13,9 +13,11 @@ import {
   setLocale,
   escapeHtml,
   refusalMessage,
+  t,
   type EventAdminRoute,
   type EventParticipantsView,
   type ParticipantAddDetail,
+  type ParticipantBulkAddDetail,
   type ParticipantChanges,
   type EventsIndexView,
   type EventOverviewView,
@@ -23,6 +25,7 @@ import {
 } from "@hema/ui";
 import { renderHostedCompetition, type AdminCompetitionDetail } from "@hema/competition-admin/hosted";
 import {
+  ApiError,
   createApiClient,
   getEventAdminApiSession,
   type EventAdminSession,
@@ -559,6 +562,40 @@ function renderEventParticipants(container: HTMLElement, eventId: string): void 
       }
       await api.addEventParticipant(eventId, { userId, isVolunteer: detail.isVolunteer, tournamentIds: detail.tournamentIds });
     });
+  });
+  activeView.addEventListener("participant-bulk-add", (e: Event) => {
+    const detail = (e as CustomEvent<ParticipantBulkAddDetail>).detail;
+    void (async () => {
+      activeView.error = null;
+      try {
+        const users = await api.listUsers();
+        for (const username of detail.usernames) {
+          let user = users.find((candidate) => candidate.username.localeCompare(username, undefined, { sensitivity: "accent" }) === 0);
+          if (!user) {
+            user = await api.createUser({ username });
+            users.push(user);
+          }
+          try {
+            await api.addEventParticipant(eventId, {
+              userId: user.id,
+              isVolunteer: detail.isVolunteer,
+              tournamentIds: detail.tournamentIds,
+              preferences: detail.preferences,
+              assessedSkills: detail.assessedSkills,
+            });
+          } catch (err) {
+            // Someone who already takes part (e.g. from an earlier attempt) is skipped, so a retry is safe.
+            if (!(err instanceof ApiError && err.body.reason === "PARTICIPANT_EXISTS")) throw err;
+          }
+        }
+        activeView.people = users;
+        await reload();
+      } catch (err) {
+        // Show the refusal first: it keeps the form (with its names and defaults) open, then show what was added.
+        activeView.error = t("participants.bulkPartialError", { message: refusalMessage(err) });
+        await reload().catch(() => undefined);
+      }
+    })();
   });
   activeView.addEventListener("participant-update", (e: Event) => {
     const { id, changes } = (e as CustomEvent<{ id: string; changes: ParticipantChanges }>).detail;

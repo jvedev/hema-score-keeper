@@ -142,7 +142,8 @@
   white-space: nowrap;
 }
 
-.participant-status {
+/* The cell stays a table cell; only its content stacks (a flex <td> breaks the row's cell alignment). */
+.participant-status-content {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -201,21 +202,62 @@
   min-width: 13rem;
 }
 
-.skill-levels {
-  margin-bottom: 0.35rem;
+.skill-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  line-height: 1.4;
+}
+
+.skill-label {
+  min-width: 3.5rem;
+  font-size: 0.75rem;
+  color: var(--admin-muted);
+  white-space: nowrap;
 }
 
 .stars {
-  color: #b45309;
-  letter-spacing: 0.05em;
+  display: inline-flex;
+  gap: 0.05rem;
 }
 
-.skill-sep {
-  margin: 0 0.25rem;
-  color: var(--admin-muted);
+.star,
+.star-button {
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.star-self {
+  color: #dc2626;
+}
+
+.star-assessed {
+  color: #16a34a;
+}
+
+.star-empty {
+  color: #cbd5e1;
+}
+
+.star-button {
+  cursor: pointer;
+}
+
+.star-button:hover {
+  transform: scale(1.2);
+}
+
+.star-button:focus-visible {
+  outline: 2px solid var(--color-primary, var(--admin-primary-bg));
+  outline-offset: 1px;
+  border-radius: 2px;
 }
 
 .skill-by {
+  margin-top: 0.15rem;
   font-size: 0.75rem;
   color: var(--admin-muted);
 }
@@ -318,11 +360,31 @@ button:disabled {
   max-width: 24rem;
 }
 
-.add-person input {
+.add-person input,
+.add-person textarea {
   font: inherit;
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--color-border, var(--admin-line));
   border-radius: 4px;
+  color: inherit;
+  background: var(--color-surface, var(--admin-surface));
+}
+
+.add-person textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.add-skill-defaults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
 }
 
 .hint {

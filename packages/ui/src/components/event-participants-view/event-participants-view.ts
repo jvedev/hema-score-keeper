@@ -40,6 +40,19 @@ export interface ParticipantAddDetail {
   tournamentIds: string[];
 }
 
+/**
+ * Bulk import: one or more names, all with the same defaults (tournaments, volunteering, volunteer roles and this
+ * Event's assessed Judge/Jury levels). Duplicates are removed.
+ */
+export interface ParticipantBulkAddDetail {
+  usernames: string[];
+  isVolunteer: boolean;
+  tournamentIds: string[];
+  /** Only the ticked roles; unticked roles keep the person's own defaults. */
+  preferences: Partial<Record<ParticipantPreferenceRole, boolean>>;
+  assessedSkills: Array<{ skillName: ParticipantSkillName; skillLevel: number }>;
+}
+
 export type ParticipantChanges = {
   status?: RegistrationStatus;
   isVolunteer?: boolean;
@@ -48,17 +61,63 @@ export type ParticipantChanges = {
 };
 
 type ParticipantDialog = { kind: "withdraw" | "undo" | "delete"; id: string };
+type AssessedField = "assessedJudge" | "assessedJury";
 
 interface AddDraft {
   username: string;
+  usernames: string;
   tournamentIds: string[];
   isVolunteer: boolean;
+  preferences: ParticipantPreferenceRole[];
+  assessedJudge: string;
+  assessedJury: string;
 }
 
-const EMPTY_DRAFT: AddDraft = { username: "", tournamentIds: [], isVolunteer: false };
+const EMPTY_DRAFT: AddDraft = {
+  username: "",
+  usernames: "",
+  tournamentIds: [],
+  isVolunteer: false,
+  preferences: [],
+  assessedJudge: "",
+  assessedJury: "",
+};
 
-function stars(level: number): string {
-  return "★".repeat(level);
+type AddMode = "single" | "bulk";
+
+function assessedFieldName(skillName: ParticipantSkillName): AssessedField {
+  return skillName === "JUDGE" ? "assessedJudge" : "assessedJury";
+}
+
+/** One name per line, trimmed, blanks dropped and duplicates (ignoring case) removed. */
+export function parseBulkUsernames(value: string): string[] {
+  const names: string[] = [];
+  for (const line of value.split(/\r?\n/)) {
+    const name = line.trim();
+    if (!name) continue;
+    if (names.some((existing) => existing.localeCompare(name, undefined, { sensitivity: "accent" }) === 0)) continue;
+    names.push(name);
+  }
+  return names;
+}
+
+/** Five read-only stars: the first `level` in the tone's colour, the rest gray. */
+function skillStars(level: number | null, tone: "self" | "assessed"): string {
+  return SKILL_LEVELS.map(
+    (value) => `<span class="star${level !== null && value <= level ? ` star-${tone}` : " star-empty"}" aria-hidden="true">★</span>`,
+  ).join("");
+}
+
+/** Five star buttons that set the assessed level; clicking the star of the current level clears it again. */
+function assessedStarButtons(skillName: ParticipantSkillName, skillLabel: string, name: string, level: number | null): string {
+  return SKILL_LEVELS.map((value) => {
+    const filled = level !== null && value <= level;
+    const current = level === value;
+    const label = current
+      ? t("participants.skill.clearAssessed", { skill: skillLabel, name })
+      : t("participants.skill.setAssessed", { skill: skillLabel, name, level: value });
+    return `<button type="button" class="star-button${filled ? " star-assessed" : " star-empty"}${current ? " is-current" : ""}" data-assess="${skillName}" data-level="${value}" aria-pressed="${current}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">★</button>`;
+  }).join("");
 }
 
 function day(iso: string): string {
@@ -93,7 +152,7 @@ export class EventParticipantsView extends BaseComponent {
   #error: string | null = null;
   #loading = false;
   #dialog: ParticipantDialog | null = null;
-  #showAdd = false;
+  #addMode: AddMode | null = null;
   #draft: AddDraft = EMPTY_DRAFT;
   /** An add was dispatched: the next `data` closes the form, an `error` keeps it open. */
   #addPending = false;
@@ -105,12 +164,12 @@ export class EventParticipantsView extends BaseComponent {
   set data(value: EventParticipantsData | null) {
     if (value?.event.id !== this.#data?.event.id) {
       this.#dialog = null;
-      this.#showAdd = false;
+      this.#addMode = null;
       this.#draft = EMPTY_DRAFT;
     }
     if (this.#addPending) {
       this.#addPending = false;
-      this.#showAdd = false;
+      this.#addMode = null;
       this.#draft = EMPTY_DRAFT;
     }
     this.#data = value;
@@ -152,9 +211,10 @@ export class EventParticipantsView extends BaseComponent {
     this.registerEvent(this.root, "click", (event) => this.#onClick(event));
     this.registerEvent(this.root, "submit", (event) => {
       const form = event.target instanceof HTMLFormElement ? event.target : null;
-      if (form?.dataset.form !== "add-participant") return;
+      if (form?.dataset.form !== "add-participant" && form?.dataset.form !== "bulk-add-participant") return;
       event.preventDefault();
-      this.#submitAdd(form);
+      if (form.dataset.form === "bulk-add-participant") this.#submitBulk(form);
+      else this.#submitAdd(form);
     });
   }
 
@@ -173,7 +233,7 @@ export class EventParticipantsView extends BaseComponent {
   #onChange(event: Event): void {
     const target = event.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
-    if (target.closest("form[data-form='add-participant']")) {
+    if (target.closest("form[data-form='add-participant'], form[data-form='bulk-add-participant']")) {
       this.#onDraftInput(event);
       return;
     }
@@ -183,9 +243,6 @@ export class EventParticipantsView extends BaseComponent {
       this.#update(id, { isVolunteer: target.checked });
     } else if (target instanceof HTMLInputElement && target.dataset.preference) {
       this.#update(id, { preferences: { [target.dataset.preference as ParticipantPreferenceRole]: target.checked } });
-    } else if (target instanceof HTMLSelectElement && target.dataset.assessedSkill) {
-      const skillName = target.dataset.assessedSkill as ParticipantSkillName;
-      this.#update(id, { assessedSkills: [{ skillName, skillLevel: target.value === "" ? null : Number(target.value) }] });
     } else if (target instanceof HTMLSelectElement && target.dataset.field === "status") {
       this.#update(id, { status: target.value as RegistrationStatus });
     }
@@ -207,6 +264,13 @@ export class EventParticipantsView extends BaseComponent {
       if (suggestion) this.#update(id, { assessedSkills: [{ skillName: adopt, skillLevel: suggestion.level }] });
       return;
     }
+    const assess = button.dataset.assess as ParticipantSkillName | undefined;
+    if (id && assess) {
+      const level = Number(button.dataset.level);
+      const current = this.#participant(id)?.skills[assess].assessed?.level;
+      this.#update(id, { assessedSkills: [{ skillName: assess, skillLevel: current === level ? null : level }] });
+      return;
+    }
     switch (button.dataset.action) {
       case "withdraw":
       case "delete":
@@ -216,12 +280,17 @@ export class EventParticipantsView extends BaseComponent {
         if (id) this.#openDialog({ kind: "undo", id });
         return;
       case "show-add":
-        this.#showAdd = true;
+        this.#addMode = "single";
         this.renderView();
         this.root.querySelector<HTMLInputElement>("form[data-form='add-participant'] input[name='username']")?.focus();
         return;
+      case "show-bulk":
+        this.#addMode = "bulk";
+        this.renderView();
+        this.root.querySelector<HTMLTextAreaElement>("form[data-form='bulk-add-participant'] textarea[name='usernames']")?.focus();
+        return;
       case "cancel-add":
-        this.#showAdd = false;
+        this.#addMode = null;
         this.#draft = EMPTY_DRAFT;
         this.renderView();
         return;
@@ -256,7 +325,9 @@ export class EventParticipantsView extends BaseComponent {
 
   /** Keeps what was typed in the add form, so a re-render (another row saved) does not lose it. */
   #onDraftInput(event: Event): void {
-    const form = event.target instanceof Element ? event.target.closest<HTMLFormElement>("form[data-form='add-participant']") : null;
+    const form = event.target instanceof Element
+      ? event.target.closest<HTMLFormElement>("form[data-form='add-participant'], form[data-form='bulk-add-participant']")
+      : null;
     if (form) this.#draft = this.#readAddForm(form);
   }
 
@@ -264,8 +335,13 @@ export class EventParticipantsView extends BaseComponent {
     const data = new FormData(form);
     return {
       username: String(data.get("username") ?? "").trim(),
+      usernames: String(data.get("usernames") ?? ""),
       tournamentIds: data.getAll("tournamentIds").map(String),
       isVolunteer: data.get("isVolunteer") === "on",
+      preferences: data.getAll("preferences").map(String).filter((role): role is ParticipantPreferenceRole =>
+        PREFERENCE_ROLES.includes(role as ParticipantPreferenceRole)) as ParticipantPreferenceRole[],
+      assessedJudge: String(data.get("assessedJudge") ?? ""),
+      assessedJury: String(data.get("assessedJury") ?? ""),
     };
   }
 
@@ -282,6 +358,31 @@ export class EventParticipantsView extends BaseComponent {
       tournamentIds: draft.tournamentIds,
     };
     this.#emit("participant-add", detail);
+  }
+
+  #submitBulk(form: HTMLFormElement): void {
+    const draft = this.#readAddForm(form);
+    this.#draft = draft;
+    const usernames = parseBulkUsernames(draft.usernames);
+    if (usernames.length === 0 || this.#addPending) return;
+    this.#addPending = true;
+    const preferences: Partial<Record<ParticipantPreferenceRole, boolean>> = {};
+    for (const role of draft.preferences) preferences[role] = true;
+    const assessedSkills: Array<{ skillName: ParticipantSkillName; skillLevel: number }> = [];
+    for (const skillName of SKILL_NAMES) {
+      const level = Number(draft[assessedFieldName(skillName)]);
+      if (draft[assessedFieldName(skillName)] !== "" && Number.isInteger(level) && level >= 1) {
+        assessedSkills.push({ skillName, skillLevel: level });
+      }
+    }
+    const detail: ParticipantBulkAddDetail = {
+      usernames,
+      isVolunteer: draft.isVolunteer,
+      tournamentIds: draft.tournamentIds,
+      preferences,
+      assessedSkills,
+    };
+    this.#emit("participant-bulk-add", detail);
   }
 
   private renderView(): void {
@@ -304,10 +405,14 @@ export class EventParticipantsView extends BaseComponent {
             <h1>${escapeHtml(t("participants.title"))}</h1>
             <p class="participants-event">${escapeHtml(data.event.eventName)}</p>
           </div>
-          <button type="button" class="btn-primary-action" data-action="show-add"${this.#showAdd ? " disabled" : ""}>+ ${escapeHtml(t("participants.add"))}</button>
+          <div class="header-actions">
+            <button type="button" class="btn-secondary-action" data-action="show-bulk"${this.#addMode === "bulk" ? " disabled" : ""}>${escapeHtml(t("participants.addBulk"))}</button>
+            <button type="button" class="btn-primary-action" data-action="show-add"${this.#addMode === "single" ? " disabled" : ""}>+ ${escapeHtml(t("participants.add"))}</button>
+          </div>
         </header>
         ${this.#error ? `<p class="participants-error" role="alert">${escapeHtml(this.#error)}</p>` : ""}
-        ${this.#showAdd ? this.#renderAddForm(data) : ""}
+        ${this.#addMode === "single" ? this.#renderAddForm(data) : ""}
+        ${this.#addMode === "bulk" ? this.#renderBulkAddForm(data) : ""}
         <div class="participant-filters" role="group" aria-label="${escapeHtml(t("participants.filter.label"))}">
           ${FILTERS.map((filter) => `
             <button type="button" class="filter-btn${filter === this.#filter ? " active" : ""}" data-filter="${filter}" aria-pressed="${filter === this.#filter}">
@@ -356,13 +461,15 @@ export class EventParticipantsView extends BaseComponent {
         <td class="participant-name"><strong>${escapeHtml(name)}</strong></td>
         <td class="participant-club">${club ? escapeHtml(club) : `<span class="muted">${escapeHtml(t("participants.skill.none"))}</span>`}</td>
         <td class="participant-status">
-          <span class="status-badge status-${participant.status.toLowerCase()}">${escapeHtml(t(`participants.status.${participant.status}`))}</span>
-          ${canChangeStatus && !withdrawn ? `
-            <select data-field="status" aria-label="${escapeHtml(t("participants.statusSelect", { name }))}">
-              ${ACTIVE_STATUSES.map((status) => `<option value="${status}"${status === participant.status ? " selected" : ""}>${escapeHtml(t(`participants.status.${status}`))}</option>`).join("")}
-            </select>
-          ` : ""}
-          ${withdrawn && participant.withdrawnAt ? `<span class="withdrawn-note">${escapeHtml(t("participants.withdrawnBy", { date: day(participant.withdrawnAt), name: participant.withdrawnBy?.name ?? "?" }))}</span>` : ""}
+          <div class="participant-status-content">
+            <span class="status-badge status-${participant.status.toLowerCase()}">${escapeHtml(t(`participants.status.${participant.status}`))}</span>
+            ${canChangeStatus && !withdrawn ? `
+              <select data-field="status" aria-label="${escapeHtml(t("participants.statusSelect", { name }))}">
+                ${ACTIVE_STATUSES.map((status) => `<option value="${status}"${status === participant.status ? " selected" : ""}>${escapeHtml(t(`participants.status.${status}`))}</option>`).join("")}
+              </select>
+            ` : ""}
+            ${withdrawn && participant.withdrawnAt ? `<span class="withdrawn-note">${escapeHtml(t("participants.withdrawnBy", { date: day(participant.withdrawnAt), name: participant.withdrawnBy?.name ?? "?" }))}</span>` : ""}
+          </div>
         </td>
         <td class="participant-tournaments">
           ${tournaments.length === 0
@@ -377,7 +484,7 @@ export class EventParticipantsView extends BaseComponent {
             <label class="preference"><input type="checkbox" data-preference="${role}"${participant.preferences[role] ? " checked" : ""} /> ${escapeHtml(t(`participants.preference.${role}`))}</label>
           `).join("")}
         </td>
-        ${SKILL_NAMES.map((skillName) => this.#renderSkill(participant, name, skillName, participant.skills[skillName])).join("")}
+        ${SKILL_NAMES.map((skillName) => this.#renderSkill(name, skillName, participant.skills[skillName])).join("")}
         ${canChangeStatus ? `
           <td class="participant-actions">
             ${withdrawn
@@ -390,14 +497,13 @@ export class EventParticipantsView extends BaseComponent {
     `;
   }
 
-  /** "self ★★ · assessed ★★★ (by, date)", the assessed-level select and, when there is one, the Adopt button. */
-  #renderSkill(participant: ApiEventParticipant, name: string, skillName: ParticipantSkillName, skill: ApiParticipantSkill): string {
+  /**
+   * Three lines: the self level in red stars, the assessed level in clickable green stars, and who assessed it when.
+   * A suggestion from an earlier Event adds the Adopt button.
+   */
+  #renderSkill(name: string, skillName: ParticipantSkillName, skill: ApiParticipantSkill): string {
     const skillLabel = t(`participants.skill.${skillName}`);
-    const none = t("participants.skill.none");
     const assessed = skill.assessed;
-    const assessedBy = assessed
-      ? ` <span class="skill-by">(${escapeHtml(t("participants.skill.assessedBy", { name: assessed.by?.name ?? "?", date: day(assessed.at) }))})</span>`
-      : "";
     const suggestion = skill.suggestion;
     const suggestionText = suggestion
       ? t("participants.skill.suggestion", {
@@ -409,15 +515,16 @@ export class EventParticipantsView extends BaseComponent {
       : "";
     return `
       <td class="participant-skill" data-skill="${skillName}">
-        <div class="skill-levels">
-          <span class="skill-self">${escapeHtml(t("participants.skill.self"))} <span class="stars">${skill.self ? stars(skill.self) : none}</span></span>
-          <span class="skill-sep">·</span>
-          <span class="skill-assessed">${escapeHtml(t("participants.skill.assessed"))} <span class="stars">${assessed ? stars(assessed.level) : none}</span>${assessedBy}</span>
+        <div class="skill-row skill-row-self">
+          <span class="skill-label">${escapeHtml(t("participants.skill.self"))}</span>
+          <span class="stars">${skillStars(skill.self, "self")}</span>
+          <span class="visually-hidden">${escapeHtml(t("participants.skill.levelOf", { level: skill.self ?? 0 }))}</span>
         </div>
-        <select data-assessed-skill="${skillName}" aria-label="${escapeHtml(t("participants.skill.assessedLevel", { skill: skillLabel, name }))}">
-          <option value=""${assessed ? "" : " selected"}>${escapeHtml(t("participants.skill.notAssessed"))}</option>
-          ${SKILL_LEVELS.map((level) => `<option value="${level}"${assessed?.level === level ? " selected" : ""}>${level} ${stars(level)}</option>`).join("")}
-        </select>
+        <div class="skill-row skill-row-assessed">
+          <span class="skill-label">${escapeHtml(t("participants.skill.assessed"))}</span>
+          <span class="stars" role="group" aria-label="${escapeHtml(t("participants.skill.assessedLevel", { skill: skillLabel, name }))}">${assessedStarButtons(skillName, skillLabel, name, assessed?.level ?? null)}</span>
+        </div>
+        ${assessed ? `<div class="skill-by">${escapeHtml(t("participants.skill.assessedBy", { name: assessed.by?.name ?? "?", date: day(assessed.at) }))}</div>` : ""}
         ${suggestion ? `
           <div class="skill-suggestion">
             <span>${escapeHtml(suggestionText)}</span>
@@ -425,6 +532,20 @@ export class EventParticipantsView extends BaseComponent {
           </div>
         ` : ""}
       </td>
+    `;
+  }
+
+  /** The defaults shared by the single and the bulk add form: tournaments to fight in and volunteering. */
+  #renderAddDefaults(data: EventParticipantsData): string {
+    const draft = this.#draft;
+    return `
+      <fieldset class="add-tournaments">
+        <legend>${escapeHtml(t("participants.addTournaments"))}</legend>
+        ${data.event.tournaments.map((tournament) => `
+          <label class="preference"><input type="checkbox" name="tournamentIds" value="${escapeHtml(tournament.id)}"${draft.tournamentIds.includes(tournament.id) ? " checked" : ""} /> ${escapeHtml(tournament.name)}</label>
+        `).join("")}
+      </fieldset>
+      <label class="preference"><input type="checkbox" name="isVolunteer"${draft.isVolunteer ? " checked" : ""} /> ${escapeHtml(t("participants.addVolunteer"))}</label>
     `;
   }
 
@@ -439,16 +560,44 @@ export class EventParticipantsView extends BaseComponent {
         <datalist id="participant-people">
           ${this.#people.map((person) => `<option value="${escapeHtml(person.username)}"></option>`).join("")}
         </datalist>
-        <fieldset class="add-tournaments">
-          <legend>${escapeHtml(t("participants.addTournaments"))}</legend>
-          ${data.event.tournaments.map((tournament) => `
-            <label class="preference"><input type="checkbox" name="tournamentIds" value="${escapeHtml(tournament.id)}"${draft.tournamentIds.includes(tournament.id) ? " checked" : ""} /> ${escapeHtml(tournament.name)}</label>
-          `).join("")}
-        </fieldset>
-        <label class="preference"><input type="checkbox" name="isVolunteer"${draft.isVolunteer ? " checked" : ""} /> ${escapeHtml(t("participants.addVolunteer"))}</label>
+        ${this.#renderAddDefaults(data)}
         <div class="form-actions">
           <button type="button" class="btn-secondary-action" data-action="cancel-add">${escapeHtml(t("events.cancel"))}</button>
           <button type="submit" class="btn-primary-action">${escapeHtml(t("participants.addSubmit"))}</button>
+        </div>
+      </form>
+    `;
+  }
+
+  #renderBulkAddForm(data: EventParticipantsData): string {
+    const draft = this.#draft;
+    return `
+      <form class="add-participant-form" data-form="bulk-add-participant">
+        <label class="add-person">${escapeHtml(t("participants.bulkNames"))}
+          <textarea name="usernames" rows="6" autocomplete="off" required>${escapeHtml(draft.usernames)}</textarea>
+          <span class="hint">${escapeHtml(t("participants.bulkHint"))}</span>
+        </label>
+        ${this.#renderAddDefaults(data)}
+        <fieldset class="add-tournaments">
+          <legend>${escapeHtml(t("participants.column.preferences"))}</legend>
+          ${PREFERENCE_ROLES.map((role) => `
+            <label class="preference"><input type="checkbox" name="preferences" value="${role}"${draft.preferences.includes(role) ? " checked" : ""} /> ${escapeHtml(t(`participants.preference.${role}`))}</label>
+          `).join("")}
+          <span class="hint">${escapeHtml(t("participants.bulkPreferencesHint"))}</span>
+        </fieldset>
+        <div class="add-skill-defaults">
+          ${SKILL_NAMES.map((skillName) => `
+            <label class="preference">${escapeHtml(t("participants.bulkAssessed", { skill: t(`participants.skill.${skillName}`) }))}
+              <select name="${assessedFieldName(skillName)}" aria-label="${escapeHtml(t("participants.bulkAssessed", { skill: t(`participants.skill.${skillName}`) }))}">
+                <option value="">${escapeHtml(t("participants.bulkAssessedNone"))}</option>
+                ${SKILL_LEVELS.map((level) => `<option value="${level}"${draft[assessedFieldName(skillName)] === String(level) ? " selected" : ""}>${level} ★</option>`).join("")}
+              </select>
+            </label>
+          `).join("")}
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-secondary-action" data-action="cancel-add">${escapeHtml(t("events.cancel"))}</button>
+          <button type="submit" class="btn-primary-action">${escapeHtml(t("participants.bulkSubmit"))}</button>
         </div>
       </form>
     `;

@@ -12300,7 +12300,7 @@
       "post": {
         "operationId": "postEventsByIdParticipants",
         "summary": "Add a person to an Event",
-        "description": "Event admins only. Creates the event participant (CONFIRMED, role preferences copied from the user's defaults, a volunteer when the Event says all fighters are volunteers), optionally with entries in the given tournaments. 409 with `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event) or PARTICIPANT_EXISTS (the person already takes part).",
+        "description": "Event admins only. Creates the event participant (CONFIRMED, role preferences copied from the user's defaults, a volunteer when the Event says all fighters are volunteers), optionally with entries in the given tournaments, role preferences overriding the user's defaults and this Event's assessed Judge/Jury levels. 409 with `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event) or PARTICIPANT_EXISTS (the person already takes part).",
         "tags": [
           "Event Participants"
         ],
@@ -12342,6 +12342,31 @@
                       "type": "string"
                     },
                     "description": "Tournaments of this Event to enter the person in."
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "description": "Role preferences overriding the user's defaults for this participant.",
+                    "properties": {
+                      "JUDGE": {
+                        "type": "boolean"
+                      },
+                      "JURY": {
+                        "type": "boolean"
+                      },
+                      "TABLE": {
+                        "type": "boolean"
+                      },
+                      "OTHER": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "assessedSkills": {
+                    "type": "array",
+                    "description": "This Event's assessed Judge/Jury levels, recorded as assessed by the caller; null clears one.",
+                    "items": {
+                      "$ref": "#/components/schemas/SkillLevelChange"
+                    }
                   }
                 }
               }

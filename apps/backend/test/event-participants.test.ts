@@ -186,6 +186,29 @@ describe("event participants", () => {
       expect(await ctx.database.selectFrom("EventParticipant").select("id").where("userId", "=", other.id).execute()).toHaveLength(0);
     });
 
+    it("adds a participant with role preferences and assessed skills in one request", async () => {
+      const { eventId, tournamentIds } = await createEvent();
+      await ctx.database.updateTable("User").set({ juryVolunteer: 1 }).where("id", "=", fighter.id).execute();
+      const added = await ok("POST", `/api/v1/events/${eventId}/participants`, {
+        userId: fighter.id,
+        tournamentIds,
+        preferences: { JUDGE: true, TABLE: true },
+        assessedSkills: [{ skillName: "JUDGE", skillLevel: 4 }, { skillName: "JURY", skillLevel: 2 }],
+      });
+      // Listed roles override the person's defaults; the unticked JURY keeps the user's own juryVolunteer default.
+      expect(added.preferences).toEqual({ JUDGE: true, JURY: true, TABLE: true, OTHER: false });
+      expect(added.skills.JUDGE.assessed).toMatchObject({ level: 4, by: { id: admin.id } });
+      expect(added.skills.JURY.assessed).toMatchObject({ level: 2, by: { id: admin.id } });
+      expect(added.entries).toHaveLength(2);
+
+      const refused = await call("POST", `/api/v1/events/${eventId}/participants`, {
+        userId: other.id,
+        assessedSkills: [{ skillName: "JUDGE", skillLevel: 0 }],
+      });
+      expect(refused.status).toBe(400);
+      expect(await ctx.database.selectFrom("EventParticipant").select("id").where("userId", "=", other.id).execute()).toHaveLength(0);
+    });
+
     it("tournament admin edits preferences but not status", async () => {
       const { eventId, tournamentIds } = await createEvent();
       const tournamentAdmin = await insertUser(ctx.database, { id: "tadmin", role: "USER" });
