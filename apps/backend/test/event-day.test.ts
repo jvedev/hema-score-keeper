@@ -66,6 +66,7 @@ describe("my event day", () => {
       volunteers: false,
       isEventAdmin: false,
       roles: [],
+      ringmaster: false,
     });
     expect(events[1]).toMatchObject({ participantId: volunteer.id, fights: false, volunteers: true, isEventAdmin: false, roles: [] });
     expect(events[2]).toMatchObject({

@@ -41,10 +41,10 @@
 
 ## Tasks
 
-### Task 1: Backend overview computation (pure)
+### Task 1: Backend overview computation (pure) — [x] done 2026-12-21
 - New `apps/backend/src/events/day-progress.ts`: pure functions taking phases (planned start, match count), matches (fought, started/finished times) and `now`, returning per phase status, fought/to go, pace, ETA, ahead/behind, expected start (decisions 2–6). Unit tests with fixed times in `test/day-progress.test.ts` (no database).
 
-### Task 2: Backend loaders and routes
+### Task 2: Backend loaders and routes — [x] done 2026-12-21
 - `apps/backend/src/events/day-overview-routes.ts`, access per decision 1:
   - `GET /api/v1/events/:id/day/arenas`: per arena the current (or next) phase with tournament/stage/slot, status, fought/to go, ahead/behind, ETA, running match and the next two; plus the current slot.
   - `GET /api/v1/events/:id/day/timeline`: slots with planned start, and per slot the phases per arena with status, fought/total and ETA/behind.
@@ -66,3 +66,43 @@
 ## Status / next
 
 - 2026-12-21: plan written. Next: Task 1.
+- 2026-12-21: Tasks 1–2 built (not committed, not browser-checked).
+  - `plannedMatchMinutes` (decision 2) is in `@hema/ranking` (`match-pace.ts`, with test; ranking `dist` rebuilt). The
+    event planner still has its own copy of the formula (it needs match minutes and the gap separately); switching it
+    is optional.
+  - Task 1: `apps/backend/src/events/day-progress.ts` (pure: `dayProgress`, `measuredPace`, `blendedPace`), tests in
+    `test/day-progress.test.ts`. Refinements within decisions 3–6: void matches (withdrawals; in a bracket also
+    walkovers) count as fought but take no planned or measured time; a phase not started is never expected before now
+    (`max(planned start, previous ETA on the arena, now)`); a done phase's ahead/behind is its last finish against the
+    planned end (null without live times); a phase without matches is "not started"; expected starts per match too.
+  - Task 2: loader `apps/backend/src/events/day-overview.ts` (one model per request: slots with
+    planned start, arenas, phases in arena-chain order with matches in bout order, live bouts selected by
+    `LiveBout.sourceMatchId`, progress) and routes in `events/day-overview-routes.ts`; access helper
+    `requireEventDayAccess` / `hasEventDayAccess` in `events/access.ts` (403 reason `NOT_IN_EVENT`).
+    Pool matches without a `ScheduledMatch` order (before going live) are ordered by seed, as going live orders them.
+    Wall-clock: Event date + minutes are read in the server's local time zone (the server runs at the venue); `HH:MM`
+    texts too.
+  - Shapes (OpenAPI schemas `Day*`, app types in `apps/competition/src/api-types.ts`): `DayPhase` (name, tournament,
+    stage, arena, slot, status NOT_STARTED/RUNNING/DONE, fought/toGo/total, planned/expected start and expected end as
+    ISO + `HH:MM`, `behindMinutes` (+ behind / − ahead / null), `paceMinutes`, `plannedPaceMinutes`); `DayMatch` (order,
+    fighterA/B {entryId, name}, status UPCOMING/RUNNING/DONE/VOID, score (live score while running), winner, withdrawn,
+    `mine`, expected start). `/day/arenas` → `{ now, currentSlot, arenas: [{ id, name, phase, running, next[2] }] }`;
+    `/day/timeline` → `{ now, currentSlotId, slots: [{ …slot, durationMinutes, isBreak, isCheckIn, phases }] }`;
+    `/day/arenas/:arenaId` → `{ now, arena, phases: [DayPhase + matches + standings (pools only)] }`;
+    `/day/tournaments/:tournamentId/bracket` → `{ tournament, stages: [{ id, name, type, rounds: [{ round, matches
+    (+ position, kind) }] }] }`; `/day/me` → `{ now, phases, matches (+ tournament, stage, phaseId, arena, side,
+    opponent), duties: [{ id, role, phase }], ringmasterArenaId }`; `/day/matches/:matchId` → `{ match, tournament,
+    stage, phaseId, phaseName, arena, detail: FULL|RESULT, full: { startedAt, finishedAt, warningsA/B, exchanges
+    (wall-clock, undone flagged), corrections (revision, when, by whom, old score) } | null }`. FULL for the match's
+    fighters, Event/tournament admins (incl. system admin) and head referees of the tournament.
+  - `/me/event-day` gains `ringmaster: boolean`.
+  - Participant-app client: `dayArenas`, `dayTimeline`, `dayArena`, `dayBracket`, `dayMe`, `dayMatch` (+ test).
+  - Tests: `day-progress.test.ts` 14, `day-overview.test.ts` 9 (access incl. withdrawn and role holder, planned day
+    before live and behind once the slot passed, running pool with TestClock: fought/to go, behind, ETA, running and
+    next two, void by withdrawal, timeline, arena with standings, bracket, `me` with FACILITATOR/JUDGE duties and
+    `ringmaster`, own vs other match detail, head referee, correction listed). Full backend suite: 678 passed, the 4
+    known failures only (live-store x2, live-bouts double, display-data two running bouts). Ranking 49 passed;
+    competition 154 passed; typecheck backend, ranking, competition clean.
+  - Open: no dev restart was run (left to the coordinator); a match's own ruleset (Match.rulesetId) is not used for the
+    planned pace (stage → tournament → Event only).
+  - Next: Task 3 (participant app screens).

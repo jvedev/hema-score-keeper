@@ -288,10 +288,31 @@ describe("ParticipantClient", () => {
     const event = {
       id: "e1", name: "Spring Open", date: "2026-12-21", startTime: "09:00", status: "LIVE", venueName: "Hall",
       participantId: "p1", fights: true, volunteers: false, isEventAdmin: false,
-      roles: [{ role: "HEAD_REFEREE", tournamentId: "t1", tournamentName: "Longsword" }],
+      roles: [{ role: "HEAD_REFEREE", tournamentId: "t1", tournamentName: "Longsword" }], ringmaster: false,
     };
     responses.push({ status: 200, body: { events: [event] } });
     expect(await client.eventDay()).toEqual([event]);
     expect(calls[0]).toMatchObject({ url: "/api/v1/me/event-day", method: "GET", authorization: "Bearer a1" });
+  });
+
+  it("reads the event-day overviews", async () => {
+    await signedIn();
+    const bodies = [{ arenas: [] }, { slots: [] }, { phases: [] }, { stages: [] }, { matches: [] }, { detail: "RESULT" }];
+    responses.push(...bodies.map((body) => ({ status: 200, body })));
+    expect(await client.dayArenas("e 1")).toEqual(bodies[0]);
+    expect(await client.dayTimeline("e 1")).toEqual(bodies[1]);
+    expect(await client.dayArena("e 1", "a/1")).toEqual(bodies[2]);
+    expect(await client.dayBracket("e 1", "t1")).toEqual(bodies[3]);
+    expect(await client.dayMe("e 1")).toEqual(bodies[4]);
+    expect(await client.dayMatch("e 1", "m1")).toEqual(bodies[5]);
+    expect(calls.map((call) => [call.method, call.url])).toEqual([
+      ["GET", "/api/v1/events/e%201/day/arenas"],
+      ["GET", "/api/v1/events/e%201/day/timeline"],
+      ["GET", "/api/v1/events/e%201/day/arenas/a%2F1"],
+      ["GET", "/api/v1/events/e%201/day/tournaments/t1/bracket"],
+      ["GET", "/api/v1/events/e%201/day/me"],
+      ["GET", "/api/v1/events/e%201/day/matches/m1"],
+    ]);
+    expect(calls.every((call) => call.authorization === "Bearer a1")).toBe(true);
   });
 });

@@ -4,6 +4,7 @@ import { ensureEventParticipant, registerEventParticipantRoutes, requireParticip
 import { registerEventRoleRoutes } from "./events/event-roles.js";
 import { registerParticipantLinkRoutes } from "./events/participant-links.js";
 import { registerEventDayRoutes } from "./events/event-day-routes.js";
+import { registerDayOverviewRoutes } from "./events/day-overview-routes.js";
 import Fastify from "fastify";
 import type { Insertable, Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
@@ -342,6 +343,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerEventRoleRoutes(app, database);
   registerParticipantLinkRoutes(app, database);
   registerEventDayRoutes(app, database);
+  registerDayOverviewRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);

@@ -6,6 +6,12 @@ import type {
   Club,
   CompetitionDetail,
   CompetitionParticipant,
+  DayArena,
+  DayArenas,
+  DayBracket,
+  DayMatchDetail,
+  DayMe,
+  DayTimeline,
   EventDayEvent,
   HistoryBout,
   InvitePreview,
@@ -123,6 +129,15 @@ export class ParticipantClient {
   linkParticipant = (code: string) => this.#send<ParticipantLinkResult>("POST", `/participant-links/${e(code)}/link`);
   /** The Events (planned, checking in or live) the signed-in person takes part in, with their roles there. */
   eventDay = async () => (await this.#send<{ events: EventDayEvent[] }>("GET", "/me/event-day")).events;
+  /** Event-day overviews (403 NOT_IN_EVENT without a place in the Event). */
+  dayArenas = (eventId: string) => this.#send<DayArenas>("GET", `/events/${e(eventId)}/day/arenas`);
+  dayTimeline = (eventId: string) => this.#send<DayTimeline>("GET", `/events/${e(eventId)}/day/timeline`);
+  dayArena = (eventId: string, arenaId: string) => this.#send<DayArena>("GET", `/events/${e(eventId)}/day/arenas/${e(arenaId)}`);
+  dayBracket = (eventId: string, tournamentId: string) =>
+    this.#send<DayBracket>("GET", `/events/${e(eventId)}/day/tournaments/${e(tournamentId)}/bracket`);
+  dayMe = (eventId: string) => this.#send<DayMe>("GET", `/events/${e(eventId)}/day/me`);
+  /** The result for everyone; full detail (exchanges, warnings, corrections) for own matches and officials. */
+  dayMatch = (eventId: string, matchId: string) => this.#send<DayMatchDetail>("GET", `/events/${e(eventId)}/day/matches/${e(matchId)}`);
 
   #send<T>(method: string, path: string, body?: unknown, authenticated = true): Promise<T> {
     return this.#api.send<T>(method, path, body, authenticated);

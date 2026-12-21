@@ -33,6 +33,8 @@ export interface ApiEventDayEvent {
   /** Listed as Event admin (a system admin is not shown every Event). */
   isEventAdmin: boolean;
   roles: ApiEventDayRole[];
+  /** Has a ringmaster (FACILITATOR) duty in one of the Event's scheduled phases (plan 2026-12-21 decision 9). */
+  ringmaster: boolean;
 }
 
 export function registerEventDayRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
@@ -65,6 +67,18 @@ export function registerEventDayRoutes(app: FastifyInstance, database: Kysely<Ba
       .execute();
     if (events.length === 0) return { events: [] };
 
+    const ringmasterOf = new Set(
+      (await database
+        .selectFrom("ScheduledAssignment")
+        .innerJoin("ScheduledPhase", "ScheduledPhase.id", "ScheduledAssignment.scheduledPhaseId")
+        .innerJoin("Stage", "Stage.id", "ScheduledPhase.stageId")
+        .innerJoin("Tournament", "Tournament.id", "Stage.tournamentId")
+        .select("Tournament.eventId as eventId")
+        .where("ScheduledAssignment.userId", "=", user.id)
+        .where("ScheduledAssignment.role", "=", "FACILITATOR")
+        .where("Tournament.eventId", "in", events.map((event) => event.id))
+        .execute()).map((row) => row.eventId),
+    );
     const fighting = new Set(
       participants.length === 0
         ? []
@@ -91,6 +105,7 @@ export function registerEventDayRoutes(app: FastifyInstance, database: Kysely<Ba
             .filter((role) => role.eventId === event.id)
             .sort((a, b) => EVENT_ROLE_NAMES.indexOf(a.role) - EVENT_ROLE_NAMES.indexOf(b.role) || (a.tournamentOrder ?? -1) - (b.tournamentOrder ?? -1))
             .map((role) => ({ role: role.role, tournamentId: role.tournamentId, tournamentName: role.tournamentName })),
+          ringmaster: ringmasterOf.has(event.id),
         };
       }),
     };

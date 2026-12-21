@@ -297,4 +297,180 @@ export interface EventDayEvent {
   isEventAdmin: boolean;
   /** `tournamentId`/`tournamentName` only for a head referee of one tournament. */
   roles: Array<{ role: EventRoleName; tournamentId: string | null; tournamentName: string | null }>;
+  /** Has a ringmaster (FACILITATOR) duty in this Event. */
+  ringmaster: boolean;
+}
+
+// Event-day overviews, `GET /events/:id/day/...` (backend `events/day-overview-routes.ts`). Times are ISO plus
+// `HH:MM` in the server's (venue's) local time; minutes are whole numbers.
+
+export interface DayFighter {
+  entryId: string;
+  name: string;
+}
+
+export type DayMatchStatus = "UPCOMING" | "RUNNING" | "DONE" | "VOID";
+
+/** A match as everyone may see it. */
+export interface DayMatch {
+  id: string;
+  order: number | null;
+  fighterA: DayFighter | null;
+  fighterB: DayFighter | null;
+  /** VOID: a pool match voided by a withdrawal. */
+  status: DayMatchStatus;
+  /** The result, or the live score of a running bout. */
+  scoreA: number | null;
+  scoreB: number | null;
+  winnerEntryId: string | null;
+  withdrawnEntryId: string | null;
+  /** The signed-in person fights in it. */
+  mine: boolean;
+  expectedStart: string | null;
+  expectedStartTime: string | null;
+}
+
+export type DayPhaseStatus = "NOT_STARTED" | "RUNNING" | "DONE";
+
+/** A scheduled phase (stage × arena × time slot; a pool is one phase) with its progress. */
+export interface DayPhase {
+  id: string;
+  /** `<stage> · <arena> · <slot label>`. */
+  name: string;
+  tournament: { id: string; name: string };
+  stage: { id: string; name: string; type: string };
+  arena: { id: string; name: string };
+  slot: { id: string; label: string };
+  status: DayPhaseStatus;
+  /** Fought or void. */
+  fought: number;
+  toGo: number;
+  total: number;
+  plannedStart: string;
+  plannedStartTime: string;
+  /** The actual start once started. */
+  expectedStart: string;
+  expectedStartTime: string;
+  /** ETA of the end; for a done phase its end. */
+  expectedEnd: string;
+  expectedEndTime: string;
+  /** Positive = behind, negative = ahead (minutes); null when unknown. */
+  behindMinutes: number | null;
+  paceMinutes: number;
+  plannedPaceMinutes: number;
+}
+
+export interface DayStanding {
+  rank: number;
+  entryId: string;
+  name: string;
+  matchesPlayed: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsScored: number;
+  pointsConceded: number;
+  netPoints: number;
+  matchPoints: number;
+}
+
+export interface DaySlot {
+  id: string;
+  label: string;
+  plannedStart: string;
+  plannedStartTime: string;
+}
+
+export interface DayArenas {
+  now: string;
+  currentSlot: DaySlot | null;
+  arenas: Array<{ id: string; name: string; phase: DayPhase | null; running: DayMatch | null; next: DayMatch[] }>;
+}
+
+export interface DayTimeline {
+  now: string;
+  currentSlotId: string | null;
+  slots: Array<DaySlot & { durationMinutes: number; isBreak: boolean; isCheckIn: boolean; phases: DayPhase[] }>;
+}
+
+export interface DayArena {
+  now: string;
+  arena: { id: string; name: string };
+  /** Pool phases carry standings; others null. */
+  phases: Array<DayPhase & { matches: DayMatch[]; standings: DayStanding[] | null }>;
+}
+
+export interface DayBracket {
+  tournament: { id: string; name: string };
+  stages: Array<{
+    id: string;
+    name: string;
+    type: string;
+    rounds: Array<{ round: number; matches: Array<DayMatch & { position: number | null; kind: "MAIN" | "BRONZE" | null }> }>;
+  }>;
+}
+
+export interface DayMyMatch extends DayMatch {
+  tournament: { id: string; name: string };
+  stage: { id: string; name: string; type: string };
+  phaseId: string | null;
+  arena: { id: string; name: string } | null;
+  side: "A" | "B";
+  opponent: DayFighter | null;
+}
+
+export type DayDutyRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR";
+
+export interface DayMe {
+  now: string;
+  /** Pools and bracket phases the person fights in. */
+  phases: DayPhase[];
+  matches: DayMyMatch[];
+  /** FACILITATOR is shown as Ringmaster. */
+  duties: Array<{ id: string; role: DayDutyRole; phase: DayPhase }>;
+  /** Arena of the current or next ringmaster duty. */
+  ringmasterArenaId: string | null;
+}
+
+export interface DayExchange {
+  seq: number;
+  kind: "EXCHANGE" | "DEDUCTION";
+  pointsA: number;
+  pointsB: number;
+  isDouble: boolean;
+  firstScorer: "A" | "B" | null;
+  round: number;
+  at: string;
+  /** `HH:MM:SS`. */
+  time: string;
+  undone: boolean;
+}
+
+export interface DayCorrection {
+  revision: number;
+  at: string;
+  time: string;
+  byName: string;
+  /** The score before this correction. */
+  oldScoreA: number;
+  oldScoreB: number;
+}
+
+export interface DayMatchDetail {
+  match: DayMatch;
+  tournament: { id: string; name: string };
+  stage: { id: string; name: string; type: string };
+  phaseId: string | null;
+  phaseName: string | null;
+  arena: { id: string; name: string } | null;
+  /** FULL for its own fighters, Event/tournament admins and head referees; otherwise RESULT (full is null). */
+  detail: "FULL" | "RESULT";
+  full: {
+    startedAt: string | null;
+    finishedAt: string | null;
+    warningsA: number;
+    warningsB: number;
+    exchanges: DayExchange[];
+    corrections: DayCorrection[];
+  } | null;
 }

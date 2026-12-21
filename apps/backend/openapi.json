@@ -14525,6 +14525,432 @@
           }
         }
       }
+    },
+    "/api/v1/events/{id}/day/arenas": {
+      "get": {
+        "operationId": "getDayArenas",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Arena overview",
+        "description": "All arenas side by side: per arena the current (or next) phase with status, fought/to go, ahead/behind and ETA, the running match and the next two; plus the current time slot. For people with a place in the Event: a non-withdrawn participant, anyone with an Event role, an Event admin, a tournament admin of one of its tournaments, or a system admin (others get 403 with reason NOT_IN_EVENT). Times are ISO plus `HH:MM` in the server's local time.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayArenas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/timeline": {
+      "get": {
+        "operationId": "getDayTimeline",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Event timeline",
+        "description": "The time slots with their planned start and per slot the phases per arena with status, fought/total, ETA and ahead/behind. For people with a place in the Event: a non-withdrawn participant, anyone with an Event role, an Event admin, a tournament admin of one of its tournaments, or a system admin (others get 403 with reason NOT_IN_EVENT). Times are ISO plus `HH:MM` in the server's local time.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayTimeline"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/arenas/{arenaId}": {
+      "get": {
+        "operationId": "getDayArena",
+        "tags": [
+          "Events"
+        ],
+        "summary": "One arena",
+        "description": "The arena's phases in order, each with its matches and, for pools, the standings. For people with a place in the Event: a non-withdrawn participant, anyone with an Event role, an Event admin, a tournament admin of one of its tournaments, or a system admin (others get 403 with reason NOT_IN_EVENT). Times are ISO plus `HH:MM` in the server's local time.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "arenaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayArena"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or arena not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/tournaments/{tournamentId}/bracket": {
+      "get": {
+        "operationId": "getDayBracket",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Tournament bracket",
+        "description": "The tournament's bracket stages as rounds of matches. For people with a place in the Event: a non-withdrawn participant, anyone with an Event role, an Event admin, a tournament admin of one of its tournaments, or a system admin (others get 403 with reason NOT_IN_EVENT). Times are ISO plus `HH:MM` in the server's local time.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tournamentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayBracket"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or tournament not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/me": {
+      "get": {
+        "operationId": "getDayMe",
+        "tags": [
+          "Events"
+        ],
+        "summary": "My day",
+        "description": "The signed-in user's phases and matches (with expected start) and official duties. For people with a place in the Event: a non-withdrawn participant, anyone with an Event role, an Event admin, a tournament admin of one of its tournaments, or a system admin (others get 403 with reason NOT_IN_EVENT). Times are ISO plus `HH:MM` in the server's local time.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}": {
+      "get": {
+        "operationId": "getDayMatch",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Match detail",
+        "description": "One match: the result for everyone; every exchange, deduction, warning count and correction for its own fighters, Event/tournament admins and head referees. For people with a place in the Event: a non-withdrawn participant, anyone with an Event role, an Event admin, a tournament admin of one of its tournaments, or a system admin (others get 403 with reason NOT_IN_EVENT). Times are ISO plus `HH:MM` in the server's local time.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or match not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21132,7 +21558,8 @@
           "fights",
           "volunteers",
           "isEventAdmin",
-          "roles"
+          "roles",
+          "ringmaster"
         ],
         "properties": {
           "id": {
@@ -21200,6 +21627,984 @@
                 }
               }
             }
+          },
+          "ringmaster": {
+            "type": "boolean",
+            "description": "Has a ringmaster (FACILITATOR) duty in one of the Event's scheduled phases."
+          }
+        }
+      },
+      "DayFighter": {
+        "type": "object",
+        "required": [
+          "entryId",
+          "name"
+        ],
+        "properties": {
+          "entryId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DayMatch": {
+        "type": "object",
+        "required": [
+          "id",
+          "order",
+          "fighterA",
+          "fighterB",
+          "status",
+          "scoreA",
+          "scoreB",
+          "winnerEntryId",
+          "withdrawnEntryId",
+          "mine",
+          "expectedStart",
+          "expectedStartTime"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Bout order on its arena and time slot; null before one was given."
+          },
+          "fighterA": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayFighter"
+              }
+            ],
+            "nullable": true
+          },
+          "fighterB": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayFighter"
+              }
+            ],
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "RUNNING",
+              "DONE",
+              "VOID"
+            ],
+            "description": "VOID: a pool match voided by a withdrawal."
+          },
+          "scoreA": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The result, or the live score of a running bout."
+          },
+          "scoreB": {
+            "type": "integer",
+            "nullable": true
+          },
+          "winnerEntryId": {
+            "type": "string",
+            "nullable": true
+          },
+          "withdrawnEntryId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "The signed-in user fights in it."
+          },
+          "expectedStart": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISO; for a match not fought yet (a running one: when it started)."
+          },
+          "expectedStartTime": {
+            "type": "string",
+            "nullable": true,
+            "description": "`HH:MM` (server local time)."
+          }
+        },
+        "description": "A match as everyone may see it: fighters, status and result."
+      },
+      "DayPhase": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "tournament",
+          "stage",
+          "arena",
+          "slot",
+          "status",
+          "fought",
+          "toGo",
+          "total",
+          "plannedStart",
+          "plannedStartTime",
+          "expectedStart",
+          "expectedStartTime",
+          "expectedEnd",
+          "expectedEndTime",
+          "behindMinutes",
+          "paceMinutes",
+          "plannedPaceMinutes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "`<stage> · <arena> · <slot label>`."
+          },
+          "tournament": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "stage": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            }
+          },
+          "arena": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "slot": {
+            "type": "object",
+            "required": [
+              "id",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "RUNNING",
+              "DONE"
+            ]
+          },
+          "fought": {
+            "type": "integer",
+            "description": "Fought or void."
+          },
+          "toGo": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "plannedStart": {
+            "type": "string",
+            "description": "ISO: the time slot's start."
+          },
+          "plannedStartTime": {
+            "type": "string",
+            "description": "`HH:MM`."
+          },
+          "expectedStart": {
+            "type": "string",
+            "description": "ISO: the actual start once started, otherwise the expected start."
+          },
+          "expectedStartTime": {
+            "type": "string",
+            "description": "`HH:MM`."
+          },
+          "expectedEnd": {
+            "type": "string",
+            "description": "ISO: ETA of the end; for a done phase its end."
+          },
+          "expectedEndTime": {
+            "type": "string",
+            "description": "`HH:MM`."
+          },
+          "behindMinutes": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Positive = behind schedule, negative = ahead; null when unknown (done without live times)."
+          },
+          "paceMinutes": {
+            "type": "integer",
+            "description": "Blend of planned and measured minutes per match."
+          },
+          "plannedPaceMinutes": {
+            "type": "integer",
+            "description": "Planned minutes per match: ceil(max duration / 60) + time between matches."
+          }
+        },
+        "description": "A scheduled phase (stage × arena × time slot; a pool is one phase) with its progress."
+      },
+      "DayStanding": {
+        "type": "object",
+        "required": [
+          "rank",
+          "entryId",
+          "name",
+          "matchesPlayed",
+          "wins",
+          "losses",
+          "ties",
+          "pointsScored",
+          "pointsConceded",
+          "netPoints",
+          "matchPoints"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer"
+          },
+          "entryId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "matchesPlayed": {
+            "type": "integer"
+          },
+          "wins": {
+            "type": "integer"
+          },
+          "losses": {
+            "type": "integer"
+          },
+          "ties": {
+            "type": "integer"
+          },
+          "pointsScored": {
+            "type": "integer"
+          },
+          "pointsConceded": {
+            "type": "integer"
+          },
+          "netPoints": {
+            "type": "integer"
+          },
+          "matchPoints": {
+            "type": "integer"
+          }
+        }
+      },
+      "DaySlot": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "plannedStart",
+          "plannedStartTime"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "plannedStart": {
+            "type": "string",
+            "description": "ISO."
+          },
+          "plannedStartTime": {
+            "type": "string",
+            "description": "`HH:MM`."
+          }
+        }
+      },
+      "DayArenas": {
+        "type": "object",
+        "required": [
+          "now",
+          "currentSlot",
+          "arenas"
+        ],
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "currentSlot": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DaySlot"
+              }
+            ],
+            "nullable": true,
+            "description": "The slot marked current, else the one whose planned window holds now."
+          },
+          "arenas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "phase",
+                "running",
+                "next"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "phase": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DayPhase"
+                    }
+                  ],
+                  "nullable": true,
+                  "description": "The running phase, else the next one, else the last."
+                },
+                "running": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/DayMatch"
+                    }
+                  ],
+                  "nullable": true
+                },
+                "next": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DayMatch"
+                  },
+                  "description": "The next two matches not fought yet."
+                }
+              }
+            }
+          }
+        }
+      },
+      "DayTimeline": {
+        "type": "object",
+        "required": [
+          "now",
+          "currentSlotId",
+          "slots"
+        ],
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "currentSlotId": {
+            "type": "string",
+            "nullable": true
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/DaySlot"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "durationMinutes",
+                    "isBreak",
+                    "isCheckIn",
+                    "phases"
+                  ],
+                  "properties": {
+                    "durationMinutes": {
+                      "type": "integer"
+                    },
+                    "isBreak": {
+                      "type": "boolean"
+                    },
+                    "isCheckIn": {
+                      "type": "boolean"
+                    },
+                    "phases": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DayPhase"
+                      },
+                      "description": "In arena order."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "DayArena": {
+        "type": "object",
+        "required": [
+          "now",
+          "arena",
+          "phases"
+        ],
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "arena": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/DayPhase"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "matches",
+                    "standings"
+                  ],
+                  "properties": {
+                    "matches": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DayMatch"
+                      }
+                    },
+                    "standings": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "$ref": "#/components/schemas/DayStanding"
+                      },
+                      "description": "Pool phases only."
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "DayBracket": {
+        "type": "object",
+        "required": [
+          "tournament",
+          "stages"
+        ],
+        "properties": {
+          "tournament": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "type",
+                "rounds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "rounds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "round",
+                      "matches"
+                    ],
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "description": "0 = first round."
+                      },
+                      "matches": {
+                        "type": "array",
+                        "items": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/DayMatch"
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "position",
+                                "kind"
+                              ],
+                              "properties": {
+                                "position": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Top to bottom."
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MAIN",
+                                    "BRONZE"
+                                  ],
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "DayMyMatch": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DayMatch"
+          },
+          {
+            "type": "object",
+            "required": [
+              "tournament",
+              "stage",
+              "phaseId",
+              "arena",
+              "side",
+              "opponent"
+            ],
+            "properties": {
+              "tournament": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              "stage": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "type"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              },
+              "phaseId": {
+                "type": "string",
+                "nullable": true
+              },
+              "arena": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "nullable": true
+              },
+              "side": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              },
+              "opponent": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DayFighter"
+                  }
+                ],
+                "nullable": true
+              }
+            }
+          }
+        ]
+      },
+      "DayMe": {
+        "type": "object",
+        "required": [
+          "now",
+          "phases",
+          "matches",
+          "duties",
+          "ringmasterArenaId"
+        ],
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayPhase"
+            },
+            "description": "Pools and bracket phases the user fights in."
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayMyMatch"
+            }
+          },
+          "duties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "role",
+                "phase"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "JUDGE",
+                    "JURY",
+                    "TABLE",
+                    "FACILITATOR"
+                  ],
+                  "description": "FACILITATOR is shown as Ringmaster."
+                },
+                "phase": {
+                  "$ref": "#/components/schemas/DayPhase"
+                }
+              }
+            }
+          },
+          "ringmasterArenaId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Arena of the current or next ringmaster duty."
+          }
+        }
+      },
+      "DayExchange": {
+        "type": "object",
+        "required": [
+          "seq",
+          "kind",
+          "pointsA",
+          "pointsB",
+          "isDouble",
+          "firstScorer",
+          "round",
+          "at",
+          "time",
+          "undone"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EXCHANGE",
+              "DEDUCTION"
+            ]
+          },
+          "pointsA": {
+            "type": "integer"
+          },
+          "pointsB": {
+            "type": "integer"
+          },
+          "isDouble": {
+            "type": "boolean"
+          },
+          "firstScorer": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ],
+            "nullable": true
+          },
+          "round": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "description": "ISO."
+          },
+          "time": {
+            "type": "string",
+            "description": "`HH:MM:SS`."
+          },
+          "undone": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DayCorrection": {
+        "type": "object",
+        "required": [
+          "revision",
+          "at",
+          "time",
+          "byName",
+          "oldScoreA",
+          "oldScoreB"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "description": "ISO."
+          },
+          "time": {
+            "type": "string",
+            "description": "`HH:MM`."
+          },
+          "byName": {
+            "type": "string"
+          },
+          "oldScoreA": {
+            "type": "integer",
+            "description": "Score before this correction."
+          },
+          "oldScoreB": {
+            "type": "integer"
+          }
+        }
+      },
+      "DayMatchDetail": {
+        "type": "object",
+        "required": [
+          "match",
+          "tournament",
+          "stage",
+          "phaseId",
+          "phaseName",
+          "arena",
+          "detail",
+          "full"
+        ],
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/DayMatch"
+          },
+          "tournament": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "stage": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            }
+          },
+          "phaseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "phaseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "arena": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "RESULT"
+            ],
+            "description": "FULL for the match's own fighters, Event/tournament admins and head referees."
+          },
+          "full": {
+            "type": "object",
+            "required": [
+              "startedAt",
+              "finishedAt",
+              "warningsA",
+              "warningsB",
+              "exchanges",
+              "corrections"
+            ],
+            "properties": {
+              "startedAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "finishedAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "warningsA": {
+                "type": "integer"
+              },
+              "warningsB": {
+                "type": "integer"
+              },
+              "exchanges": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DayExchange"
+                },
+                "description": "Every exchange and deduction with its wall-clock time, undone ones included."
+              },
+              "corrections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DayCorrection"
+                }
+              }
+            },
+            "nullable": true
           }
         }
       }

@@ -18,6 +18,7 @@ function event(overrides: Partial<EventDayEvent> = {}): EventDayEvent {
     volunteers: false,
     isEventAdmin: false,
     roles: [],
+    ringmaster: false,
     ...overrides,
   };
 }
