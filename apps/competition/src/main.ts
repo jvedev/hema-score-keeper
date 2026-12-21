@@ -14,6 +14,8 @@ import { joinWithInvite, renderJoinLanding, renderJoinScreen } from "./screens/j
 import { renderCompetitionScreen } from "./screens/competition";
 import { renderCompetitionsScreen } from "./screens/competitions";
 import { renderProfileScreen } from "./screens/profile";
+import { renderEventDayScreen, renderMyCodeScreen } from "./screens/event-day";
+import { linkAccount, renderLinkLanding, renderLinkScreen } from "./screens/link";
 import { createShell, type Shell } from "./shell";
 import { handleTodoAction } from "./todo-actions";
 
@@ -56,12 +58,28 @@ if (existing) {
 }
 void showRoute(parseRoute(window.location.pathname));
 
-/** Not signed in: the invite landing for /join/:code, the sign-in page for everything else. */
+/** Not signed in: the invite landing for /join/:code, the linking landing for /link/:code, the sign-in page for everything else. */
 function showSignedOut(route: Route): void {
   shell = null;
   if (route.name === "join") {
     const code = route.code;
     void renderJoinLanding(appRoot, client, code, (session, state) => joinAfterSignIn(session, state, code));
+    return;
+  }
+  if (route.name === "link") {
+    const code = route.code;
+    void renderLinkLanding(appRoot, client, code, {
+      claimed: (session, eventId, eventName) => {
+        startShell(session);
+        context.toast(t("app.link.claimed", { event: eventName }));
+        navigateTo({ name: "event-day", eventId }, true);
+      },
+      signedInToLink: (session) => linkAfterSignIn(session, code),
+      signedIn: (session) => {
+        startShell(session);
+        navigateTo({ name: "home" }, true);
+      },
+    });
     return;
   }
   renderSignInPage(appRoot, client, (session) => {
@@ -76,6 +94,16 @@ async function joinAfterSignIn(session: Session, state: InviteState, code: strin
   shell!.content.innerHTML = `<p class="loading">${t("app.loading")}</p>`;
   if (!(await joinWithInvite(context, state, code)) && client.currentSession()) {
     // Refused (the reason is in the toast): show the signed-in invite page with its Join button.
+    void showRoute(parseRoute(window.location.pathname));
+  }
+}
+
+/** Signed in from a linking code with an existing account: link in one go and land on the Event. */
+async function linkAfterSignIn(session: Session, code: string): Promise<void> {
+  startShell(session);
+  shell!.content.innerHTML = `<p class="loading">${t("app.loading")}</p>`;
+  if (!(await linkAccount(context, code)) && client.currentSession()) {
+    // Refused (the reason is in the toast): show the signed-in link page.
     void showRoute(parseRoute(window.location.pathname));
   }
 }
@@ -123,6 +151,15 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "profile":
         await renderProfileScreen(screen, context);
+        break;
+      case "link":
+        await renderLinkScreen(screen, context, next.code);
+        break;
+      case "event-day":
+        await renderEventDayScreen(screen, context, next.eventId);
+        break;
+      case "my-code":
+        await renderMyCodeScreen(screen, context, next.eventId);
         break;
       case "live-tournament":
         cleanup = await renderLiveTournamentScreen(screen, context, next.tournamentId);

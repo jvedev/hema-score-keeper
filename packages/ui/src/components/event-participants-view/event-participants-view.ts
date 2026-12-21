@@ -10,6 +10,8 @@ import type {
 import { BaseComponent } from "../base-component/base-component.js";
 import { t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
+import "../invite-share/invite-share.js";
+import { participantLinkUrl, participantsCsv, participantsCsvFileName } from "./participants-csv.js";
 
 const PREFERENCE_ROLES: readonly ParticipantPreferenceRole[] = ["JUDGE", "JURY", "TABLE", "OTHER"];
 const SKILL_NAMES: readonly ParticipantSkillName[] = ["JUDGE", "JURY"];
@@ -60,7 +62,7 @@ export type ParticipantChanges = {
   assessedSkills?: Array<{ skillName: ParticipantSkillName; skillLevel: number | null }>;
 };
 
-type ParticipantDialog = { kind: "withdraw" | "undo" | "delete"; id: string };
+type ParticipantDialog = { kind: "withdraw" | "undo" | "delete" | "link"; id: string };
 type AssessedField = "assessedJudge" | "assessedJury";
 
 interface AddDraft {
@@ -142,12 +144,15 @@ export function matchesFilter(participant: ApiEventParticipant, filter: Particip
 /**
  * The Event's participants: status, tournaments, volunteering, role preferences and judge/jury skills, with an add
  * form and the withdraw dialog. It saves nothing itself; the host listens to `participant-add`, `participant-update`,
- * `participant-withdraw` and `participant-delete`, then sets `data` again or `error` with the refusal.
+ * `participant-withdraw`, `participant-delete` and `participant-new-link`, then sets `data` again or `error` with the
+ * refusal. Event admins also get each person's single-use linking link (dialog with link and QR) and a CSV export; set
+ * `linkBase` to the participant app's address, links are `<linkBase>/link/<code>`.
  */
 export class EventParticipantsView extends BaseComponent {
   #data: EventParticipantsData | null = null;
   #people: ParticipantCandidate[] = [];
   #clubs = new Map<string, string>();
+  #linkBase = "";
   #filter: ParticipantFilter = "all";
   #error: string | null = null;
   #loading = false;
@@ -185,6 +190,16 @@ export class EventParticipantsView extends BaseComponent {
   /** Club names by id, for the club column. */
   set clubs(value: ReadonlyArray<{ id: string; name: string }>) {
     this.#clubs = new Map(value.map((club) => [club.id, club.name]));
+    this.renderView();
+  }
+
+  /** The participant app's address; a person's link is `<linkBase>/link/<code>`. */
+  get linkBase(): string {
+    return this.#linkBase;
+  }
+
+  set linkBase(value: string) {
+    this.#linkBase = value;
     this.renderView();
   }
 
@@ -279,6 +294,12 @@ export class EventParticipantsView extends BaseComponent {
       case "undo-withdraw":
         if (id) this.#openDialog({ kind: "undo", id });
         return;
+      case "show-link":
+        if (id) this.#openDialog({ kind: "link", id });
+        return;
+      case "export-csv":
+        this.#exportCsv();
+        return;
       case "show-add":
         this.#addMode = "single";
         this.renderView();
@@ -300,6 +321,9 @@ export class EventParticipantsView extends BaseComponent {
       this.renderView();
     } else if (button.classList.contains("withdraw-confirm") && this.#dialog?.kind === "withdraw") {
       this.#closeDialogAndEmit("participant-withdraw", { id: this.#dialog.id });
+    } else if (button.classList.contains("new-link-confirm") && this.#dialog?.kind === "link") {
+      // The dialog stays open: the next `data` shows the new link.
+      this.#emit("participant-new-link", { id: this.#dialog.id });
     } else if (button.classList.contains("delete-confirm") && this.#dialog?.kind === "delete") {
       this.#closeDialogAndEmit("participant-delete", { id: this.#dialog.id });
     } else if (button.classList.contains("undo-confirm") && this.#dialog?.kind === "undo") {
@@ -321,6 +345,34 @@ export class EventParticipantsView extends BaseComponent {
     this.#dialog = null;
     this.renderView();
     this.#emit(name, detail);
+  }
+
+  /** Downloads the participants (all, withdrawn included) as `<event-name>-participants.csv`. */
+  #exportCsv(): void {
+    const data = this.#data;
+    if (!data) return;
+    const csv = participantsCsv(data.participants, {
+      linkBase: this.#linkBase,
+      clubs: this.#clubs,
+      labels: {
+        name: t("participants.csv.name"),
+        username: t("participants.csv.username"),
+        club: t("participants.csv.club"),
+        status: t("participants.csv.status"),
+        link: t("participants.csv.link"),
+        statusLabel: (status) => t(`participants.status.${status}`),
+      },
+    });
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = participantsCsvFileName(data.event.eventName);
+    anchor.hidden = true;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    // Give the browser time to start the download before the address is freed.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   /** Keeps what was typed in the add form, so a re-render (another row saved) does not lose it. */
@@ -406,6 +458,7 @@ export class EventParticipantsView extends BaseComponent {
             <p class="participants-event">${escapeHtml(data.event.eventName)}</p>
           </div>
           <div class="header-actions">
+            <button type="button" class="btn-secondary-action" data-action="export-csv"${data.participants.length === 0 ? " disabled" : ""}>${escapeHtml(t("participants.csv.export"))}</button>
             <button type="button" class="btn-secondary-action" data-action="show-bulk"${this.#addMode === "bulk" ? " disabled" : ""}>${escapeHtml(t("participants.addBulk"))}</button>
             <button type="button" class="btn-primary-action" data-action="show-add"${this.#addMode === "single" ? " disabled" : ""}>+ ${escapeHtml(t("participants.add"))}</button>
           </div>
@@ -487,6 +540,7 @@ export class EventParticipantsView extends BaseComponent {
         ${SKILL_NAMES.map((skillName) => this.#renderSkill(name, skillName, participant.skills[skillName])).join("")}
         ${canChangeStatus ? `
           <td class="participant-actions">
+            ${participant.linkCode ? `<button type="button" class="btn-secondary-action" data-action="show-link" aria-label="${escapeHtml(t("participants.link.buttonLabel", { name }))}">${escapeHtml(t("participants.link.button"))}</button>` : ""}
             ${withdrawn
               ? `<button type="button" class="btn-secondary-action" data-action="undo-withdraw">${escapeHtml(t("participants.undoWithdraw"))}</button>`
               : `<button type="button" class="btn-secondary-action btn-warning" data-action="withdraw">${escapeHtml(t("participants.withdraw"))}</button>`}
@@ -647,6 +701,9 @@ export class EventParticipantsView extends BaseComponent {
           </div>
         `;
         break;
+      case "link":
+        body = this.#renderLinkDialog(participant, name);
+        break;
       case "delete":
         body = `
           <div class="modal delete-dialog" role="dialog" aria-modal="true" aria-labelledby="participant-dialog-title">
@@ -658,6 +715,27 @@ export class EventParticipantsView extends BaseComponent {
         break;
     }
     return `<div class="modal-backdrop">${body}</div>`;
+  }
+
+  /** The person's linking link with copy button and QR, whether it was used, and New link. */
+  #renderLinkDialog(participant: ApiEventParticipant, name: string): string {
+    const link = participantLinkUrl(this.#linkBase, participant.linkCode);
+    const status = participant.linkedAt
+      ? t("participants.link.linkedOn", { date: day(participant.linkedAt) })
+      : t("participants.link.notLinked");
+    return `
+      <div class="modal link-dialog" role="dialog" aria-modal="true" aria-labelledby="participant-dialog-title">
+        <h3 id="participant-dialog-title">${escapeHtml(t("participants.link.title", { name }))}</h3>
+        <p>${escapeHtml(t("participants.link.intro"))}</p>
+        <p class="link-status${participant.linkedAt ? " is-linked" : ""}">${escapeHtml(status)}</p>
+        <invite-share link="${escapeHtml(link)}" heading="${escapeHtml(t("participants.link.heading"))}"></invite-share>
+        <p class="hint">${escapeHtml(t("participants.link.newLinkHint"))}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary-action new-link-confirm">${escapeHtml(t("participants.link.newLink"))}</button>
+          <button type="button" class="btn-primary-action dialog-cancel">${escapeHtml(t("participants.link.close"))}</button>
+        </div>
+      </div>
+    `;
   }
 }
 

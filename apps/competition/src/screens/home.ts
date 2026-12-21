@@ -2,6 +2,7 @@ import { escapeHtml, t } from "@hema/ui";
 import type { AppContext } from "../app-context";
 import { homeBlocks, type HomeBlock } from "../mappers/home";
 import type { TodoAction } from "../todo-actions";
+import { eventDayHomeBlock } from "./event-day";
 
 const TODO_EVENTS = [
   ["todo-approve", "approve"],
@@ -61,11 +62,21 @@ const RENDERERS: Renderers = {
   },
 };
 
-/** Home: the blocks the app chose (to-do when there is any, then my competitions). */
+/** Home: the Event-day block (if any), then the blocks the app chose (to-do when there is any, then my competitions). */
 export async function renderHomeScreen(container: HTMLElement, context: AppContext): Promise<void> {
-  const [home, tournaments] = await Promise.all([context.client.home(), context.client.liveTournaments()]);
+  const [home, tournaments, events] = await Promise.all([
+    context.client.home(),
+    context.client.liveTournaments(),
+    // The Event-day block is extra: Home still works when it can't load.
+    context.client.eventDay().catch(() => []),
+  ]);
   const name = context.client.currentSession()?.user.name ?? "";
   container.innerHTML = `<div><p class="eyebrow">${escapeHtml(t("app.signedInAs", { name }))}</p><h1>${t("app.home")}</h1></div>`;
+  // Today's Events first: on the day that is what matters (decision 8).
+  const eventDay = eventDayHomeBlock(events, context);
+  if (eventDay) {
+    container.append(eventDay);
+  }
   for (const block of homeBlocks(home, context.homeBlocks)) {
     const render = RENDERERS[block.kind] as (block: HomeBlock, context: AppContext) => HTMLElement;
     container.append(render(block, context));

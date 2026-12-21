@@ -12,7 +12,13 @@ export type Route =
   | { name: "bout"; competitionId: string; boutId: string }
   | { name: "profile" }
   | { name: "live-tournament"; tournamentId: string }
-  | { name: "join"; code: string };
+  | { name: "join"; code: string }
+  /** A participant linking code (`<app>/link/<code>`): choose a password or link an existing account. */
+  | { name: "link"; code: string }
+  /** The Event-day page: a section per role the person has in the Event. */
+  | { name: "event-day"; eventId: string }
+  /** The person's own QR code for the desk. */
+  | { name: "my-code"; eventId: string };
 
 /** The main tabs (sidebar on a laptop, bottom tabs on a phone). */
 export type NavItem = "home" | "competitions" | "profile";
@@ -27,6 +33,9 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   profile: "profile",
   "live-tournament": "home",
   join: "competitions",
+  link: "home",
+  "event-day": "home",
+  "my-code": "home",
 };
 
 /** The tab a page belongs to. */
@@ -54,6 +63,15 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
   }
   if (first === "join" && id && parts.length === 2) {
     return { name: "join", code: id };
+  }
+  if (first === "link" && id && parts.length === 2) {
+    return { name: "link", code: id };
+  }
+  if (first === "events" && id && parts.length === 2) {
+    return { name: "event-day", eventId: id };
+  }
+  if (first === "events" && id && second === "my-code" && parts.length === 3) {
+    return { name: "my-code", eventId: id };
   }
   if (first === "tournaments" && id && parts.length === 2) {
     return { name: "live-tournament", tournamentId: id };
@@ -103,6 +121,12 @@ function relativePath(route: Route): string {
       return `tournaments/${e(route.tournamentId)}`;
     case "join":
       return `join/${e(route.code)}`;
+    case "link":
+      return `link/${e(route.code)}`;
+    case "event-day":
+      return `events/${e(route.eventId)}`;
+    case "my-code":
+      return `events/${e(route.eventId)}/my-code`;
   }
 }
 

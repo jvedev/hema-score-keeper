@@ -752,6 +752,9 @@ export class EventOverviewView extends BaseComponent {
             <button type="button" class="planning-link-btn participants-link-btn">
               ${t("events.participantsLink")}
             </button>
+            <button type="button" class="planning-link-btn roles-link-btn">
+              ${t("eventRoles.navLink")}
+            </button>
           </div>
         </header>
         ${this.#lifecycle.error ? `<p class="transition-error" role="alert">${escapeHtml(this.#lifecycle.error)}</p>` : ""}
@@ -979,7 +982,12 @@ export class EventOverviewView extends BaseComponent {
       this.dispatchEvent(new CustomEvent("participants-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
     });
 
-    const planningBtn = this.root.querySelector<HTMLButtonElement>(".planning-link-btn:not(.participants-link-btn)");
+    this.root.querySelector<HTMLButtonElement>(".roles-link-btn")?.addEventListener("click", () => {
+      if (!this.#event) return;
+      this.dispatchEvent(new CustomEvent("roles-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
+    });
+
+    const planningBtn = this.root.querySelector<HTMLButtonElement>(".planning-link-btn:not(.participants-link-btn):not(.roles-link-btn)");
     planningBtn?.addEventListener("click", () => {
       if (!this.#event) return;
       this.dispatchEvent(

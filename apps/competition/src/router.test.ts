@@ -13,6 +13,9 @@ const cases: Array<[string, Route]> = [
   ["/hema-score-keeper/competition/profile", { name: "profile" }],
   ["/hema-score-keeper/competition/tournaments/t1", { name: "live-tournament", tournamentId: "t1" }],
   ["/hema-score-keeper/competition/join/AbC123", { name: "join", code: "AbC123" }],
+  ["/hema-score-keeper/competition/link/Xy_-9z", { name: "link", code: "Xy_-9z" }],
+  ["/hema-score-keeper/competition/events/e1", { name: "event-day", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/my-code", { name: "my-code", eventId: "e1" }],
 ];
 
 describe("router", () => {
@@ -50,6 +53,9 @@ describe("router", () => {
     expect(parseRoute("/hema-score-keeper/competition/competitions/c1/fighters", BASE)).toEqual({ name: "home" });
     expect(parseRoute("/hema-score-keeper/competition/competitions/c1/bouts/b1/extra", BASE)).toEqual({ name: "home" });
     expect(parseRoute("/somewhere-else/join/abc", BASE)).toEqual({ name: "home" });
+    expect(parseRoute("/hema-score-keeper/competition/link", BASE)).toEqual({ name: "home" });
+    expect(parseRoute("/hema-score-keeper/competition/events", BASE)).toEqual({ name: "home" });
+    expect(parseRoute("/hema-score-keeper/competition/events/e1/other", BASE)).toEqual({ name: "home" });
   });
 
   it("survives a broken escape", () => {
@@ -67,5 +73,8 @@ describe("navItemFor", () => {
     expect(navItemFor({ name: "bout", competitionId: "c1", boutId: "b1" })).toBe("competitions");
     expect(navItemFor({ name: "join", code: "abc" })).toBe("competitions");
     expect(navItemFor({ name: "profile" })).toBe("profile");
+    expect(navItemFor({ name: "link", code: "abc" })).toBe("home");
+    expect(navItemFor({ name: "event-day", eventId: "e1" })).toBe("home");
+    expect(navItemFor({ name: "my-code", eventId: "e1" })).toBe("home");
   });
 });

@@ -190,6 +190,15 @@ describe("event-overview-view", () => {
     expect(participantsEventId).toBe("evt-1");
   });
 
+  it("fires roles-requested (and not planning-requested) when clicking the roles button", () => {
+    const fired: string[] = [];
+    view.addEventListener("roles-requested", (e: any) => fired.push(`roles:${e.detail.eventId}`));
+    view.addEventListener("planning-requested", () => fired.push("planning"));
+
+    $(".roles-link-btn")!.click();
+    expect(fired).toEqual(["roles:evt-1"]);
+  });
+
   it("explains the participant refusals in both languages", () => {
     const refusal = (reason: string) => new ApiError("raw server text", 409, undefined, { error: "raw server text", reason });
     expect(refusalMessage(refusal("WITHDRAWAL_APPLIED"))).toBe("The withdrawal has already changed matches, so it can no longer be undone.");

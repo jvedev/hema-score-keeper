@@ -1,5 +1,6 @@
 import css from "./event-planner-view.css?raw";
 import { BaseComponent } from "../base-component/base-component.js";
+import { t } from "../../i18n/i18n.js";
 import "../event-editor-view/event-editor-view.js";
 import {
   createApiClient,
@@ -713,7 +714,7 @@ export class EventPlannerView extends BaseComponent {
                 <label>Judge <input type="number" min="0" max="10" value="${this.#autoJudgeCount}" data-auto-count="judge"></label>
                 <label>Jury <input type="number" min="0" max="10" value="${this.#autoJuryCount}" data-auto-count="jury"></label>
                 <label>Table <input type="number" min="0" max="10" value="${this.#autoTableCount}" data-auto-count="table"></label>
-                <label>Facilitator <input type="number" min="0" max="10" value="${this.#autoFacilitatorCount}" data-auto-count="facilitator"></label>
+                <label>${escapeHtml(t("eventRoles.ringmaster"))} <input type="number" min="0" max="10" value="${this.#autoFacilitatorCount}" data-auto-count="facilitator"></label>
               </div>
               <button type="button" class="random-assign-button" data-click-action="auto-assign-volunteers" ${this.#assigningVolunteers || this.#loading ? "disabled" : ""}>
                 ${this.#assigningVolunteers ? "Assigning volunteers..." : "Auto-assign volunteers"}
@@ -924,7 +925,7 @@ export class EventPlannerView extends BaseComponent {
           <option value="JUDGE"${this.#volunteerSkillFilter === "JUDGE" ? " selected" : ""}>Judge</option>
           <option value="JURY"${this.#volunteerSkillFilter === "JURY" ? " selected" : ""}>Jury</option>
           <option value="TABLE"${this.#volunteerSkillFilter === "TABLE" ? " selected" : ""}>Table</option>
-          <option value="FACILITATOR"${this.#volunteerSkillFilter === "FACILITATOR" ? " selected" : ""}>Facilitator</option>
+          <option value="FACILITATOR"${this.#volunteerSkillFilter === "FACILITATOR" ? " selected" : ""}>${escapeHtml(t("eventRoles.ringmaster"))}</option>
         </select>
       </label>
     `;

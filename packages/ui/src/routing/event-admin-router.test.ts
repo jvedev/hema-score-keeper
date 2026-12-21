@@ -152,6 +152,12 @@ describe("event-admin-router", () => {
       expect(parseEventAdminRoute("/event-admin/events/e%201/participants", "/event-admin/")).toEqual({ kind: "event-participants", eventId: "e 1" });
     });
 
+    it("round-trips the event roles page", () => {
+      expect(parseEventAdminRoute("/events/e1/roles")).toEqual({ kind: "event-roles", eventId: "e1" });
+      expect(formatEventAdminRoute({ kind: "event-roles", eventId: "e1" })).toBe("/events/e1/roles");
+      expect(parseEventAdminRoute("/event-admin/events/e%201/roles", "/event-admin/")).toEqual({ kind: "event-roles", eventId: "e 1" });
+    });
+
     it("formats event-planning", () => {
       expect(
         formatEventAdminRoute({ kind: "event-planning", eventId: "evt-1" }),

@@ -15,6 +15,7 @@ export type EventAdminRoute =
   | { kind: "event-rulesets"; eventId: string }
   | { kind: "event-displays"; eventId: string }
   | { kind: "event-participants"; eventId: string }
+  | { kind: "event-roles"; eventId: string }
   | { kind: "not-found"; path: string };
 
 export function parseEventAdminRoute(pathname: string, baseUrl?: string): EventAdminRoute {
@@ -45,6 +46,10 @@ export function parseEventAdminRoute(pathname: string, baseUrl?: string): EventA
 
   if (parts.length === 3 && parts[0] === "events" && parts[1] && parts[2] === "participants") {
     return { kind: "event-participants", eventId: parts[1] };
+  }
+
+  if (parts.length === 3 && parts[0] === "events" && parts[1] && parts[2] === "roles") {
+    return { kind: "event-roles", eventId: parts[1] };
   }
 
   if (parts.length === 3 && parts[0] === "events" && parts[1] && parts[2] === "planning") {
@@ -107,6 +112,9 @@ export function formatEventAdminRoute(route: EventAdminRoute, baseUrl?: string):
       break;
     case "event-participants":
       relativePath = `/events/${encodeURIComponent(route.eventId)}/participants`;
+      break;
+    case "event-roles":
+      relativePath = `/events/${encodeURIComponent(route.eventId)}/roles`;
       break;
     case "not-found":
       relativePath = route.path;

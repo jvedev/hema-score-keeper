@@ -10,4 +10,6 @@ interface ImportMetaEnv {
   readonly VITE_SCORE_KEEPER_URL?: string;
   /** The display app's address when it runs on its own dev server (default: this site's /display). */
   readonly VITE_DISPLAY_URL?: string;
+  /** The participant app's address (linking links are `<url>/link/<code>`); default: its dev server or this site. */
+  readonly VITE_PARTICIPANT_APP_URL?: string;
 }

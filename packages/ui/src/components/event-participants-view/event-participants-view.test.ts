@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEvent, ApiEventParticipant, ApiParticipantSkill } from "@hema/event-admin-api";
 import { setLocale } from "../../i18n/i18n.js";
 import "./event-participants-view.js";
@@ -47,11 +47,14 @@ function participant(overrides: Partial<ApiEventParticipant> & { id: string; nam
 }
 
 const participants: ApiEventParticipant[] = [
-  participant({ id: "p1", name: "Anna", entries: [{ id: "e1", tournamentId: "trn-1", seed: null }] }),
+  participant({ id: "p1", name: "Anna", entries: [{ id: "e1", tournamentId: "trn-1", seed: null }], linkCode: "code-anna", linkedAt: null, hasAccount: false }),
   participant({
     id: "p2",
     name: "Bram",
     isVolunteer: true,
+    linkCode: "code-bram",
+    linkedAt: "2026-12-18T09:30:00.000Z",
+    hasAccount: true,
     preferences: { JUDGE: true, JURY: false, TABLE: true, OTHER: false },
     skills: {
       JUDGE: {
@@ -297,5 +300,59 @@ describe("event-participants-view", () => {
     expect(adds[1]).toMatchObject({ preferences: { JURY: true }, assessedSkills: [{ skillName: "JURY", skillLevel: 3 }] });
     view.data = { event, participants, canChangeStatus: true };
     expect($("form[data-form='bulk-add-participant']")).toBeNull();
+  });
+
+  it("opens the link dialog with the link, QR code and 'not linked yet', and asks for a new link", () => {
+    view.linkBase = "http://localhost:5173/hema-score-keeper/competition";
+    const newLinks = collect("participant-new-link");
+    expect(row("p3").querySelector("button[data-action='show-link']")).toBeNull();
+    row("p1").querySelector<HTMLButtonElement>("button[data-action='show-link']")!.click();
+    const dialog = $(".link-dialog")!;
+    expect(dialog.querySelector(".link-status")!.textContent).toBe("Not linked yet");
+    const share = dialog.querySelector("invite-share")!;
+    expect(share.getAttribute("link")).toBe("http://localhost:5173/hema-score-keeper/competition/link/code-anna");
+    expect(share.shadowRoot!.querySelector("svg.qr")).not.toBeNull();
+    $<HTMLButtonElement>(".new-link-confirm")!.click();
+    expect(newLinks).toEqual([{ id: "p1" }]);
+    // The dialog stays open and shows the new code once the host sets the data again.
+    view.data = {
+      event,
+      participants: participants.map((entry) => (entry.id === "p1" ? { ...entry, linkCode: "code-new" } : entry)),
+      canChangeStatus: true,
+    };
+    expect($(".link-dialog invite-share")!.getAttribute("link")).toBe("http://localhost:5173/hema-score-keeper/competition/link/code-new");
+    $<HTMLButtonElement>(".link-dialog .dialog-cancel")!.click();
+    expect($(".link-dialog")).toBeNull();
+  });
+
+  it("shows when the link was used", () => {
+    row("p2").querySelector<HTMLButtonElement>("button[data-action='show-link']")!.click();
+    expect($(".link-dialog .link-status")!.textContent).toBe("Linked on 2026-12-18");
+  });
+
+  it("downloads all participants as CSV, withdrawn included", async () => {
+    view.linkBase = "https://example.org/app";
+    view.clubs = [{ id: "c1", name: "Zwaard & Schild" }];
+    const downloads: Array<{ name: string; href: string }> = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push({ name: this.download, href: this.href });
+    });
+    try {
+      $<HTMLButtonElement>("button[data-action='export-csv']")!.click();
+    } finally {
+      click.mockRestore();
+    }
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0]!.name).toBe("HEMA-Open-2026-participants.csv");
+    const bytes = new Uint8Array(await (await fetch(downloads[0]!.href)).arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const text = new TextDecoder().decode(bytes.slice(3));
+    expect(text.split("\r\n")).toEqual([
+      '"name","username","club","status","link"',
+      '"Anna","anna","","Confirmed","https://example.org/app/link/code-anna"',
+      '"Bram","bram","","Confirmed","https://example.org/app/link/code-bram"',
+      '"Cas","cas","","Withdrawn",""',
+      "",
+    ]);
   });
 });

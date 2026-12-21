@@ -548,3 +548,119 @@ h2 {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* ---------- event day: home block, Event page, own QR, linking landing ---------- */
+.event-day-block {
+  display: grid;
+  gap: 10px;
+}
+
+.event-day-block h2 {
+  margin: 0;
+}
+
+.event-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--brass);
+  border-radius: 12px;
+  background: var(--plate);
+  text-decoration: none;
+}
+
+.event-card:hover {
+  background: var(--raised);
+}
+
+.event-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.event-card-head strong {
+  font-size: 1.05rem;
+}
+
+.role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-chips li {
+  padding: 3px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--raised);
+  font-size: 0.8rem;
+}
+
+.event-sections {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 700px) {
+  .event-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.event-section h2 {
+  margin: 0;
+}
+
+.event-section .later {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.my-code {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+}
+
+.my-code p {
+  margin: 0;
+  max-width: 34ch;
+}
+
+.qr-plate {
+  width: min(100%, 340px);
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.qr-plate svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.link-person {
+  margin: 0;
+  font-weight: 700;
+}
+
+.link-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.login-card button.have-account {
+  justify-self: start;
+}

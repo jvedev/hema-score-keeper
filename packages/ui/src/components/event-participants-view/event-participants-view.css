@@ -464,3 +464,27 @@ button:disabled {
   justify-content: flex-end;
   gap: 0.75rem;
 }
+
+/* Linking link dialog. */
+.link-dialog {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.link-dialog .link-status {
+  font-weight: 600;
+  color: var(--color-text, var(--admin-text));
+}
+
+.link-dialog .link-status.is-linked {
+  color: #15803d;
+}
+
+.link-dialog invite-share {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.participant-actions .btn-secondary-action + .btn-secondary-action {
+  margin-left: 0.35rem;
+}

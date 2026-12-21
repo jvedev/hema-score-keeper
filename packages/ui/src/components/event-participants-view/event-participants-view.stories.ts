@@ -17,6 +17,9 @@ const base = {
   skills: { JUDGE: { self: null, assessed: null, suggestion: null }, JURY: { self: null, assessed: null, suggestion: null } },
   withdrawnAt: null,
   withdrawnBy: null,
+  linkCode: "AbCdEfGh12345678",
+  linkedAt: null,
+  hasAccount: false,
 };
 
 const participants: ApiEventParticipant[] = [
@@ -65,6 +68,7 @@ const meta = {
   render: () => {
     const element = document.createElement("event-participants-view") as EventParticipantsView;
     element.clubs = [{ id: "c1", name: "Zwaard & Schild" }];
+    element.linkBase = "http://localhost:5173/hema-score-keeper/competition";
     element.data = { event, participants, canChangeStatus: true };
     return element;
   },

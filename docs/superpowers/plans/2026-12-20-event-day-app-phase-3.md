@@ -70,12 +70,12 @@
 - Participants view: per row a **Link** action opening a dialog with `<invite-share>` (link + QR), status "Linked on …" / "Not linked yet", and **New link**; header button **Export CSV** (Decision 6, pure helper with unit test).
 - New `event-roles-view` component and route `/events/:eventId/roles` (event-admin router + nav entry next to Participants): list per role, add (person, role, tournament for head referee), remove.
 - Ringmaster label (Decision 10).
-- [ ] UI tests (browser mode) for both components; event-admin typecheck.
+- [x] UI tests (browser mode) for both components; event-admin typecheck.
 
 ### Task 6: Participant app
 - Route `/link/:code` with landing (Decision 4): shows Event and person; "Choose a password" form when the person has none; "Sign in and link" (sign in first when signed out, then link); used/unknown code states.
 - `/me/event-day` on Home: Event-day block per Event (Decision 8); routes `/events/:id` (sections) and `/events/:id/my-code` (QR via `<invite-share>`-like QR rendering, large, with the person's name).
-- [ ] Mapper and router tests (vitest), typecheck.
+- [x] Mapper and router tests (vitest), typecheck.
 
 ### Task 7: Docs, database reset, browser check
 - Manual topics: participant account (linking), participants (link, CSV), new topic or section for Event roles; OpenAPI already done per task.
@@ -93,3 +93,18 @@
   - OpenAPI (`apps/backend/openapi.json`): the 7 new operations, schemas `EventRoleName`, `ApiEventRole`, `ParticipantLinkCode`, `ParticipantLink`, `ParticipantLinkClaimResponse`, `ParticipantLinkResult`, `EventDayEvent`, the new participant fields and refusal reasons.
   - Tests: new `event-roles.test.ts` (6), `participant-links.test.ts` (12), `event-day.test.ts` (4), `schema.test.ts` (+1), participant client (+3) green. Full backend suite 655/659: the 4 failures are the known ones (live-store x2, live-bouts, display-data). Typecheck clean for backend, event-admin-api, competition. Competition suite 118/118.
   - Next: Task 5 (event-admin screens).
+- 2026-12-21: Task 6 (participant app) built; not committed yet; not browser-checked (needs the database reset, Task 7).
+  - Routes `/link/:code` (`link`), `/events/:id` (`event-day`), `/events/:id/my-code` (`my-code`), all under the Home tab.
+  - `/link/:code` (`screens/link.ts`, state + refusal messages in `mappers/link.ts`): Event name/date and person. Signed out: no password yet → "Choose a password" (username prefilled, password + repeat) → claim → signed in → Event page; "I already have an account: sign in and link" → sign-in panel → link → Event page (toast says when a placeholder was merged). Person has a password → only the sign-in panel (username prefilled) and link. Signed in → "Link to my account (<name>)" plus "Not <name>? Sign out" (stays on the link). Used code → "already linked, sign in in the app" + Sign in (then Home). Unknown code → "no longer works". Each refusal reason has its own text.
+  - Home: "Event day" block first (`eventDayHomeBlock` in `screens/event-day.ts`), one card per Event from `eventDay()` with status, date/time and role chips; hidden when there are none; a failing `eventDay()` leaves Home working.
+  - `/events/:id`: section cards from the pure mapper `mappers/event-day.ts` (`eventDaySections`, `eventRoleChips`, `eventDaySummary`); only *My code* has content, all others say "Available in a later update". An Event not in `eventDay()` shows "not on your event day".
+  - `/events/:id/my-code`: large QR of `hema-ep:<participantId>` via the new `qrSvg(text, label)` in `packages/ui/src/utils/qr-svg.ts` (exported from `@hema/ui`; same drawing as `<invite-share>`, which was left unchanged).
+  - i18n: `app.eventDay.*` and `app.link.*` in en and nl. Styles appended to `apps/competition/src/styles.css`.
+  - Tests: `mappers/event-day.test.ts`, `mappers/link.test.ts`, `screens/link.test.ts` (landing states, `@hema/ui` mocked), router cases. Competition 153/153, typecheck clean; `@hema/ui` typecheck clean, i18n tests 11/11.
+  - Open: `<invite-share>` could reuse `qrSvg` (left alone to avoid clashing with parallel Task 5 work). Next: finish Task 5 if still open, then Task 7.
+- 2026-12-21: Task 5 (event-admin screens) built; not committed yet.
+  - Participants view: per row a **Link** button (only when the row has a `linkCode`, i.e. for Event admins) opens a dialog with `<invite-share>` (link `<linkBase>/link/<code>` + QR), "Linked on <date>" / "Not linked yet" and **New link** (event `participant-new-link`; `main.ts` calls `newParticipantLinkCode` and reloads; the dialog stays open and shows the new link). Header **Export CSV**: pure helper `event-participants-view/participants-csv.ts` (`participantsCsv`, `participantLinkUrl`, `participantsCsvFileName`; Decision 6) and a Blob + anchor download. New property `linkBase`; `main.ts` sets it from a new `participantAppUrl()` (`VITE_PARTICIPANT_APP_URL`, dev default `http://localhost:5173/hema-score-keeper/competition`, typed in `apps/event-admin/src/vite-env.d.ts`).
+  - New `event-roles-view` (registered in `packages/ui/src/index.ts` and `package.json` exports, story + test): roles grouped in spec order with a one-line description each (spec 3.5), head referee shows its tournament or "Whole event", add form (person from `eventRoleCandidates(participants, admins)`: non-withdrawn participants + Event admins; role; tournament select only for head referee, default "Whole event"), remove. `eventRoleRefusalMessage` turns ROLE_EXISTS / NOT_IN_EVENT into `eventRoles.refusal.*` and falls back to `refusalMessage` (EVENT_READ_ONLY etc.). Route `event-roles` (`/events/:eventId/roles`) in `event-admin-router.ts`, breadcrumb and `renderEventRoles` in `main.ts`; nav: a **Roles** button next to Participants in the event overview header (`roles-requested`). Non-admins get the roles API's refusal as the page error.
+  - Ringmaster (Decision 10): `events.officialRole.FACILITATOR` is "Ringmasters" / "Ringmeesters"; the planner's two hardcoded FACILITATOR labels use `eventRoles.ringmaster` ("Ringmaster" / "Ringmeester"). The planner's wish label `["OTHER", "Facilitator"]` (`renderVolunteerWishes`) was left as is: it labels the OTHER preference, not the FACILITATOR role — open point for the user (the participants page calls OTHER "Other").
+  - Tests: `participants-csv.test.ts` (6), participants view +3 (link dialog, linked status, CSV download), `event-roles-view.test.ts` (9), router +1, overview +1. Full UI suite 64 files / 573 tests green; typecheck clean for `@hema/ui`, `@hema/event-admin`, `@hema/competition-admin`. Not checked in a browser yet (dev database still needs the schema-12 reset; Task 7).
+  - Next: Task 6 (participant app).

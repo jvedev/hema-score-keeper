@@ -2,6 +2,7 @@ import "@hema/ui/event-planner-view";
 import "@hema/ui/events-index-view";
 import "@hema/ui/event-overview-view";
 import "@hema/ui/event-participants-view";
+import "@hema/ui/event-roles-view";
 import "@hema/ui/tournament-workspace-view";
 import "@hema/ui/ruleset-view";
 import "@hema/ui/displays-view";
@@ -16,6 +17,10 @@ import {
   t,
   type EventAdminRoute,
   type EventParticipantsView,
+  type EventRolesView,
+  type EventRoleAddDetail,
+  eventRoleCandidates,
+  eventRoleRefusalMessage,
   type ParticipantAddDetail,
   type ParticipantBulkAddDetail,
   type ParticipantChanges,
@@ -100,6 +105,9 @@ function renderRoute(): void {
       break;
     case "event-participants":
       renderEventParticipants(contentArea, route.eventId);
+      break;
+    case "event-roles":
+      renderEventRoles(contentArea, route.eventId);
       break;
     case "not-found":
       renderNotFound(contentArea, route.path);
@@ -238,6 +246,16 @@ function renderBreadcrumbs(bar: HTMLElement, route: EventAdminRoute, isDutch: bo
       <span>/</span>
       <span>${isDutch ? "Deelnemers" : "Participants"}</span>
     `;
+  } else if (route.kind === "event-roles") {
+    const eventName = activeEvent?.id === route.eventId ? activeEvent.eventName : (isDutch ? "Evenement" : "Event");
+    const eventUrl = withAppBase(`/events/${encodeURIComponent(route.eventId)}`, baseUrl);
+    bar.innerHTML = `
+      <a href="${eventsUrl}" data-route>${eventsLabel}</a>
+      <span>/</span>
+      <a href="${eventUrl}" data-route>${escapeHtml(eventName)}</a>
+      <span>/</span>
+      <span>${escapeHtml(t("eventRoles.title"))}</span>
+    `;
   } else if (route.kind === "event-rulesets") {
     const eventName = activeEvent?.id === route.eventId ? activeEvent.eventName : (isDutch ? "Evenement" : "Event");
     const eventUrl = withAppBase(`/events/${encodeURIComponent(route.eventId)}`, baseUrl);
@@ -336,6 +354,10 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
 
     view.addEventListener("participants-requested", () => {
       navigateTo({ kind: "event-participants", eventId });
+    });
+
+    view.addEventListener("roles-requested", () => {
+      navigateTo({ kind: "event-roles", eventId });
     });
 
     view.addEventListener("rulesets-requested", () => {
@@ -543,6 +565,7 @@ function renderEventRulesets(container: HTMLElement, eventId: string): void {
 function renderEventParticipants(container: HTMLElement, eventId: string): void {
   // A fresh element per visit, so its listeners always belong to this Event and this rights check.
   const activeView = document.createElement("event-participants-view") as EventParticipantsView;
+  activeView.linkBase = participantAppUrl();
   container.replaceChildren(activeView);
   let canChangeStatus = false;
 
@@ -623,6 +646,10 @@ function renderEventParticipants(container: HTMLElement, eventId: string): void 
     const { id } = (e as CustomEvent<{ id: string }>).detail;
     void run(() => api.deleteEventParticipant(id));
   });
+  activeView.addEventListener("participant-new-link", (e: Event) => {
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    void run(() => api.newParticipantLinkCode(id));
+  });
 
   activeView.loading = true;
   void Promise.all([
@@ -643,6 +670,70 @@ function renderEventParticipants(container: HTMLElement, eventId: string): void 
       activeView.loading = false;
       activeView.error = refusalMessage(err);
     });
+}
+
+/**
+ * The Event's roles page (Event admins only: the roles list itself is refused to others). Candidates are the Event's
+ * participants that have not withdrawn and its Event admins.
+ */
+function renderEventRoles(container: HTMLElement, eventId: string): void {
+  // A fresh element per visit, so its listeners always belong to this Event.
+  const activeView = document.createElement("event-roles-view") as EventRolesView;
+  container.replaceChildren(activeView);
+
+  const reload = async (): Promise<void> => {
+    const [event, roles, participants, admins] = await Promise.all([
+      api.getEvent(eventId),
+      api.eventRoles(eventId),
+      api.listEventParticipants(eventId),
+      api.eventAdmins(eventId),
+    ]);
+    activeEvent = event;
+    activeView.data = { event, roles, candidates: eventRoleCandidates(participants, admins), canEdit: true };
+  };
+
+  /** Runs one change and shows the new list, or the refusal in words. */
+  const run = async (work: () => Promise<unknown>): Promise<void> => {
+    activeView.error = null;
+    try {
+      await work();
+      await reload();
+    } catch (err) {
+      activeView.error = eventRoleRefusalMessage(err);
+    }
+  };
+
+  activeView.addEventListener("event-role-add", (e: Event) => {
+    const detail = (e as CustomEvent<EventRoleAddDetail>).detail;
+    void run(() => api.addEventRole(eventId, detail));
+  });
+  activeView.addEventListener("event-role-remove", (e: Event) => {
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    void run(() => api.removeEventRole(id));
+  });
+
+  activeView.loading = true;
+  void reload()
+    .then(() => {
+      activeView.loading = false;
+      const session = api.currentSession();
+      if (session) renderShell(session, { kind: "event-roles", eventId });
+    })
+    .catch((err) => {
+      activeView.loading = false;
+      activeView.error = eventRoleRefusalMessage(err);
+    });
+}
+
+/**
+ * Where the participant app lives: linking links are `<url>/link/<code>`. Set VITE_PARTICIPANT_APP_URL to override;
+ * as `participantAppUrl()` in the competition admin.
+ */
+function participantAppUrl(): string {
+  const configured = import.meta.env.VITE_PARTICIPANT_APP_URL;
+  if (typeof configured === "string" && configured !== "") return configured;
+  // Dev: the participant app's dev server (port 5173). Otherwise the same site, where the apps are published side by side.
+  return import.meta.env.DEV ? "http://localhost:5173/hema-score-keeper/competition" : `${window.location.origin}/hema-score-keeper/competition`;
 }
 
 /** Where screens open: the display app on this site, or `VITE_DISPLAY_URL` (a separate dev server). */
