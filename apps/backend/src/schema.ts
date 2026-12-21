@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -28,6 +28,7 @@ export const BACKEND_TABLES = [
   "Tournament",
   "TournamentAdmin",
   "EventParticipant",
+  "EventRole",
   "EventSkillAssessment",
   "Entry",
   "Stage",
@@ -270,10 +271,32 @@ CREATE TABLE "EventParticipant" (
   "otherVolunteer" INTEGER NOT NULL DEFAULT 0,
   "createdAt" TEXT NOT NULL,
   "withdrawnAt" TEXT,
-  "withdrawnByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL
+  "withdrawnByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  -- Single-use linking code (spec 2026-12-08 section 3.5c): ties an account to this person. Kept in plain text so
+  -- the admin can copy the link at any time; "used" once linkedAt is set. A new code clears linkedAt.
+  "linkCode" TEXT NOT NULL UNIQUE,
+  "linkCodeCreatedAt" TEXT NOT NULL,
+  "linkedAt" TEXT
 );
 CREATE UNIQUE INDEX "EventParticipant_eventId_userId_key" ON "EventParticipant" ("eventId", "userId");
 CREATE INDEX "EventParticipant_userId_idx" ON "EventParticipant" ("userId");
+
+-- Per-Event roles on the day (spec 2026-12-08 section 3.5). Event admins stay in EventAdmin, tournament admins in
+-- TournamentAdmin. Only HEAD_REFEREE may name a tournament; NULL means the whole Event.
+CREATE TABLE "EventRole" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "role" TEXT NOT NULL CHECK ("role" IN ('HEAD_REFEREE', 'VOLUNTEER_COORDINATOR', 'DIRECTOR', 'CHECK_IN_DESK', 'GEAR_CHECKER')),
+  "tournamentId" TEXT REFERENCES "Tournament" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "addedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "createdAt" TEXT NOT NULL,
+  CHECK ("tournamentId" IS NULL OR "role" = 'HEAD_REFEREE')
+);
+CREATE UNIQUE INDEX "EventRole_eventId_userId_role_key" ON "EventRole" ("eventId", "userId", "role") WHERE "tournamentId" IS NULL;
+CREATE UNIQUE INDEX "EventRole_eventId_userId_role_tournamentId_key" ON "EventRole" ("eventId", "userId", "role", "tournamentId") WHERE "tournamentId" IS NOT NULL;
+CREATE INDEX "EventRole_userId_idx" ON "EventRole" ("userId");
+CREATE INDEX "EventRole_tournamentId_idx" ON "EventRole" ("tournamentId");
 
 -- An Event admin's assessment of a participant's judge or jury skill in this Event (spec 2026-12-08 section 3.7).
 -- Seen only by admins of this Event (and, as a suggestion, by admins of the person's other Events).

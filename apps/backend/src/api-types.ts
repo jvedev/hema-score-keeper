@@ -140,6 +140,22 @@ export interface ApiSelfAssessedSkill {
 
 export type ParticipantPreferenceRole = "JUDGE" | "JURY" | "TABLE" | "OTHER";
 
+/** A per-Event role on the day (spec 2026-12-08 section 3.5). Event admins are listed in EventAdmin, not here. */
+export type EventRoleName = "HEAD_REFEREE" | "VOLUNTEER_COORDINATOR" | "DIRECTOR" | "CHECK_IN_DESK" | "GEAR_CHECKER";
+
+export const EVENT_ROLE_NAMES: readonly EventRoleName[] = ["HEAD_REFEREE", "VOLUNTEER_COORDINATOR", "DIRECTOR", "CHECK_IN_DESK", "GEAR_CHECKER"];
+
+/** One role of a person in an Event; `tournament` is set only for a head referee of one tournament. */
+export interface ApiEventRole {
+  id: string;
+  eventId: string;
+  role: EventRoleName;
+  user: { id: string; name: string; username: string };
+  tournament: { id: string; name: string } | null;
+  addedBy: { id: string; name: string } | null;
+  createdAt: string;
+}
+
 /** A person taking part in an Event: their status, Event-level volunteering and preferences, and tournament entries. */
 export interface ApiEventParticipant {
   id: string;
@@ -153,6 +169,12 @@ export interface ApiEventParticipant {
   skills: ApiParticipantSkills;
   withdrawnAt: string | null;
   withdrawnBy: { id: string; name: string } | null;
+  /** Single-use linking code (spec 3.5c); only Event admins get it, null for other callers. */
+  linkCode: string | null;
+  /** When the link was used; null when not linked yet or the caller is not an Event admin. */
+  linkedAt: string | null;
+  /** Whether the person has a password; null when the caller is not an Event admin. */
+  hasAccount: boolean | null;
 }
 
 export interface ApiParticipant {

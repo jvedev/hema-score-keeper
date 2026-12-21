@@ -69,9 +69,14 @@ export function seedDatabase(database, backendTables) {
   const insertTournament = database.prepare(
     'INSERT INTO Tournament (id, eventId, name, rulesetId, currentStageId, "order", color) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
-  const insertEventParticipant = database.prepare(
-    "INSERT INTO EventParticipant (id, eventId, userId, status, isVolunteer, judgeVolunteer, juryVolunteer, tableVolunteer, otherVolunteer, createdAt) VALUES (?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?)",
+  const insertEventParticipantRow = database.prepare(
+    "INSERT INTO EventParticipant (id, eventId, userId, status, isVolunteer, judgeVolunteer, juryVolunteer, tableVolunteer, otherVolunteer, createdAt, linkCode, linkCodeCreatedAt) VALUES (?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?, ?, ?)",
   );
+  // Every event participant gets a single-use linking code (spec 2026-12-08 section 3.5c), as the backend gives one.
+  const insertEventParticipant = {
+    run: (id, eventId, userId, isVolunteer, judge, jury, table, other, createdAt) =>
+      insertEventParticipantRow.run(id, eventId, userId, isVolunteer, judge, jury, table, other, createdAt, crypto.randomBytes(12).toString("base64url"), createdAt),
+  };
   const insertEventSkillAssessment = database.prepare(
     "INSERT INTO EventSkillAssessment (id, eventParticipantId, skillName, skillLevel, assessedByUserId, assessedAt) VALUES (?, ?, ?, ?, ?, ?)",
   );

@@ -47,24 +47,24 @@
 ### Task 1: Schema (EventRole, linking code columns)
 - Modify `apps/backend/src/schema.ts`, `src/db.ts`, `test/schema.test.ts`.
 - `EventRole` table with indexes; `EventParticipant.linkCode TEXT UNIQUE`, `linkCodeCreatedAt TEXT`, `linkedAt TEXT`; `SCHEMA_VERSION = 12`.
-- [ ] Tests green (`schema.test.ts`), typecheck clean.
+- [x] Tests green (`schema.test.ts`), typecheck clean.
 
 ### Task 2: Backend roles
 - New `apps/backend/src/events/event-roles.ts`: routes `GET /api/v1/events/:id/roles`, `POST /api/v1/events/:id/roles` `{userId, role, tournamentId?}`, `DELETE /api/v1/event-roles/:roleId`; Event admin only; validation (tournament belongs to Event, only HEAD_REFEREE has a tournament, user is participant or admin of the Event; duplicate → 409 `ROLE_EXISTS`).
 - Helper `loadEventRoles(db, eventId, userId)` and `hasEventRole(db, eventId, userId, roles, tournamentId?)` for later phases (head referee with NULL tournament covers all tournaments).
 - API client (`@hema/event-admin-api`): types `EventRoleName`, `ApiEventRole`, methods `eventRoles`, `addEventRole`, `removeEventRole`. OpenAPI entries.
-- [ ] Backend tests `test/event-roles.test.ts` (RED → GREEN).
+- [x] Backend tests `test/event-roles.test.ts` (RED → GREEN).
 
 ### Task 3: Backend linking code
 - `ensureEventParticipant` and the POST route create a link code; `GET /events/:id/participants` returns `linkCode` and `linkedAt` to Event admins only.
 - `POST /api/v1/event-participants/:id/link-code` (Event admin): replaces the code; `linkedAt` is cleared so the new link can be used once more; the old code stops working.
 - Public `GET /api/v1/participant-links/:code`, `POST /api/v1/participant-links/:code/claim`, `POST /api/v1/participant-links/:code/link` (Decision 4), with the merge in `apps/backend/src/users/merge-placeholder.ts`.
 - API client methods + participant app client methods; OpenAPI.
-- [ ] Tests `test/participant-links.test.ts`: code on single add and on entry-created participant, admin-only visibility, new code invalidates old, claim sets password and returns a session, claim refused when the person has a password, link with same user, merge moves EventParticipant/Entry/ScheduledAssignment and deletes the placeholder, merge conflict 409 leaves everything unchanged, used code 410.
+- [x] Tests `test/participant-links.test.ts`: code on single add and on entry-created participant, admin-only visibility, new code invalidates old, claim sets password and returns a session, claim refused when the person has a password, link with same user, merge moves EventParticipant/Entry/ScheduledAssignment and deletes the placeholder, merge conflict 409 leaves everything unchanged, used code 410.
 
 ### Task 4: Backend event-day endpoint
 - `GET /api/v1/me/event-day` (Decision 7) in `apps/backend/src/events/event-day-routes.ts`; participant app client method and type.
-- [ ] Tests `test/event-day.test.ts`.
+- [x] Tests `test/event-day.test.ts`.
 
 ### Task 5: Event-admin screens
 - Participants view: per row a **Link** action opening a dialog with `<invite-share>` (link + QR), status "Linked on …" / "Not linked yet", and **New link**; header button **Export CSV** (Decision 6, pure helper with unit test).
@@ -85,3 +85,11 @@
 ## Status / next
 
 - 2026-12-20: plan written. Next: Task 1.
+- 2026-12-21: Tasks 1–4 (backend) built, test-first; not committed yet; the dev database still needs the reset (schema 12, user approval).
+  - Task 1: `schema.ts` version 12: `EventRole` table (role CHECK, tournament only for HEAD_REFEREE, two partial unique indexes so a whole-Event role (tournament NULL) is unique too); `EventParticipant.linkCode` (**NOT NULL** UNIQUE, a deviation from "TEXT UNIQUE" so every participant always has one), `linkCodeCreatedAt` NOT NULL, `linkedAt`. `db.ts`, `api-types.ts` (`EventRoleName`, `EVENT_ROLE_NAMES`, `ApiEventRole`; `ApiEventParticipant.linkCode/linkedAt/hasAccount`). Seed script gives its participants codes.
+  - Task 2: `src/events/event-roles.ts`: `GET/POST /api/v1/events/:id/roles`, `DELETE /api/v1/event-roles/:roleId` (Event admin; FINISHED/ARCHIVED → EVENT_READ_ONLY; person not a non-withdrawn participant nor Event admin → 409 `NOT_IN_EVENT`; duplicate → 409 `ROLE_EXISTS`); helpers `loadEventRoles`, `hasEventRole`. POST returns the role; GET returns `{ roles }` with user name/username, tournament name and addedBy.
+  - Task 3: code made in `ensureEventParticipant` (`src/events/link-codes.ts`, 16 base64url chars); participants list/POST/PATCH return `linkCode`, `linkedAt`, `hasAccount` to Event admins only (null otherwise). `POST /api/v1/event-participants/:id/link-code`; `src/events/participant-links.ts`: `GET /api/v1/participant-links/:code` (public; `{ eventId, eventName, eventDate, name, username, hasAccount, used }`, a used code answers 200 with `used: true`), `POST .../claim` (signed out; 409 `HAS_ACCOUNT`, 409 `USERNAME_TAKEN`; returns the login shape plus `eventId`, `eventParticipantId`), `POST .../link` (signed in; returns `{ eventId, eventName, eventParticipantId, linkedAt, merged }`; 409 `ALREADY_PARTICIPANT` / `LINKED_TO_OTHER_ACCOUNT`); 404 `LINK_NOT_FOUND`, 410 `LINK_USED`. Merge in `src/users/merge-placeholder.ts` (`pragma_foreign_key_list` over all tables). Clients: event-admin-api `eventRoles`/`addEventRole`/`removeEventRole`/`newParticipantLinkCode` (+ types; link fields optional on its `ApiEventParticipant`), participant app `participantLink`/`claimParticipantLink`/`linkParticipant`.
+  - Task 4: `src/events/event-day-routes.ts`: `GET /api/v1/me/event-day` per decision 7 (`startTime` as `HH:MM`, sorted by date); participant app `eventDay()` + `EventDayEvent` type.
+  - OpenAPI (`apps/backend/openapi.json`): the 7 new operations, schemas `EventRoleName`, `ApiEventRole`, `ParticipantLinkCode`, `ParticipantLink`, `ParticipantLinkClaimResponse`, `ParticipantLinkResult`, `EventDayEvent`, the new participant fields and refusal reasons.
+  - Tests: new `event-roles.test.ts` (6), `participant-links.test.ts` (12), `event-day.test.ts` (4), `schema.test.ts` (+1), participant client (+3) green. Full backend suite 655/659: the 4 failures are the known ones (live-store x2, live-bouts, display-data). Typecheck clean for backend, event-admin-api, competition. Competition suite 118/118.
+  - Next: Task 5 (event-admin screens).

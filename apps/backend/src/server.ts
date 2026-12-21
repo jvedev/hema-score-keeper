@@ -1,6 +1,9 @@
 import { pathToFileURL } from "node:url";
 import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireMatchNotWithdrawn, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
 import { ensureEventParticipant, registerEventParticipantRoutes, requireParticipantNotWithdrawn } from "./events/event-participants.js";
+import { registerEventRoleRoutes } from "./events/event-roles.js";
+import { registerParticipantLinkRoutes } from "./events/participant-links.js";
+import { registerEventDayRoutes } from "./events/event-day-routes.js";
 import Fastify from "fastify";
 import type { Insertable, Kysely, Updateable } from "kysely";
 import type { ApiRulesetDefinition, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
@@ -336,6 +339,9 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerEventLinkRoutes(app, database);
   registerEventLifecycleRoutes(app, database);
   registerEventParticipantRoutes(app, database);
+  registerEventRoleRoutes(app, database);
+  registerParticipantLinkRoutes(app, database);
+  registerEventDayRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);

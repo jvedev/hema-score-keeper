@@ -1,7 +1,7 @@
 import type { PairingRuleName, SeedingRuleName } from "@hema/ranking";
 import type BetterSqlite3 from "better-sqlite3";
 import { Kysely, SqliteDialect, type Generated, type Transaction } from "kysely";
-import type { EventColorPreset, RegistrationStatus, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
+import type { EventColorPreset, EventRoleName, RegistrationStatus, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
 import { DEFAULT_DATABASE_URL, openNativeDatabase, prepareNativeDatabase } from "./native-database.js";
 
 export { resolveDatabasePath } from "./native-database.js";
@@ -159,6 +159,21 @@ interface EventParticipantTable {
   createdAt: string;
   withdrawnAt: Generated<string | null>;
   withdrawnByUserId: Generated<string | null>;
+  /** Single-use linking code (spec 3.5c); used once linkedAt is set. */
+  linkCode: string;
+  linkCodeCreatedAt: string;
+  linkedAt: Generated<string | null>;
+}
+
+interface EventRoleTable {
+  id: string;
+  eventId: string;
+  userId: string;
+  role: EventRoleName;
+  /** Only for HEAD_REFEREE; null = the whole Event. */
+  tournamentId: string | null;
+  addedByUserId: string | null;
+  createdAt: string;
 }
 
 interface EventSkillAssessmentTable {
@@ -629,6 +644,7 @@ export interface BackendDatabase {
   Tournament: TournamentTable;
   TournamentAdmin: TournamentAdminTable;
   EventParticipant: EventParticipantTable;
+  EventRole: EventRoleTable;
   EventSkillAssessment: EventSkillAssessmentTable;
   Entry: EntryTable;
   Arena: ArenaTable;

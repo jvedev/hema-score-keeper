@@ -262,4 +262,36 @@ describe("ParticipantClient", () => {
     expect(new ParticipantClient("/api/v1", storage as unknown as Storage).currentSession()).toBeNull();
   });
 
+  it("reads a participant link without a login, and claims it by choosing a password", async () => {
+    const link = { eventId: "e1", eventName: "Spring Open", eventDate: null, name: "Eva", username: "eva", hasAccount: false, used: false };
+    responses.push({ status: 200, body: link }, { status: 200, body: { ...loginBody, eventId: "e1", eventParticipantId: "p1" } });
+    expect(await client.participantLink("a/b")).toEqual(link);
+    const claimed = await client.claimParticipantLink("a/b", { username: "eva.v", password: "secret" });
+    expect(calls.map((call) => [call.method, call.url, call.authorization, call.body])).toEqual([
+      ["GET", "/api/v1/participant-links/a%2Fb", null, undefined],
+      ["POST", "/api/v1/participant-links/a%2Fb/claim", null, { username: "eva.v", password: "secret" }],
+    ]);
+    expect(claimed).toEqual({ session: expect.objectContaining({ accessToken: "a1" }), eventId: "e1", eventParticipantId: "p1" });
+    expect(client.currentSession()?.user.id).toBe("u1");
+  });
+
+  it("links the signed-in account to a participant", async () => {
+    await signedIn();
+    const linked = { eventId: "e1", eventName: "Spring Open", eventParticipantId: "p1", linkedAt: "2026-12-21T10:00:00.000Z", merged: true };
+    responses.push({ status: 200, body: linked });
+    expect(await client.linkParticipant("c1")).toEqual(linked);
+    expect(calls[0]).toMatchObject({ url: "/api/v1/participant-links/c1/link", method: "POST", authorization: "Bearer a1" });
+  });
+
+  it("reads the signed-in person's event day", async () => {
+    await signedIn();
+    const event = {
+      id: "e1", name: "Spring Open", date: "2026-12-21", startTime: "09:00", status: "LIVE", venueName: "Hall",
+      participantId: "p1", fights: true, volunteers: false, isEventAdmin: false,
+      roles: [{ role: "HEAD_REFEREE", tournamentId: "t1", tournamentName: "Longsword" }],
+    };
+    responses.push({ status: 200, body: { events: [event] } });
+    expect(await client.eventDay()).toEqual([event]);
+    expect(calls[0]).toMatchObject({ url: "/api/v1/me/event-day", method: "GET", authorization: "Bearer a1" });
+  });
 });

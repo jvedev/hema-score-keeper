@@ -9803,6 +9803,265 @@
         }
       }
     },
+    "/api/v1/events/{id}/roles": {
+      "get": {
+        "operationId": "listEventRoles",
+        "tags": [
+          "Events"
+        ],
+        "summary": "List the Event's roles",
+        "description": "Requires event admin access. Sorted by role, person and tournament.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Event's roles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "roles"
+                  ],
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ApiEventRole"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addEventRole",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Give a person a role in the Event",
+        "description": "Requires event admin access. The person must be a participant who has not withdrawn, or an Event admin (409 NOT_IN_EVENT). `tournamentId` is allowed only for HEAD_REFEREE and must belong to the Event (null = the whole Event).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "userId",
+                  "role"
+                ],
+                "properties": {
+                  "userId": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "$ref": "#/components/schemas/EventRoleName"
+                  },
+                  "tournamentId": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiEventRole"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid role or tournament.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ROLE_EXISTS, NOT_IN_EVENT or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/event-roles/{roleId}": {
+      "delete": {
+        "operationId": "removeEventRole",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Remove a role",
+        "description": "Requires event admin access.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{id}/admin-candidates": {
       "get": {
         "operationId": "listEventAdminCandidates",
@@ -12642,6 +12901,297 @@
         }
       }
     },
+    "/api/v1/event-participants/{id}/link-code": {
+      "post": {
+        "operationId": "newParticipantLinkCode",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Make a new linking code",
+        "description": "Requires event admin access. Replaces the participant's single-use linking code: the old link stops working and `linkedAt` is cleared so the new link can be used once.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantLinkCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/participant-links/{code}": {
+      "get": {
+        "operationId": "getParticipantLink",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Describe a linking code",
+        "description": "Public. The Event and person behind a single-use linking code, whether the person has a password and whether the link was used.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantLink"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LINK_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/participant-links/{code}/claim": {
+      "post": {
+        "operationId": "claimParticipantLink",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Choose a password with a linking code",
+        "description": "Signed out. Only for a person without a password: sets the username (default: the current one), password and ACTIVE status, uses the link and returns a session.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantLinkClaimResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LINK_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HAS_ACCOUNT or USERNAME_TAKEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "LINK_USED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/participant-links/{code}/link": {
+      "post": {
+        "operationId": "linkParticipant",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Link the signed-in account with a linking code",
+        "description": "If the participant is the signed-in user, the link is just used. If the participant is an admin-made placeholder (no password), the placeholder is merged into the signed-in account in one transaction: every column referencing the placeholder moves to the account, its sessions, tokens, push subscriptions and self-assessed skills are dropped and the placeholder is deleted. A unique clash refuses with 409 ALREADY_PARTICIPANT and changes nothing.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Linked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantLinkResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LINK_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_PARTICIPANT or LINKED_TO_OTHER_ACCOUNT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "LINK_USED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/skills": {
       "get": {
         "operationId": "getMeSkills",
@@ -12726,6 +13276,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/event-day": {
+      "get": {
+        "operationId": "getMyEventDay",
+        "tags": [
+          "Events"
+        ],
+        "summary": "My event day",
+        "description": "The Events in status PLANNED, CHECK_IN or LIVE in which the signed-in user is a participant (not withdrawn), holds an Event role or is listed as Event admin, with what they do there.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Events.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "events"
+                  ],
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EventDayEvent"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -15227,7 +15825,7 @@
             "description": "Machine-readable refusal code, when the refusal has one."
           }
         },
-        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished, and no result can be written into such a match through POST /matches/{id}/complete), and the transition reasons on POST /events/{id}/transitions."
+        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished, and no result can be written into such a match through POST /matches/{id}/complete), and the transition reasons on POST /events/{id}/transitions. Event roles: ROLE_EXISTS (the person already has this role), NOT_IN_EVENT (only a participant who has not withdrawn, or an Event admin, can hold a role). Linking codes: LINK_NOT_FOUND (unknown or replaced code), LINK_USED (the link was used already), HAS_ACCOUNT (the person has a password already; sign in to link), USERNAME_TAKEN, ALREADY_PARTICIPANT (the signed-in account already takes part in the same event, tournament or competition), LINKED_TO_OTHER_ACCOUNT (the participant belongs to another real account)."
       },
       "ChatMemberRole": {
         "type": "string",
@@ -20187,7 +20785,10 @@
           "entries",
           "skills",
           "withdrawnAt",
-          "withdrawnBy"
+          "withdrawnBy",
+          "linkCode",
+          "linkedAt",
+          "hasAccount"
         ],
         "properties": {
           "id": {
@@ -20296,6 +20897,307 @@
               },
               "name": {
                 "type": "string"
+              }
+            }
+          },
+          "linkCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Single-use linking code (spec 3.5c); only Event admins get it, null for other callers. Link: `<participant app>/link/<code>`."
+          },
+          "linkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the link was used; null when not linked yet or the caller is not an Event admin."
+          },
+          "hasAccount": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether the person has a password; null when the caller is not an Event admin."
+          }
+        }
+      },
+      "EventRoleName": {
+        "type": "string",
+        "enum": [
+          "HEAD_REFEREE",
+          "VOLUNTEER_COORDINATOR",
+          "DIRECTOR",
+          "CHECK_IN_DESK",
+          "GEAR_CHECKER"
+        ],
+        "description": "A per-Event role on the day (spec 2026-12-08 section 3.5). Event admins are listed separately."
+      },
+      "ApiEventRole": {
+        "type": "object",
+        "required": [
+          "id",
+          "eventId",
+          "role",
+          "user",
+          "tournament",
+          "addedBy",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/EventRoleName"
+          },
+          "user": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "username"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              }
+            }
+          },
+          "tournament": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true,
+            "description": "Only for a head referee of one tournament; null = the whole Event."
+          },
+          "addedBy": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ParticipantLinkCode": {
+        "type": "object",
+        "required": [
+          "linkCode",
+          "linkCodeCreatedAt",
+          "linkedAt"
+        ],
+        "properties": {
+          "linkCode": {
+            "type": "string"
+          },
+          "linkCodeCreatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "linkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ParticipantLink": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventName",
+          "eventDate",
+          "name",
+          "username",
+          "hasAccount",
+          "used"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "eventDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "hasAccount": {
+            "type": "boolean",
+            "description": "The person has a password already."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "The link was used already."
+          }
+        }
+      },
+      "ParticipantLinkClaimResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AuthSession"
+          },
+          {
+            "type": "object",
+            "required": [
+              "eventId",
+              "eventParticipantId"
+            ],
+            "properties": {
+              "eventId": {
+                "type": "string"
+              },
+              "eventParticipantId": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "ParticipantLinkResult": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "eventName",
+          "eventParticipantId",
+          "linkedAt",
+          "merged"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "eventParticipantId": {
+            "type": "string"
+          },
+          "linkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "merged": {
+            "type": "boolean",
+            "description": "An admin-made placeholder (no password) was merged into the signed-in account."
+          }
+        }
+      },
+      "EventDayEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "date",
+          "startTime",
+          "status",
+          "venueName",
+          "participantId",
+          "fights",
+          "volunteers",
+          "isEventAdmin",
+          "roles"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "startTime": {
+            "type": "string",
+            "description": "`HH:MM`."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "CHECK_IN",
+              "LIVE"
+            ]
+          },
+          "venueName": {
+            "type": "string",
+            "nullable": true
+          },
+          "participantId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The caller's event participant (not withdrawn)."
+          },
+          "fights": {
+            "type": "boolean",
+            "description": "Has a tournament entry."
+          },
+          "volunteers": {
+            "type": "boolean"
+          },
+          "isEventAdmin": {
+            "type": "boolean",
+            "description": "Listed as Event admin; a system admin is not shown every Event."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "role",
+                "tournamentId",
+                "tournamentName"
+              ],
+              "properties": {
+                "role": {
+                  "$ref": "#/components/schemas/EventRoleName"
+                },
+                "tournamentId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "tournamentName": {
+                  "type": "string",
+                  "nullable": true
+                }
               }
             }
           }

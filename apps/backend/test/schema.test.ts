@@ -71,7 +71,28 @@ describe("baseline schema on a fresh database", () => {
 
   it("stamps the schema version", () => {
     expect(native.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(11);
+    expect(SCHEMA_VERSION).toBe(12);
+  });
+
+  it("has per-Event roles and single-use linking codes on event participants", () => {
+    const roleColumns = (native.prepare(`PRAGMA table_info("EventRole")`).all() as Array<{ name: string }>).map((column) => column.name);
+    expect(roleColumns).toEqual(["id", "eventId", "userId", "role", "tournamentId", "addedByUserId", "createdAt"]);
+    native.exec(`
+      INSERT INTO "Event" ("id", "eventName") VALUES ('e1', 'Event');
+      INSERT INTO "Tournament" ("id", "eventId", "name") VALUES ('t1', 'e1', 'Longsword');
+      INSERT INTO "User" ("id", "name", "username") VALUES ('u1', 'Person', 'person');
+      INSERT INTO "EventRole" VALUES ('r1', 'e1', 'u1', 'HEAD_REFEREE', NULL, NULL, '2026-12-20T10:00:00.000Z');
+      INSERT INTO "EventRole" VALUES ('r2', 'e1', 'u1', 'HEAD_REFEREE', 't1', NULL, '2026-12-20T10:00:00.000Z');
+    `);
+    // One role per person, Event and tournament; the whole-Event role (tournament NULL) counts as one value too.
+    const duplicate = (id: string, tournamentId: string | null) =>
+      native.prepare(`INSERT INTO "EventRole" VALUES (?, 'e1', 'u1', 'HEAD_REFEREE', ?, NULL, '2026-12-20T10:00:00.000Z')`).run(id, tournamentId);
+    expect(() => duplicate("r3", null)).toThrow(/UNIQUE/);
+    expect(() => duplicate("r4", "t1")).toThrow(/UNIQUE/);
+    expect(() => native.prepare(`INSERT INTO "EventRole" VALUES ('r5', 'e1', 'u1', 'PRESIDENT', NULL, NULL, 'x')`).run()).toThrow(/CHECK/);
+    const participantColumns = (native.prepare(`PRAGMA table_info("EventParticipant")`).all() as Array<{ name: string }>).map((column) => column.name);
+    expect(participantColumns).toEqual(expect.arrayContaining(["linkCode", "linkCodeCreatedAt", "linkedAt"]));
+    expect(uniqueKeys(native, "EventParticipant")).toContainEqual(["linkCode"]);
   });
 
   it("enables foreign keys", () => {

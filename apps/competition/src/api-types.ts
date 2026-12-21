@@ -256,3 +256,45 @@ export interface BoutView {
   voidReason: string | null;
   competitionIds: string[];
 }
+
+/** `GET /participant-links/:code` (public): the person and Event behind a single-use linking code. */
+export interface ParticipantLink {
+  eventId: string;
+  eventName: string;
+  eventDate: string | null;
+  name: string;
+  username: string;
+  /** The person has a password already: "Sign in and link" instead of "Choose a password". */
+  hasAccount: boolean;
+  /** Used already: "already linked, sign in in the app". */
+  used: boolean;
+}
+
+/** `POST /participant-links/:code/link`: the signed-in account now is this event participant. */
+export interface ParticipantLinkResult {
+  eventId: string;
+  eventName: string;
+  eventParticipantId: string;
+  linkedAt: string;
+  /** An admin-made placeholder was merged into the account. */
+  merged: boolean;
+}
+
+export type EventRoleName = "HEAD_REFEREE" | "VOLUNTEER_COORDINATOR" | "DIRECTOR" | "CHECK_IN_DESK" | "GEAR_CHECKER";
+
+/** One Event of `GET /me/event-day` (backend `events/event-day-routes.ts`). */
+export interface EventDayEvent {
+  id: string;
+  name: string;
+  date: string | null;
+  /** `HH:MM`. */
+  startTime: string;
+  status: "PLANNED" | "CHECK_IN" | "LIVE";
+  venueName: string | null;
+  participantId: string | null;
+  fights: boolean;
+  volunteers: boolean;
+  isEventAdmin: boolean;
+  /** `tournamentId`/`tournamentName` only for a head referee of one tournament. */
+  roles: Array<{ role: EventRoleName; tournamentId: string | null; tournamentName: string | null }>;
+}

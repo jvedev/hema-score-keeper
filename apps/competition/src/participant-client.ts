@@ -6,6 +6,7 @@ import type {
   Club,
   CompetitionDetail,
   CompetitionParticipant,
+  EventDayEvent,
   HistoryBout,
   InvitePreview,
   JoinableCompetition,
@@ -14,6 +15,8 @@ import type {
   LiveTournamentSummary,
   LeaveResult,
   MeHome,
+  ParticipantLink,
+  ParticipantLinkResult,
   ParticipantUser,
   SignUpInput,
   SignupResult,
@@ -59,6 +62,18 @@ export class ParticipantClient {
     return this.#api.current()!;
   }
 
+  /** Claims a linking code by choosing a password (signed out; 409 HAS_ACCOUNT when the person has one): signs in. */
+  async claimParticipantLink(
+    code: string,
+    input: { username?: string; password: string },
+  ): Promise<{ session: Session; eventId: string; eventParticipantId: string }> {
+    const response = await this.#send<AuthResponse & { eventId: string; eventParticipantId: string }>(
+      "POST", `/participant-links/${e(code)}/claim`, input, false,
+    );
+    const { eventId, eventParticipantId, ...auth } = response;
+    return { session: this.#api.store(auth), eventId, eventParticipantId };
+  }
+
   logout(): Promise<void> {
     return this.#api.logout();
   }
@@ -102,6 +117,12 @@ export class ParticipantClient {
   postChatMessage = (boutId: string, body: string) => this.#send<BoutChatMessageView>("POST", `/bouts/${e(boutId)}/chat`, { body });
   invite = (code: string) => this.#send<InvitePreview>("GET", `/invites/${e(code)}`, undefined, false);
   clubs = () => this.#send<Club[]>("GET", "/clubs", undefined, false);
+  /** The person and Event behind a linking code (public; 404 LINK_NOT_FOUND for an unknown or replaced code). */
+  participantLink = (code: string) => this.#send<ParticipantLink>("GET", `/participant-links/${e(code)}`, undefined, false);
+  /** Links the signed-in account to the code's participant (410 LINK_USED, 409 ALREADY_PARTICIPANT / LINKED_TO_OTHER_ACCOUNT). */
+  linkParticipant = (code: string) => this.#send<ParticipantLinkResult>("POST", `/participant-links/${e(code)}/link`);
+  /** The Events (planned, checking in or live) the signed-in person takes part in, with their roles there. */
+  eventDay = async () => (await this.#send<{ events: EventDayEvent[] }>("GET", "/me/event-day")).events;
 
   #send<T>(method: string, path: string, body?: unknown, authenticated = true): Promise<T> {
     return this.#api.send<T>(method, path, body, authenticated);

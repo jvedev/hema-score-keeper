@@ -6,6 +6,7 @@ import { requireUser } from "../bouts/bout-routes.js";
 import { toSqliteBoolean, type BackendDatabase, type DbExecutor } from "../db.js";
 import { ensureObject, HttpError, requireBoolean, requireString } from "../http.js";
 import { generateId } from "../read-model.js";
+import { newLinkCode } from "./link-codes.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { isEventAdmin, requireEventAdmin } from "./access.js";
 import { applyAssessedSkills, loadParticipantSkills, parseSkillLevelChanges } from "./event-skills.js";
@@ -17,7 +18,8 @@ export type EventParticipantRow = Selectable<BackendDatabase["EventParticipant"]
 
 /**
  * The person's event participant in this Event (spec 2026-12-08 section 3.6), created when missing: CONFIRMED, role
- * preferences copied from the User's defaults, and a volunteer when the Event says all fighters are volunteers.
+ * preferences copied from the User's defaults, a volunteer when the Event says all fighters are volunteers, and a
+ * fresh single-use linking code (section 3.5c).
  */
 export async function ensureEventParticipant(
   executor: DbExecutor,
@@ -56,6 +58,8 @@ export async function ensureEventParticipant(
       tableVolunteer: user.tableVolunteer,
       otherVolunteer: user.otherVolunteer,
       createdAt: now,
+      linkCode: newLinkCode(),
+      linkCodeCreatedAt: now,
     })
     .execute();
   return executor.selectFrom("EventParticipant").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
@@ -100,8 +104,16 @@ export async function requireParticipantEditor(
   throw new HttpError(403, "Event admin or admin of one of the participant's tournaments required.");
 }
 
-/** The API shape of the participants of one Event (all, or only the given ids), sorted by user name. */
-async function loadEventParticipants(executor: DbExecutor, eventId: string, onlyIds?: readonly string[]): Promise<ApiEventParticipant[]> {
+/**
+ * The API shape of the participants of one Event (all, or only the given ids), sorted by user name. The linking code,
+ * link state and account state are only filled in for an Event admin (`withLink`).
+ */
+async function loadEventParticipants(
+  executor: DbExecutor,
+  eventId: string,
+  withLink: boolean,
+  onlyIds?: readonly string[],
+): Promise<ApiEventParticipant[]> {
   if (onlyIds && onlyIds.length === 0) return [];
   let query = executor
     .selectFrom("EventParticipant")
@@ -118,6 +130,9 @@ async function loadEventParticipants(executor: DbExecutor, eventId: string, only
       "EventParticipant.tableVolunteer as tableVolunteer",
       "EventParticipant.otherVolunteer as otherVolunteer",
       "EventParticipant.withdrawnAt as withdrawnAt",
+      "EventParticipant.linkCode as linkCode",
+      "EventParticipant.linkedAt as linkedAt",
+      "User.passwordHash as passwordHash",
       "User.name as userName",
       "User.username as username",
       "User.clubId as clubId",
@@ -161,11 +176,14 @@ async function loadEventParticipants(executor: DbExecutor, eventId: string, only
     skills: skills.get(row.id)!,
     withdrawnAt: row.withdrawnAt,
     withdrawnBy: row.withdrawnById && row.withdrawnByName !== null ? { id: row.withdrawnById, name: row.withdrawnByName } : null,
+    linkCode: withLink ? row.linkCode : null,
+    linkedAt: withLink ? row.linkedAt : null,
+    hasAccount: withLink ? row.passwordHash !== null : null,
   }));
 }
 
-async function requireEventParticipantApi(executor: DbExecutor, eventId: string, id: string): Promise<ApiEventParticipant> {
-  const [participant] = await loadEventParticipants(executor, eventId, [id]);
+async function requireEventParticipantApi(executor: DbExecutor, eventId: string, id: string, withLink: boolean): Promise<ApiEventParticipant> {
+  const [participant] = await loadEventParticipants(executor, eventId, withLink, [id]);
   if (!participant) throw new HttpError(404, `Event participant "${id}" not found.`);
   return participant;
 }
@@ -191,7 +209,7 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
     const eventId = requirePathParam(request, "id");
     if (await isEventAdmin(database, eventId, user)) {
       await requireEventAdmin(database, eventId, user);
-      return loadEventParticipants(database, eventId);
+      return loadEventParticipants(database, eventId, true);
     }
     // A tournament admin sees the participants who have an entry in one of their tournaments.
     const tournaments = await database.selectFrom("Tournament").select("id").where("eventId", "=", eventId).execute();
@@ -203,7 +221,7 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
       await requireEventAdmin(database, eventId, user);
     }
     const visible = await database.selectFrom("Entry").select("eventParticipantId").where("tournamentId", "in", adminOf).execute();
-    return loadEventParticipants(database, eventId, [...new Set(visible.map((row) => row.eventParticipantId))]);
+    return loadEventParticipants(database, eventId, false, [...new Set(visible.map((row) => row.eventParticipantId))]);
   });
 
   app.post("/api/v1/events/:id/participants", async (request) => {
@@ -241,7 +259,7 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
       await applyAssessedSkills(trx, participant.id, assessedSkills, user.id, now);
       return participant.id;
     });
-    return requireEventParticipantApi(database, eventId, id);
+    return requireEventParticipantApi(database, eventId, id, true);
   });
 
   app.patch("/api/v1/event-participants/:id", async (request) => {
@@ -304,7 +322,20 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
         await syncLiveTournaments(database, tournaments.map((tournament) => tournament.id), app.now().toISOString());
       }
     }
-    return requireEventParticipantApi(database, participant.eventId, id);
+    return requireEventParticipantApi(database, participant.eventId, id, rights.isEventAdmin);
+  });
+
+  // A new single-use linking code (plan 2026-12-20 decision 3): the old link stops working, the new one can be used once.
+  app.post("/api/v1/event-participants/:id/link-code", async (request) => {
+    const user = await requireUser(request, database);
+    const id = requirePathParam(request, "id");
+    const participant = await requireParticipantRow(database, id);
+    await requireEventAdmin(database, participant.eventId, user);
+    await requireEventWritable(database, participant.eventId);
+    const linkCodeCreatedAt = app.now().toISOString();
+    const linkCode = newLinkCode();
+    await database.updateTable("EventParticipant").set({ linkCode, linkCodeCreatedAt, linkedAt: null }).where("id", "=", id).execute();
+    return { linkCode, linkCodeCreatedAt, linkedAt: null };
   });
 
   app.delete("/api/v1/event-participants/:id", async (request, reply) => {

@@ -135,6 +135,12 @@ export interface ApiEventParticipant {
   skills: ApiParticipantSkills;
   withdrawnAt: string | null;
   withdrawnBy: { id: string; name: string } | null;
+  /** Single-use linking code (spec 3.5c); only Event admins get it (null otherwise). Link: `<participant app>/link/<code>`. */
+  linkCode?: string | null;
+  /** When the link was used (null: not linked yet, or not an Event admin). */
+  linkedAt?: string | null;
+  /** Whether the person has a password (null when the caller is not an Event admin). */
+  hasAccount?: boolean | null;
 }
 
 export interface ApiStageOfficial {
@@ -295,6 +301,27 @@ export interface ApiEventAdminCandidate {
   id: string;
   name: string;
   username: string;
+}
+
+/** A per-Event role on the day (spec 2026-12-08 section 3.5). Event admins are separate (`eventAdmins`). */
+export type EventRoleName = "HEAD_REFEREE" | "VOLUNTEER_COORDINATOR" | "DIRECTOR" | "CHECK_IN_DESK" | "GEAR_CHECKER";
+
+/** One role of a person in an Event; `tournament` is set only for a head referee of one tournament (null = whole Event). */
+export interface ApiEventRole {
+  id: string;
+  eventId: string;
+  role: EventRoleName;
+  user: { id: string; name: string; username: string };
+  tournament: { id: string; name: string } | null;
+  addedBy: { id: string; name: string } | null;
+  createdAt: string;
+}
+
+/** A participant's single-use linking code after `newParticipantLinkCode`. */
+export interface ApiParticipantLinkCode {
+  linkCode: string;
+  linkCodeCreatedAt: string;
+  linkedAt: string | null;
 }
 
 export interface ApiTournament {
@@ -654,6 +681,14 @@ export interface ApiClient {
   eventAdminCandidates(id: string): Promise<ApiEventAdminCandidate[]>;
   addEventAdmin(id: string, userId: string): Promise<ApiEventAdmin[]>;
   removeEventAdmin(id: string, userId: string): Promise<void>;
+  /** The Event's roles (Event admins only), sorted by role, person and tournament. */
+  eventRoles(eventId: string): Promise<ApiEventRole[]>;
+  /**
+   * Gives a participant (not withdrawn) or Event admin a role. `tournamentId` only for HEAD_REFEREE. Refusals carry
+   * `body.reason`: 409 `ROLE_EXISTS`, 409 `NOT_IN_EVENT`.
+   */
+  addEventRole(eventId: string, body: { userId: string; role: EventRoleName; tournamentId?: string | null }): Promise<ApiEventRole>;
+  removeEventRole(roleId: string): Promise<void>;
   getEventSchedule(eventId: string): Promise<ApiEventScheduleResponse>;
   updateEventSchedule(eventId: string, body: { startTimeMinutes?: number; currentTimeSlotId?: string | null }): Promise<ApiEventSchedule>;
   createScheduleTimeSlot(
@@ -807,6 +842,8 @@ export interface ApiClient {
     },
   ): Promise<ApiEventParticipant>;
   deleteEventParticipant(id: string): Promise<void>;
+  /** Replaces the participant's linking code (Event admin): the old link stops working and the new one can be used once. */
+  newParticipantLinkCode(id: string): Promise<ApiParticipantLinkCode>;
   /** The caller's own self-assessed judge and jury levels. */
   getMySkills(): Promise<ApiSelfAssessedSkill[]>;
   /** Replaces the given self-assessed levels (null clears one) and returns the caller's levels. */
@@ -949,6 +986,11 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
       })).admins,
     removeEventAdmin: (id, userId) =>
       requestJson<void>(baseUrl, `/events/${id}/admins/${userId}`, { method: "DELETE" }),
+    eventRoles: async (eventId) =>
+      (await requestJson<{ roles: ApiEventRole[] }>(baseUrl, `/events/${encodeURIComponent(eventId)}/roles`)).roles,
+    addEventRole: (eventId, body) =>
+      requestJson<ApiEventRole>(baseUrl, `/events/${encodeURIComponent(eventId)}/roles`, { method: "POST", body }),
+    removeEventRole: (roleId) => requestJson<void>(baseUrl, `/event-roles/${encodeURIComponent(roleId)}`, { method: "DELETE" }),
     listRulesets: (eventId) => requestJson<ApiRulesetDetail[]>(baseUrl, `/events/${eventId}/rulesets`),
     getRuleset: (id) => requestJson<ApiRulesetDetail>(baseUrl, `/rulesets/${id}`),
     createRuleset: (eventId, body) =>
@@ -1075,6 +1117,8 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     updateEventParticipant: (id, body) =>
       requestJson<ApiEventParticipant>(baseUrl, `/event-participants/${encodeURIComponent(id)}`, { method: "PATCH", body }),
     deleteEventParticipant: (id) => requestJson<void>(baseUrl, `/event-participants/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    newParticipantLinkCode: (id) =>
+      requestJson<ApiParticipantLinkCode>(baseUrl, `/event-participants/${encodeURIComponent(id)}/link-code`, { method: "POST" }),
     getMySkills: () => requestJson<ApiSelfAssessedSkill[]>(baseUrl, "/me/skills"),
     setMySkills: (skills) => requestJson<ApiSelfAssessedSkill[]>(baseUrl, "/me/skills", { method: "PUT", body: skills }),
     createStage: (body) => requestJson<ApiStage>(baseUrl, "/stages", { method: "POST", body }),
