@@ -14,7 +14,7 @@ const mockEvent: ApiEvent = {
     version: 1,
     definition: null,
   },
-  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
+  allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, doorAddsAllowed: false, protectionCheckMode: "NONE", allowedActions: [],
   tournaments: [
     {
       id: "trn-1",
@@ -22,6 +22,9 @@ const mockEvent: ApiEvent = {
       name: "Open Longsword",
       order: 1,
       color: "#2563eb",
+      doorAddsAllowed: false,
+      protectionCheck: false,
+      weapons: [],
       ruleset: null, // Inherits from event
       stages: [
         {
@@ -48,6 +51,7 @@ const mockEvent: ApiEvent = {
           eventParticipantId: "p1",
           participantStatus: "CONFIRMED",
           isVolunteer: false,
+          checkedIn: false,
           seed: 1,
           user: {
             id: "u1",
@@ -65,6 +69,7 @@ const mockEvent: ApiEvent = {
           eventParticipantId: "p2",
           participantStatus: "CONFIRMED",
           isVolunteer: false,
+          checkedIn: false,
           seed: 2,
           user: {
             id: "u2",
@@ -102,6 +107,7 @@ function participantsFor(event: ApiEvent): ApiEventParticipant[] {
     },
     withdrawnAt: null,
     withdrawnBy: null,
+    checkedInAt: null,
   })));
 }
 

@@ -2,12 +2,14 @@ import { pathToFileURL } from "node:url";
 import { matchIdsOfEntry, matchIdsOfPhase, matchIdsOfStage, matchIdsOfTournament, requireEventWritable, requireMatchesNotStarted, requireMatchNotWithdrawn, requireNotLiveForMove, requireTournamentWritable } from "./events/event-guards.js";
 import { ensureEventParticipant, registerEventParticipantRoutes, requireParticipantNotWithdrawn } from "./events/event-participants.js";
 import { registerEventRoleRoutes } from "./events/event-roles.js";
+import { registerCheckInRoutes } from "./events/check-in.js";
+import { registerTournamentWeaponRoutes } from "./tournaments/weapon-routes.js";
 import { registerParticipantLinkRoutes } from "./events/participant-links.js";
 import { registerEventDayRoutes } from "./events/event-day-routes.js";
 import { registerDayOverviewRoutes } from "./events/day-overview-routes.js";
 import Fastify from "fastify";
 import type { Insertable, Kysely, Updateable } from "kysely";
-import type { ApiRulesetDefinition, ScheduleRole, StageOfficialRole, StageType } from "./api-types.js";
+import { PROTECTION_CHECK_MODES, type ApiRulesetDefinition, type ProtectionCheckMode, type ScheduleRole, type StageOfficialRole, type StageType } from "./api-types.js";
 import { db, type BackendDatabase, type DbExecutor, toSqliteBoolean } from "./db.js";
 import {
   createAuthTokenPair,
@@ -341,6 +343,8 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerEventLifecycleRoutes(app, database);
   registerEventParticipantRoutes(app, database);
   registerEventRoleRoutes(app, database);
+  registerCheckInRoutes(app, database);
+  registerTournamentWeaponRoutes(app, database);
   registerParticipantLinkRoutes(app, database);
   registerEventDayRoutes(app, database);
   registerDayOverviewRoutes(app, database);
@@ -1004,6 +1008,12 @@ registerWebSocket(app, database);
     if (body.isPublic !== undefined) {
       changes.isPublic = toSqliteBoolean(requireBoolean(body.isPublic, "Public"));
     }
+    if (body.doorAddsAllowed !== undefined) {
+      changes.doorAddsAllowed = toSqliteBoolean(requireBoolean(body.doorAddsAllowed, "Door adds allowed"));
+    }
+    if (body.protectionCheckMode !== undefined) {
+      changes.protectionCheckMode = requireProtectionCheckMode(body.protectionCheckMode);
+    }
 
     if (Object.keys(changes).length > 0) {
       await database.updateTable("Event").set(changes).where("id", "=", id).execute();
@@ -1664,6 +1674,12 @@ registerWebSocket(app, database);
     }
     if (body.order !== undefined) {
       changes.order = requirePositiveInteger(body.order, "Tournament order");
+    }
+    if (body.doorAddsAllowed !== undefined) {
+      changes.doorAddsAllowed = toSqliteBoolean(requireBoolean(body.doorAddsAllowed, "Door adds allowed"));
+    }
+    if (body.protectionCheck !== undefined) {
+      changes.protectionCheck = toSqliteBoolean(requireBoolean(body.protectionCheck, "Protection check"));
     }
     if (body.currentStageId !== undefined) {
       if (body.currentStageId === null) {
@@ -2472,6 +2488,14 @@ function parseStageOfficialRole(value: unknown): StageOfficialRole {
     throw new HttpError(400, "Stage official role must be JUDGE, JURY, or TABLE.");
   }
   return role as StageOfficialRole;
+}
+
+function requireProtectionCheckMode(value: unknown): ProtectionCheckMode {
+  const mode = requireString(value, "Protection check mode");
+  if (!PROTECTION_CHECK_MODES.includes(mode as ProtectionCheckMode)) {
+    throw new HttpError(400, `Protection check mode must be one of ${PROTECTION_CHECK_MODES.join(", ")}.`);
+  }
+  return mode as ProtectionCheckMode;
 }
 
 function parseScheduleRole(value: unknown): ScheduleRole {

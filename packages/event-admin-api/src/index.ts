@@ -97,6 +97,8 @@ export interface ApiEntry {
   participantStatus: RegistrationStatus;
   /** Whether the event participant volunteers at this Event (volunteering is Event-level). */
   isVolunteer: boolean;
+  /** Whether the event participant has checked in at the desk (the planner assigns checked-in fighters). */
+  checkedIn: boolean;
   seed: number | null;
   user: ApiUser;
 }
@@ -141,6 +143,8 @@ export interface ApiEventParticipant {
   linkedAt?: string | null;
   /** Whether the person has a password (null when the caller is not an Event admin). */
   hasAccount?: boolean | null;
+  /** When the person checked in at the desk; null when not checked in. */
+  checkedInAt: string | null;
 }
 
 export interface ApiStageOfficial {
@@ -332,8 +336,21 @@ export interface ApiTournament {
   currentStageId?: string | null;
   order: number;
   color: string;
+  /** Participants may be added at the door (also needs the Event switch; closes when the tournament starts). */
+  doorAddsAllowed: boolean;
+  /** The tournament's own protection check; used only when the Event's mode is PER_TOURNAMENT. */
+  protectionCheck: boolean;
+  /** Weapons checked for this tournament's fighters, in order; empty = the tournament supplies its own. */
+  weapons: ApiTournamentWeapon[];
   entries: ApiEntry[];
   stages: ApiStage[];
+}
+
+export interface ApiTournamentWeapon {
+  id: string;
+  tournamentId: string;
+  name: string;
+  order: number;
 }
 
 export interface ApiTournamentAdmin {
@@ -465,6 +482,9 @@ export interface ApiEventColor {
 
 export type EventStatus = "DRAFT" | "PLANNED" | "CHECK_IN" | "LIVE" | "FINISHED" | "ARCHIVED";
 
+/** Whether and how the protection check is recorded at the desk (spec 2026-12-08 section 3.8). */
+export type ProtectionCheckMode = "NONE" | "EVENT" | "PER_TOURNAMENT";
+
 /** Minimum number of officials per role on every scheduled phase (go-live checklist). */
 export interface ApiMinimumOfficials {
   JUDGE: number;
@@ -485,6 +505,9 @@ export interface ApiEventLifecycleFields {
   startTimeMinutes: number;
   /** Minutes after midnight; null = open end. */
   endTimeMinutes: number | null;
+  /** Participants may be added at the door (each tournament must allow it too). */
+  doorAddsAllowed: boolean;
+  protectionCheckMode: ProtectionCheckMode;
 }
 
 /** The lifecycle actions (spec 2026-12-08 section 3.2); `ApiEvent.allowedActions` lists those that would succeed now. */
@@ -518,6 +541,17 @@ export interface ApiGoLiveChecklist {
     required: number;
   }[];
   scheduledPhaseCount: number;
+  /** Participants (fighters and volunteers) who have not withdrawn and have not checked in; a warning only. */
+  notCheckedIn: { participantId: string; userId: string; name: string }[];
+}
+
+/** Checked-in fighters in no pool of a tournament whose pools were already assigned; nothing is re-assigned automatically. */
+export interface ApiPoolNotices {
+  tournaments: Array<{
+    tournamentId: string;
+    tournamentName: string;
+    fighters: Array<{ participantId: string; userId: string; name: string }>;
+  }>;
 }
 
 /** Date, venue and address as a create or update body accepts them (`null` clears a field). */
@@ -656,12 +690,24 @@ export interface ApiClient {
   createEvent(body: { eventName: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean } & ApiEventPlaceInput): Promise<ApiEventMutationResult>;
   updateEvent(
     id: string,
-    body: { eventName?: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean; isPublic?: boolean; minimumOfficials?: Partial<ApiMinimumOfficials>; startTimeMinutes?: number; endTimeMinutes?: number | null } & ApiEventPlaceInput,
+    body: {
+      eventName?: string;
+      rulesetId?: string | null;
+      allFightersAreVolunteers?: boolean;
+      isPublic?: boolean;
+      minimumOfficials?: Partial<ApiMinimumOfficials>;
+      startTimeMinutes?: number;
+      endTimeMinutes?: number | null;
+      doorAddsAllowed?: boolean;
+      protectionCheckMode?: ProtectionCheckMode;
+    } & ApiEventPlaceInput,
   ): Promise<ApiEventMutationResult>;
   deleteEvent(id: string): Promise<void>;
   /** Moves the Event through its lifecycle; `reason` is required for REOPEN. Refusals carry `body.reason`. */
   transitionEvent(id: string, action: EventAction, reason?: string): Promise<ApiEvent>;
   goLiveChecklist(id: string): Promise<ApiGoLiveChecklist>;
+  /** New checked-in fighters who are in no pool yet (Event admins). */
+  poolNotices(eventId: string): Promise<ApiPoolNotices>;
   listEventCompetitions(eventId: string): Promise<ApiEventCompetition[]>;
   /** The rating Competitions the signed-in user manages (needs a Competition- or system-admin account). */
   listManagedCompetitions(): Promise<ApiEventCompetition[]>;
@@ -757,8 +803,15 @@ export interface ApiClient {
       order?: number;
       rulesetId?: string | null;
       currentStageId?: string | null;
+      doorAddsAllowed?: boolean;
+      protectionCheck?: boolean;
     },
   ): Promise<ApiTournament>;
+  /** Adds a weapon to the tournament's weapon check list (409 `WEAPON_EXISTS` for a name it has). */
+  addTournamentWeapon(tournamentId: string, body: { name: string; order?: number }): Promise<ApiTournamentWeapon>;
+  updateTournamentWeapon(id: string, body: { name?: string; order?: number }): Promise<ApiTournamentWeapon>;
+  /** Removes the weapon and its check results. */
+  deleteTournamentWeapon(id: string): Promise<void>;
   listTournaments(): Promise<ApiTournament[]>;
   getTournament(id: string): Promise<ApiTournament>;
   deleteTournament(id: string): Promise<void>;
@@ -844,6 +897,9 @@ export interface ApiClient {
   deleteEventParticipant(id: string): Promise<void>;
   /** Replaces the participant's linking code (Event admin): the old link stops working and the new one can be used once. */
   newParticipantLinkCode(id: string): Promise<ApiParticipantLinkCode>;
+  /** Checks the participant in (Event CHECK_IN or LIVE; 409 `CHECK_IN_CLOSED` / `PARTICIPANT_WITHDRAWN`). */
+  checkInParticipant(id: string): Promise<void>;
+  undoCheckIn(id: string): Promise<void>;
   /** The caller's own self-assessed judge and jury levels. */
   getMySkills(): Promise<ApiSelfAssessedSkill[]>;
   /** Replaces the given self-assessed levels (null clears one) and returns the caller's levels. */
@@ -953,6 +1009,7 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
       body: reason === undefined ? { action } : { action, reason },
     }),
     goLiveChecklist: (id) => requestJson<ApiGoLiveChecklist>(baseUrl, `/events/${id}/go-live-checklist`),
+    poolNotices: (eventId) => requestJson<ApiPoolNotices>(baseUrl, `/events/${encodeURIComponent(eventId)}/pool-notices`),
     createEvent: (body) => requestJson<ApiEventMutationResult>(baseUrl, "/events", {
       method: "POST",
       body,
@@ -1040,6 +1097,11 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     createTournament: (body) => requestJson<ApiTournament>(baseUrl, "/tournaments", { method: "POST", body }),
     updateTournament: (id, body) =>
       requestJson<ApiTournament>(baseUrl, `/tournaments/${id}`, { method: "PATCH", body }),
+    addTournamentWeapon: (tournamentId, body) =>
+      requestJson<ApiTournamentWeapon>(baseUrl, `/tournaments/${encodeURIComponent(tournamentId)}/weapons`, { method: "POST", body }),
+    updateTournamentWeapon: (id, body) =>
+      requestJson<ApiTournamentWeapon>(baseUrl, `/tournament-weapons/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+    deleteTournamentWeapon: (id) => requestJson<void>(baseUrl, `/tournament-weapons/${encodeURIComponent(id)}`, { method: "DELETE" }),
     listTournaments: () => requestJson<ApiTournament[]>(baseUrl, "/tournaments"),
     getTournament: (id) => requestJson<ApiTournament>(baseUrl, `/tournaments/${id}`),
     deleteTournament: (id) => requestJson<void>(baseUrl, `/tournaments/${id}`, { method: "DELETE" }),
@@ -1119,6 +1181,12 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
     deleteEventParticipant: (id) => requestJson<void>(baseUrl, `/event-participants/${encodeURIComponent(id)}`, { method: "DELETE" }),
     newParticipantLinkCode: (id) =>
       requestJson<ApiParticipantLinkCode>(baseUrl, `/event-participants/${encodeURIComponent(id)}/link-code`, { method: "POST" }),
+    checkInParticipant: async (id) => {
+      await requestJson<unknown>(baseUrl, `/event-participants/${encodeURIComponent(id)}/check-in`, { method: "POST" });
+    },
+    undoCheckIn: async (id) => {
+      await requestJson<unknown>(baseUrl, `/event-participants/${encodeURIComponent(id)}/check-in`, { method: "DELETE" });
+    },
     getMySkills: () => requestJson<ApiSelfAssessedSkill[]>(baseUrl, "/me/skills"),
     setMySkills: (skills) => requestJson<ApiSelfAssessedSkill[]>(baseUrl, "/me/skills", { method: "PUT", body: skills }),
     createStage: (body) => requestJson<ApiStage>(baseUrl, "/stages", { method: "POST", body }),

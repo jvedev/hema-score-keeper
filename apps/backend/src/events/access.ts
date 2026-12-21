@@ -1,4 +1,5 @@
 import type { DbExecutor } from "../db.js";
+import type { ApiDeskRights } from "../api-types.js";
 import type { AccessUser } from "../access-user.js";
 import { HttpError } from "../http.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
@@ -93,4 +94,54 @@ export async function requireEventDayAccess(executor: DbExecutor, eventId: strin
   if (!(await hasEventDayAccess(executor, eventId, user))) {
     throw new HttpError(403, "Only people taking part in this event can see how its day is going.", undefined, { reason: "NOT_IN_EVENT" });
   }
+}
+
+/**
+ * What a person may do at the check-in desk of an Event (plan 2026-12-21 phase 5 decision 5, spec 3.5c rights table).
+ * Event admins (and system admins) may do everything. Check in and add at the door: head referee (any scope),
+ * volunteer coordinator, check-in desk. Checks: gear checker, and head referees within their tournament(s).
+ */
+export interface DeskRights extends ApiDeskRights {
+  /** The tournaments whose checks a head referee limited to tournaments may record; null = no limit. */
+  checkTournamentIds: ReadonlySet<string> | null;
+}
+
+const NO_DESK_RIGHTS: DeskRights = { checkIn: false, checks: false, addAtDoor: false, checkTournamentIds: null };
+
+export async function loadDeskRights(executor: DbExecutor, eventId: string, user: AccessUser): Promise<DeskRights> {
+  if (await isEventAdmin(executor, eventId, user)) {
+    return { checkIn: true, checks: true, addAtDoor: true, checkTournamentIds: null };
+  }
+  const roles = await executor.selectFrom("EventRole").select(["role", "tournamentId"]).where("eventId", "=", eventId).where("userId", "=", user.id).execute();
+  if (roles.length === 0) return NO_DESK_RIGHTS;
+  const has = (name: string) => roles.some((role) => role.role === name);
+  const desk = has("HEAD_REFEREE") || has("VOLUNTEER_COORDINATOR") || has("CHECK_IN_DESK");
+  const checks = has("GEAR_CHECKER") || has("HEAD_REFEREE");
+  const unlimited = has("GEAR_CHECKER") || roles.some((role) => role.role === "HEAD_REFEREE" && role.tournamentId === null);
+  const refereeTournaments = roles.filter((role) => role.role === "HEAD_REFEREE" && role.tournamentId !== null).map((role) => role.tournamentId!);
+  return { checkIn: desk, addAtDoor: desk, checks, checkTournamentIds: checks && !unlimited ? new Set(refereeTournaments) : null };
+}
+
+/**
+ * Whether the rights allow recording a check that concerns these tournaments: the tile's tournament, or for the
+ * Event-wide Gear tile the tournaments the person fights in.
+ */
+export function mayRecordCheck(rights: DeskRights, tournamentIds: readonly string[]): boolean {
+  if (!rights.checks) return false;
+  if (rights.checkTournamentIds === null) return true;
+  return tournamentIds.some((id) => rights.checkTournamentIds!.has(id));
+}
+
+export async function canCheckIn(executor: DbExecutor, eventId: string, user: AccessUser): Promise<boolean> {
+  return (await loadDeskRights(executor, eventId, user)).checkIn;
+}
+
+export async function canAddAtDoor(executor: DbExecutor, eventId: string, user: AccessUser): Promise<boolean> {
+  return (await loadDeskRights(executor, eventId, user)).addAtDoor;
+}
+
+/** Without `tournamentIds`: may record any check at all; with them, see `mayRecordCheck`. */
+export async function canRecordChecks(executor: DbExecutor, eventId: string, user: AccessUser, tournamentIds?: readonly string[]): Promise<boolean> {
+  const rights = await loadDeskRights(executor, eventId, user);
+  return tournamentIds === undefined ? rights.checks : mayRecordCheck(rights, tournamentIds);
 }

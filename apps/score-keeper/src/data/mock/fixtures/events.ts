@@ -143,6 +143,9 @@ const openTournament = {
   ...openTournamentMeta,
   ruleset: defaultRuleset,
   order: 1,
+  doorAddsAllowed: false,
+  protectionCheck: false,
+  weapons: [],
   entries: [
     fighterEntry("entry-1", "fighter-a", "Alex Meyer"),
     fighterEntry("entry-2", "fighter-b", "Blake Novak"),
@@ -222,7 +225,10 @@ const activeSchedule = {
 };
 
 /** A planned, unpublished Event without date or place (the lifecycle fields every Event carries). */
-const plannedLifecycle: Pick<ApiEvent, "isPublic" | "allowedActions" | "status" | "date" | "venueName" | "address" | "minimumOfficials" | "startTimeMinutes" | "endTimeMinutes"> = {
+const plannedLifecycle: Pick<
+  ApiEvent,
+  "isPublic" | "allowedActions" | "status" | "date" | "venueName" | "address" | "minimumOfficials" | "startTimeMinutes" | "endTimeMinutes" | "doorAddsAllowed" | "protectionCheckMode"
+> = {
   isPublic: false,
   allowedActions: [],
   status: "PLANNED",
@@ -232,6 +238,8 @@ const plannedLifecycle: Pick<ApiEvent, "isPublic" | "allowedActions" | "status" 
   minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 },
   startTimeMinutes: 540,
   endTimeMinutes: null,
+  doorAddsAllowed: false,
+  protectionCheckMode: "NONE",
 };
 
 /** The default palette of a new Event (red and blue). */
@@ -283,6 +291,7 @@ function fighterEntry(id: string, userId: string, username: string) {
     eventParticipantId: `participant-${userId}`,
     participantStatus: "CONFIRMED" as const,
     isVolunteer: false,
+    checkedIn: false,
     seed: null,
     user: {
       id: userId,

@@ -24,6 +24,7 @@ function participant(id: string, name: string, extra: Partial<ApiEventParticipan
     skills: { JUDGE: { self: null, assessed: null, suggestion: null }, JURY: { self: null, assessed: null, suggestion: null } },
     withdrawnAt: null,
     withdrawnBy: null,
+    checkedInAt: null,
     ...extra,
   };
 }

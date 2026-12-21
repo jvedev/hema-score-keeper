@@ -22,6 +22,8 @@ export interface GoLiveChecklist {
     required: number;
   }[];
   scheduledPhaseCount: number;
+  /** Participants (fighters and volunteers) who have not withdrawn and have not checked in (plan 2026-12-21 phase 5 decision 9). */
+  notCheckedIn: { participantId: string; userId: string; name: string }[];
 }
 
 const OFFICIAL_ROLES: readonly OfficialRole[] = ["JUDGE", "JURY", "TABLE", "FACILITATOR"];
@@ -182,6 +184,17 @@ export async function loadGoLiveChecklist(executor: DbExecutor, eventId: string)
     }
   }
 
+  const notCheckedIn = await executor
+    .selectFrom("EventParticipant")
+    .innerJoin("User", "User.id", "EventParticipant.userId")
+    .select(["EventParticipant.id as participantId", "User.id as userId", "User.name as name"])
+    .where("EventParticipant.eventId", "=", eventId)
+    .where("EventParticipant.status", "!=", "WITHDRAWN")
+    .where("EventParticipant.checkedInAt", "is", null)
+    .orderBy("User.name")
+    .orderBy("User.username")
+    .execute();
+
   return {
     tournamentsWithoutFighters: tournaments.filter((tournament) => !withFighters.has(tournament.id)).map(({ id, name }) => ({ id, name })),
     unscheduledStages: stages
@@ -196,5 +209,6 @@ export async function loadGoLiveChecklist(executor: DbExecutor, eventId: string)
     scheduleOverrunsEnd: event.endTimeMinutes !== null && minutes > event.endTimeMinutes,
     understaffedPhases,
     scheduledPhaseCount: phases.length,
+    notCheckedIn,
   };
 }

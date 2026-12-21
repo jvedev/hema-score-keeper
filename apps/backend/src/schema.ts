@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -27,9 +27,11 @@ export const BACKEND_TABLES = [
   "Arena",
   "Tournament",
   "TournamentAdmin",
+  "TournamentWeapon",
   "EventParticipant",
   "EventRole",
   "EventSkillAssessment",
+  "ParticipantCheck",
   "Entry",
   "Stage",
   "StageArena",
@@ -173,7 +175,11 @@ CREATE TABLE "Event" (
   "minTable" INTEGER NOT NULL DEFAULT 1 CHECK ("minTable" >= 0),
   "minFacilitators" INTEGER NOT NULL DEFAULT 0 CHECK ("minFacilitators" >= 0),
   "startTimeMinutes" INTEGER NOT NULL DEFAULT 540 CHECK ("startTimeMinutes" BETWEEN 0 AND 1439),
-  "endTimeMinutes" INTEGER CHECK ("endTimeMinutes" BETWEEN 0 AND 1439)
+  "endTimeMinutes" INTEGER CHECK ("endTimeMinutes" BETWEEN 0 AND 1439),
+  -- Check-in (plan 2026-12-21 phase 5 decision 1): participants may be added at the door (per tournament too), and
+  -- whether and how the protection check is recorded.
+  "doorAddsAllowed" INTEGER NOT NULL DEFAULT 0,
+  "protectionCheckMode" TEXT NOT NULL DEFAULT 'NONE' CHECK ("protectionCheckMode" IN ('NONE', 'EVENT', 'PER_TOURNAMENT'))
 );
 
 CREATE TABLE "EventColor" (
@@ -243,7 +249,10 @@ CREATE TABLE "Tournament" (
   "rulesetId" TEXT REFERENCES "Ruleset" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "currentStageId" TEXT REFERENCES "Stage" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "order" INTEGER NOT NULL DEFAULT 0,
-  "color" TEXT NOT NULL DEFAULT '#5B8CFF'
+  "color" TEXT NOT NULL DEFAULT '#5B8CFF',
+  -- Door adds also need the Event switch; protectionCheck counts only when the Event's mode is PER_TOURNAMENT.
+  "doorAddsAllowed" INTEGER NOT NULL DEFAULT 0,
+  "protectionCheck" INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX "Tournament_eventId_idx" ON "Tournament" ("eventId");
 CREATE UNIQUE INDEX "Tournament_currentStageId_key" ON "Tournament" ("currentStageId");
@@ -256,6 +265,15 @@ CREATE TABLE "TournamentAdmin" (
   PRIMARY KEY ("tournamentId", "userId")
 );
 CREATE INDEX "TournamentAdmin_userId_idx" ON "TournamentAdmin" ("userId");
+
+-- A weapon checked for this tournament's fighters (spec 2026-12-08 section 3.8). None = the tournament supplies them.
+CREATE TABLE "TournamentWeapon" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "tournamentId" TEXT NOT NULL REFERENCES "Tournament" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "name" TEXT NOT NULL,
+  "order" INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX "TournamentWeapon_tournamentId_name_key" ON "TournamentWeapon" ("tournamentId", "name");
 
 -- A person taking part in an Event (spec 2026-12-08 section 3.6): registration status, Event-level volunteering and
 -- role preferences (copied from the User when added, then editable per Event). Tournament entries hang under it.
@@ -276,7 +294,10 @@ CREATE TABLE "EventParticipant" (
   -- the admin can copy the link at any time; "used" once linkedAt is set. A new code clears linkedAt.
   "linkCode" TEXT NOT NULL UNIQUE,
   "linkCodeCreatedAt" TEXT NOT NULL,
-  "linkedAt" TEXT
+  "linkedAt" TEXT,
+  -- Checked in at the desk (spec section 3.8); both cleared by an undo.
+  "checkedInAt" TEXT,
+  "checkedInByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL
 );
 CREATE UNIQUE INDEX "EventParticipant_eventId_userId_key" ON "EventParticipant" ("eventId", "userId");
 CREATE INDEX "EventParticipant_userId_idx" ON "EventParticipant" ("userId");
@@ -309,6 +330,27 @@ CREATE TABLE "EventSkillAssessment" (
   "assessedAt" TEXT NOT NULL
 );
 CREATE UNIQUE INDEX "EventSkillAssessment_eventParticipantId_skillName_key" ON "EventSkillAssessment" ("eventParticipantId", "skillName");
+
+-- One protection or weapon check of a participant (spec 2026-12-08 section 3.8, plan 2026-12-21 phase 5 decision 3):
+-- one row per tile, no row = not checked. Protection: tournamentId NULL for the Event-wide check, else per tournament.
+-- Weapon: the weapon and its tournament.
+CREATE TABLE "ParticipantCheck" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventParticipantId" TEXT NOT NULL REFERENCES "EventParticipant" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('PROTECTION', 'WEAPON')),
+  "tournamentId" TEXT REFERENCES "Tournament" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "weaponId" TEXT REFERENCES "TournamentWeapon" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "result" TEXT NOT NULL CHECK ("result" IN ('PASSED', 'FAILED')),
+  "note" TEXT,
+  "checkedAt" TEXT NOT NULL,
+  "checkedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  CHECK (("kind" = 'PROTECTION' AND "weaponId" IS NULL) OR ("kind" = 'WEAPON' AND "weaponId" IS NOT NULL AND "tournamentId" IS NOT NULL))
+);
+CREATE UNIQUE INDEX "ParticipantCheck_event_protection_key" ON "ParticipantCheck" ("eventParticipantId") WHERE "kind" = 'PROTECTION' AND "tournamentId" IS NULL;
+CREATE UNIQUE INDEX "ParticipantCheck_tournament_protection_key" ON "ParticipantCheck" ("eventParticipantId", "tournamentId") WHERE "kind" = 'PROTECTION' AND "tournamentId" IS NOT NULL;
+CREATE UNIQUE INDEX "ParticipantCheck_weapon_key" ON "ParticipantCheck" ("eventParticipantId", "weaponId") WHERE "kind" = 'WEAPON';
+CREATE INDEX "ParticipantCheck_tournamentId_idx" ON "ParticipantCheck" ("tournamentId");
+CREATE INDEX "ParticipantCheck_weaponId_idx" ON "ParticipantCheck" ("weaponId");
 
 -- "Fights in this tournament". Its userId always equals its event participant's userId.
 CREATE TABLE "Entry" (

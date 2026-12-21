@@ -71,7 +71,46 @@ describe("baseline schema on a fresh database", () => {
 
   it("stamps the schema version", () => {
     expect(native.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(12);
+    expect(SCHEMA_VERSION).toBe(13);
+  });
+
+  it("has check-in, door switches, weapons and one check per tile", () => {
+    const columns = (table: string) => (native.prepare(`PRAGMA table_info("${table}")`).all() as Array<{ name: string }>).map((column) => column.name);
+    expect(columns("Event")).toEqual(expect.arrayContaining(["doorAddsAllowed", "protectionCheckMode"]));
+    expect(columns("Tournament")).toEqual(expect.arrayContaining(["doorAddsAllowed", "protectionCheck"]));
+    expect(columns("EventParticipant")).toEqual(expect.arrayContaining(["checkedInAt", "checkedInByUserId"]));
+    native.exec(`
+      INSERT INTO "Event" ("id", "eventName") VALUES ('e1', 'Event');
+      INSERT INTO "Tournament" ("id", "eventId", "name") VALUES ('t1', 'e1', 'Longsword');
+      INSERT INTO "User" ("id", "name", "username") VALUES ('u1', 'Person', 'person');
+      INSERT INTO "EventParticipant" ("id", "eventId", "userId", "createdAt", "linkCode", "linkCodeCreatedAt") VALUES ('p1', 'e1', 'u1', 'x', 'code', 'x');
+      INSERT INTO "TournamentWeapon" ("id", "tournamentId", "name") VALUES ('w1', 't1', 'Longsword');
+    `);
+    const event = native.prepare(`SELECT "doorAddsAllowed", "protectionCheckMode" FROM "Event"`).get();
+    expect(event).toEqual({ doorAddsAllowed: 0, protectionCheckMode: "NONE" });
+    expect(() => native.exec(`UPDATE "Event" SET "protectionCheckMode" = 'ALWAYS'`)).toThrow(/CHECK/);
+    expect(() => native.exec(`INSERT INTO "TournamentWeapon" ("id", "tournamentId", "name") VALUES ('w2', 't1', 'Longsword')`)).toThrow(/UNIQUE/);
+
+    const check = (id: string, kind: string, tournamentId: string | null, weaponId: string | null) =>
+      native
+        .prepare(`INSERT INTO "ParticipantCheck" ("id", "eventParticipantId", "kind", "tournamentId", "weaponId", "result", "checkedAt") VALUES (?, 'p1', ?, ?, ?, 'PASSED', 'x')`)
+        .run(id, kind, tournamentId, weaponId);
+    check("c1", "PROTECTION", null, null);
+    check("c2", "PROTECTION", "t1", null);
+    check("c3", "WEAPON", "t1", "w1");
+    // One row per tile, also for the Event-wide tile whose tournament is NULL.
+    expect(() => check("c4", "PROTECTION", null, null)).toThrow(/UNIQUE/);
+    expect(() => check("c5", "PROTECTION", "t1", null)).toThrow(/UNIQUE/);
+    expect(() => check("c6", "WEAPON", "t1", "w1")).toThrow(/UNIQUE/);
+    expect(() => check("c7", "WEAPON", null, "w1")).toThrow(/CHECK/);
+    expect(() => check("c8", "PROTECTION", "t1", "w1")).toThrow(/CHECK/);
+    // Removing a weapon removes its results; removing the tournament removes the rest of its checks.
+    native.exec(`DELETE FROM "TournamentWeapon" WHERE "id" = 'w1'`);
+    expect(native.prepare(`SELECT "id" FROM "ParticipantCheck" ORDER BY "id"`).all()).toEqual([{ id: "c1" }, { id: "c2" }]);
+    native.exec(`DELETE FROM "Tournament" WHERE "id" = 't1'`);
+    expect(native.prepare(`SELECT "id" FROM "ParticipantCheck"`).all()).toEqual([{ id: "c1" }]);
+    native.exec(`DELETE FROM "EventParticipant" WHERE "id" = 'p1'`);
+    expect(native.prepare(`SELECT "id" FROM "ParticipantCheck"`).all()).toEqual([]);
   });
 
   it("has per-Event roles and single-use linking codes on event participants", () => {

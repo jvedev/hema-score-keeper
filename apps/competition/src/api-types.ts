@@ -476,3 +476,76 @@ export interface DayMatchDetail {
     corrections: DayCorrection[];
   } | null;
 }
+
+/** Check-in desk and gear check (plan 2026-12-21 phase 5 decisions 3, 4 and 10). */
+export type ProtectionCheckMode = "NONE" | "EVENT" | "PER_TOURNAMENT";
+export type CheckKind = "PROTECTION" | "WEAPON";
+export type CheckResult = "PASSED" | "FAILED";
+
+/** Identifies one check tile: the Event-wide Gear tile has no tournament; a weapon tile names its weapon. */
+export interface CheckTileKey {
+  kind: CheckKind;
+  tournamentId: string | null;
+  weaponId: string | null;
+}
+
+/** Grey (NONE), green (PASSED) or red (FAILED); a tap cycles grey → green → red → grey. */
+export interface CheckTile extends CheckTileKey {
+  /** Shown in the label when not null ("Gear · Sabre", "Longsword · Buckler"). */
+  tournamentName: string | null;
+  weaponName: string | null;
+  state: CheckResult | "NONE";
+  note: string | null;
+  checkedAt: string | null;
+  checkedBy: { id: string; name: string } | null;
+  /** Whether this user may record it (a head referee only within their tournament(s)). */
+  editable: boolean;
+}
+
+export interface DeskParticipant {
+  id: string;
+  userId: string;
+  name: string;
+  username: string;
+  club: { id: string; name: string } | null;
+  status: "REGISTERED" | "CONFIRMED" | "WITHDRAWN";
+  isVolunteer: boolean;
+  checkedInAt: string | null;
+  checkedInBy: { id: string; name: string } | null;
+  tournaments: Array<{ id: string; name: string }>;
+  tiles: CheckTile[];
+}
+
+export interface Desk {
+  event: { id: string; name: string; status: string; doorAddsAllowed: boolean; protectionCheckMode: ProtectionCheckMode };
+  /** Check-in, checks and door adds work now (Event CHECK_IN or LIVE). */
+  open: boolean;
+  rights: { checkIn: boolean; checks: boolean; addAtDoor: boolean };
+  /** Over participants who have not withdrawn; checksOpen = people with at least one grey tile. */
+  counts: { checkedIn: number; total: number; checksOpen: number };
+  /** Tournaments a participant can be added to at the door now (empty when the Event does not allow door adds). */
+  doorTournaments: Array<{ id: string; name: string }>;
+  participants: DeskParticipant[];
+}
+
+/** A new person (name, optional club) or an existing one (`userId`) not yet in the Event. */
+export interface DoorParticipantInput {
+  name?: string;
+  clubId?: string | null;
+  userId?: string;
+  tournamentIds: string[];
+  isVolunteer: boolean;
+}
+
+export interface DoorParticipantResult {
+  participant: DeskParticipant;
+  /** The single-use linking code; the link is `<app>/link/<code>`. */
+  linkCode: string;
+}
+
+export interface PersonSearchResult {
+  userId: string;
+  name: string;
+  username: string;
+  clubName: string | null;
+}

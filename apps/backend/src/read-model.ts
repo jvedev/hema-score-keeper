@@ -418,6 +418,16 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     .orderBy("name")
     .execute();
   const tournamentIds = tournamentRows.map((row) => row.id);
+  const weaponRows = tournamentIds.length === 0
+    ? []
+    : await executor
+      .selectFrom("TournamentWeapon")
+      .selectAll()
+      .where("tournamentId", "in", tournamentIds)
+      .orderBy("order")
+      .orderBy("name")
+      .execute();
+  const weaponsByTournamentId = groupBy(weaponRows, (row) => row.tournamentId);
 
   const stageRows = tournamentIds.length === 0
     ? []
@@ -456,7 +466,11 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
       .selectFrom("Entry")
       .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
       .selectAll("Entry")
-      .select(["EventParticipant.status as participantStatus", "EventParticipant.isVolunteer as isVolunteer"])
+      .select([
+        "EventParticipant.status as participantStatus",
+        "EventParticipant.isVolunteer as isVolunteer",
+        "EventParticipant.checkedInAt as checkedInAt",
+      ])
       .where("Entry.tournamentId", "in", tournamentIds)
       .orderBy("Entry.tournamentId")
       .orderBy("Entry.seed")
@@ -551,6 +565,7 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
       eventParticipantId: row.eventParticipantId,
       participantStatus: row.participantStatus,
       isVolunteer: row.isVolunteer === 1,
+      checkedIn: row.checkedInAt !== null,
       seed: row.seed,
       user,
     };
@@ -691,6 +706,9 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
       currentStageId: row.currentStageId,
       order: row.order,
       color: row.color,
+      doorAddsAllowed: fromSqliteBoolean(row.doorAddsAllowed),
+      protectionCheck: fromSqliteBoolean(row.protectionCheck),
+      weapons: (weaponsByTournamentId.get(row.id) ?? []).map(({ id, tournamentId, name, order }) => ({ id, tournamentId, name, order })),
       entries: entriesByTournamentId.get(row.id) ?? [],
       stages: stagesByTournamentId.get(row.id) ?? [],
     };
@@ -822,6 +840,8 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
     minimumOfficials: { JUDGE: row.minJudges, JURY: row.minJury, TABLE: row.minTable, FACILITATOR: row.minFacilitators },
     startTimeMinutes: row.startTimeMinutes,
     endTimeMinutes: row.endTimeMinutes,
+    doorAddsAllowed: fromSqliteBoolean(row.doorAddsAllowed),
+    protectionCheckMode: row.protectionCheckMode,
     schedule: schedulesByEventId.get(row.id) ?? null,
     tournaments: tournamentsByEventId.get(row.id) ?? [],
     arenas: (arenasByEventId.get(row.id) ?? []).map(toApiArena),
@@ -1054,6 +1074,8 @@ export function toEventMutationResult(event: ApiEvent): ApiEventMutationResult {
     minimumOfficials: event.minimumOfficials,
     startTimeMinutes: event.startTimeMinutes,
     endTimeMinutes: event.endTimeMinutes,
+    doorAddsAllowed: event.doorAddsAllowed,
+    protectionCheckMode: event.protectionCheckMode,
   };
 }
 

@@ -132,6 +132,7 @@ async function loadEventParticipants(
       "EventParticipant.withdrawnAt as withdrawnAt",
       "EventParticipant.linkCode as linkCode",
       "EventParticipant.linkedAt as linkedAt",
+      "EventParticipant.checkedInAt as checkedInAt",
       "User.passwordHash as passwordHash",
       "User.name as userName",
       "User.username as username",
@@ -179,6 +180,7 @@ async function loadEventParticipants(
     linkCode: withLink ? row.linkCode : null,
     linkedAt: withLink ? row.linkedAt : null,
     hasAccount: withLink ? row.passwordHash !== null : null,
+    checkedInAt: row.checkedInAt,
   }));
 }
 

@@ -1,7 +1,7 @@
 import type { PairingRuleName, SeedingRuleName } from "@hema/ranking";
 import type BetterSqlite3 from "better-sqlite3";
 import { Kysely, SqliteDialect, type Generated, type Transaction } from "kysely";
-import type { EventColorPreset, EventRoleName, RegistrationStatus, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
+import type { CheckKind, CheckResult, EventColorPreset, EventRoleName, ProtectionCheckMode, RegistrationStatus, ScheduleRole, ScoreboardTextSize, ScoreboardTheme, StageOfficialRole, StageType } from "./api-types.js";
 import { DEFAULT_DATABASE_URL, openNativeDatabase, prepareNativeDatabase } from "./native-database.js";
 
 export { resolveDatabasePath } from "./native-database.js";
@@ -89,6 +89,9 @@ interface EventTable {
   /** Minutes after midnight; also the start of the Event planning. */
   startTimeMinutes: Generated<number>;
   endTimeMinutes: Generated<number | null>;
+  /** Participants may be added at the door (each tournament must allow it too). */
+  doorAddsAllowed: Generated<SqliteBoolean>;
+  protectionCheckMode: Generated<ProtectionCheckMode>;
 }
 
 /** One colour of an Event's fighter palette; arena and ring colours pick from it. */
@@ -137,6 +140,17 @@ interface TournamentTable {
   currentStageId: string | null;
   order: number;
   color: string;
+  doorAddsAllowed: Generated<SqliteBoolean>;
+  /** Used only when the Event's protection check mode is PER_TOURNAMENT. */
+  protectionCheck: Generated<SqliteBoolean>;
+}
+
+/** A weapon checked for the tournament's fighters (spec 2026-12-08 section 3.8). */
+interface TournamentWeaponTable {
+  id: string;
+  tournamentId: string;
+  name: string;
+  order: Generated<number>;
 }
 
 interface TournamentAdminTable {
@@ -163,6 +177,23 @@ interface EventParticipantTable {
   linkCode: string;
   linkCodeCreatedAt: string;
   linkedAt: Generated<string | null>;
+  checkedInAt: Generated<string | null>;
+  checkedInByUserId: Generated<string | null>;
+}
+
+/** One check tile's result (plan 2026-12-21 phase 5 decision 3); no row = not checked. */
+interface ParticipantCheckTable {
+  id: string;
+  eventParticipantId: string;
+  kind: CheckKind;
+  /** PROTECTION: null for the Event-wide check. WEAPON: the weapon's tournament. */
+  tournamentId: string | null;
+  /** Only for WEAPON. */
+  weaponId: string | null;
+  result: CheckResult;
+  note: string | null;
+  checkedAt: string;
+  checkedByUserId: string | null;
 }
 
 interface EventRoleTable {
@@ -643,9 +674,11 @@ export interface BackendDatabase {
   ScheduleTimeSlot: ScheduleTimeSlotTable;
   Tournament: TournamentTable;
   TournamentAdmin: TournamentAdminTable;
+  TournamentWeapon: TournamentWeaponTable;
   EventParticipant: EventParticipantTable;
   EventRole: EventRoleTable;
   EventSkillAssessment: EventSkillAssessmentTable;
+  ParticipantCheck: ParticipantCheckTable;
   Entry: EntryTable;
   Arena: ArenaTable;
   Stage: StageTable;

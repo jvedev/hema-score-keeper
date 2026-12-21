@@ -44,10 +44,10 @@
 
 ## Tasks
 
-### Task 1: Schema
+### Task 1: Schema — done 2026-12-21
 - `Event.doorAddsAllowed`, `Event.protectionCheckMode`; `Tournament.doorAddsAllowed`, `Tournament.protectionCheck`; `TournamentWeapon`; `EventParticipant.checkedInAt`, `checkedInByUserId`; `ParticipantCheck` with unique tile indexes; `SCHEMA_VERSION = 13`.
 
-### Task 2: Backend
+### Task 2: Backend — done 2026-12-21
 - Settings in `PATCH /events/:id` and `PATCH /tournaments/:id` (+ `ApiEvent`/`ApiTournament`), weapon routes (`POST /tournaments/:id/weapons`, `PATCH/DELETE /tournament-weapons/:id`).
 - `apps/backend/src/events/check-in.ts`: `POST/DELETE /event-participants/:id/check-in`, `PUT/DELETE /event-participants/:id/checks` (tile key + result + note), `GET /events/:id/desk`, `POST /events/:id/door-participants`; tile computation as a pure function with unit tests.
 - Checklist `notCheckedIn`; derived notice `GET /events/:id/pool-notices` (or a field on the Event overview data) per decision 7; participants list gains `checkedInAt`; `/me/event-day` unchanged.
@@ -65,3 +65,13 @@
 ## Status / next
 
 - 2026-12-21: plan written. Next: Tasks 1–2 (backend).
+- 2026-12-21: **Tasks 1–2 built** (not committed; dev database not reset yet — it needs schema 13).
+  - Schema 13: `Event.doorAddsAllowed`/`protectionCheckMode`, `Tournament.doorAddsAllowed`/`protectionCheck`, `TournamentWeapon` (unique name per tournament), `EventParticipant.checkedInAt`/`checkedInByUserId`, `ParticipantCheck` (WEAPON rows also store the weapon's tournament; three partial unique indexes, one per tile kind; cascades from participant, tournament and weapon). Seed script unchanged and still passes.
+  - Settings: `PATCH /events/:id` (`doorAddsAllowed`, `protectionCheckMode`), `PATCH /tournaments/:id` (`doorAddsAllowed`, `protectionCheck`); `ApiEvent`/`ApiEventMutationResult` and `ApiTournament` (+ `weapons`) carry them. Weapons: `POST /tournaments/:id/weapons`, `PATCH`/`DELETE /tournament-weapons/:id` (Event or tournament admins; 409 `WEAPON_EXISTS`).
+  - `apps/backend/src/events/check-in.ts`: `GET /events/:id/desk` (`ApiDesk`: event, `open`, rights, counts, `doorTournaments`, participants with tiles; readable in any status), `POST`/`DELETE /event-participants/:id/check-in`, `PUT`/`DELETE /event-participants/:id/checks` (tile key `{kind, tournamentId?, weaponId?}` + `result`, `note`; DELETE also takes the key as query parameters), `POST /events/:id/door-participants` (`{ name, clubId?, userId?, tournamentIds, isVolunteer? }` → `{ participant, linkCode }`), `GET /events/:id/pool-notices` (Event admins). All desk endpoints return the `ApiDeskParticipant` so the app can update locally. Pure tiles in `events/check-tiles.ts` (`tilesFor`, `tileKey`).
+  - Rights in `events/access.ts` (`loadDeskRights`, `mayRecordCheck`, `canCheckIn`, `canRecordChecks`, `canAddAtDoor`); refusals 403 `NO_DESK_ACCESS`; statuses 409 `CHECK_IN_CLOSED`, `PARTICIPANT_WITHDRAWN`, `CHECK_NOT_APPLICABLE`, `DOOR_ADDS_CLOSED`, `TOURNAMENT_CLOSED_FOR_DOOR`, `PARTICIPANT_EXISTS`. `startedMatchIds` (withdrawal.ts) is now exported and reused.
+  - Checklist `notCheckedIn`; participants list `checkedInAt`; `ApiEntry.checkedIn` (planner via `GET /events/:id/schedule`).
+  - Clients: `packages/event-admin-api` (settings fields, weapon CRUD, `checkInParticipant`/`undoCheckIn`, `poolNotices`, checklist field, `checkedInAt`, `ApiEntry.checkedIn`); participant app `participant-client.ts` + `api-types.ts` (`desk`, `checkIn`, `undoCheckIn`, `setCheck`, `clearCheck`, `addAtDoor`, `peopleSearch`). OpenAPI updated. Type ripples fixed in UI test fixtures/stories and the score-keeper mock events (new required fields only).
+  - Tests: `test/check-tiles.test.ts`, `test/check-in.test.ts` (rights matrix per role incl. a head referee of another tournament, statuses, undo, withdrawn, desk rights/counts, checklist, pool notices), `test/door-participants.test.ts`, `test/check-in-settings.test.ts`, schema test. Backend suite: all pass except the 4 known failures (live-store ×2, live-bouts double, display-data two running bouts). Typecheck clean in all workspaces; UI, event-admin-api and competition tests pass.
+  - Choices within the decisions: a head referee of one tournament may record that tournament's tiles and the Event-wide Gear tile only of someone who fights in it (spec 3.5c "within their tournament(s)"); checks on a withdrawn participant are refused like check-in; checking in twice keeps the first who/when; a tournament closes for door adds once **any** of its matches has started (the pool stage comes first; covers tournaments without pools); door adds without `isVolunteer` follow the Event's `allFightersAreVolunteers`, and need at least one tournament or `isVolunteer: true`; pool notices leave out tournaments whose pools have started (no re-assignment possible any more); `counts.checksOpen` counts people (not tiles) with a grey tile; weapons are editable by tournament admins too.
+  - Next: Task 3 (Event-admin UI).

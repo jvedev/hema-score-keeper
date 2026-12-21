@@ -6,6 +6,11 @@ export type ScheduleRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR" | "FIGHTER
 export type AccessVisibility = "PUBLIC" | "CLUB_ONLY";
 export type AccountRole = "USER" | "COMPETITION_ADMIN" | "SYSTEM_ADMIN";
 export type ParticipantKind = "MEMBER" | "GUEST";
+/** Whether and how the protection check is recorded (spec 2026-12-08 section 3.8). */
+export type ProtectionCheckMode = "NONE" | "EVENT" | "PER_TOURNAMENT";
+export const PROTECTION_CHECK_MODES: readonly ProtectionCheckMode[] = ["NONE", "EVENT", "PER_TOURNAMENT"];
+export type CheckKind = "PROTECTION" | "WEAPON";
+export type CheckResult = "PASSED" | "FAILED";
 
 export interface ApiClub {
   id: string;
@@ -113,6 +118,8 @@ export interface ApiEntry {
   participantStatus: RegistrationStatus;
   /** Whether the event participant volunteers at this Event (volunteering is Event-level). */
   isVolunteer: boolean;
+  /** Whether the event participant has checked in at the desk. */
+  checkedIn: boolean;
   seed: number | null;
   user: ApiUser;
 }
@@ -175,6 +182,8 @@ export interface ApiEventParticipant {
   linkedAt: string | null;
   /** Whether the person has a password; null when the caller is not an Event admin. */
   hasAccount: boolean | null;
+  /** When the person checked in at the desk; null when not checked in. */
+  checkedInAt: string | null;
 }
 
 export interface ApiParticipant {
@@ -269,8 +278,21 @@ export interface ApiTournament {
   currentStageId?: string | null;
   order: number;
   color: string;
+  /** Participants may be added at the door (also needs the Event switch, and closes when the tournament starts). */
+  doorAddsAllowed: boolean;
+  /** The protection check per tournament; used only when the Event's mode is PER_TOURNAMENT. */
+  protectionCheck: boolean;
+  /** Weapons to check, in order; empty = the tournament supplies its own weapons. */
+  weapons: ApiTournamentWeapon[];
   entries: ApiEntry[];
   stages: ApiStage[];
+}
+
+export interface ApiTournamentWeapon {
+  id: string;
+  tournamentId: string;
+  name: string;
+  order: number;
 }
 
 export interface ApiScheduledAssignment {
@@ -363,6 +385,9 @@ export interface ApiEventLifecycleFields {
   startTimeMinutes: number;
   /** Minutes after midnight; null = open end. */
   endTimeMinutes: number | null;
+  /** Participants may be added at the door (each tournament must allow it too). */
+  doorAddsAllowed: boolean;
+  protectionCheckMode: ProtectionCheckMode;
 }
 
 export interface ApiEvent extends ApiEventLifecycleFields {
@@ -394,4 +419,75 @@ export interface ApiEventMutationResult extends ApiEventLifecycleFields {
 export interface ApiRulesetDetail extends ApiRuleset {
   matchCount: number;
   locked: boolean;
+}
+
+/** The key of one check tile (plan 2026-12-21 phase 5 decision 4). */
+export interface ApiCheckTileKey {
+  kind: CheckKind;
+  /** PROTECTION: null for the Event-wide Gear tile, else its tournament. WEAPON: the weapon's tournament. */
+  tournamentId: string | null;
+  /** Only for WEAPON. */
+  weaponId: string | null;
+}
+
+/** One check tile of a person at the desk: grey (state NONE), green (PASSED) or red (FAILED). */
+export interface ApiCheckTile extends ApiCheckTileKey {
+  /** Shown in the label: always for a per-tournament Gear tile, for weapons only when the person fights in more than one tournament with weapons. */
+  tournamentName: string | null;
+  weaponName: string | null;
+  state: CheckResult | "NONE";
+  note: string | null;
+  checkedAt: string | null;
+  checkedBy: { id: string; name: string } | null;
+  /** Whether the caller may record this check (a head referee only within their tournament(s)). */
+  editable: boolean;
+}
+
+export interface ApiDeskParticipant {
+  id: string;
+  userId: string;
+  name: string;
+  username: string;
+  club: { id: string; name: string } | null;
+  status: RegistrationStatus;
+  isVolunteer: boolean;
+  checkedInAt: string | null;
+  checkedInBy: { id: string; name: string } | null;
+  /** The tournaments the person fights in, in tournament order. */
+  tournaments: Array<{ id: string; name: string }>;
+  tiles: ApiCheckTile[];
+}
+
+export interface ApiDeskRights {
+  checkIn: boolean;
+  checks: boolean;
+  addAtDoor: boolean;
+}
+
+/** Everything the check-in desk and gear check screens need (plan 2026-12-21 phase 5 decision 10). */
+export interface ApiDesk {
+  event: { id: string; name: string; status: EventStatus; doorAddsAllowed: boolean; protectionCheckMode: ProtectionCheckMode };
+  /** Check-in, checks and door adds are possible now (Event CHECK_IN or LIVE). */
+  open: boolean;
+  rights: ApiDeskRights;
+  /** Over participants who have not withdrawn; checksOpen counts people with at least one grey tile. */
+  counts: { checkedIn: number; total: number; checksOpen: number };
+  /** Tournaments a participant can be added to at the door now; empty when the Event switch is off. */
+  doorTournaments: Array<{ id: string; name: string }>;
+  participants: ApiDeskParticipant[];
+}
+
+export interface ApiDoorParticipantResult {
+  participant: ApiDeskParticipant;
+  /** The new participant's single-use linking code (shown as a link, no QR at the desk). */
+  linkCode: string;
+}
+
+/** Checked-in fighters not in any pool of a tournament whose pools were already assigned (decision 7). */
+export interface ApiPoolNotices {
+  tournaments: Array<{
+    tournamentId: string;
+    tournamentName: string;
+    fighters: Array<{ participantId: string; userId: string; name: string }>;
+  }>;
 }

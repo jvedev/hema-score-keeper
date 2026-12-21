@@ -42,6 +42,7 @@ function participant(overrides: Partial<ApiEventParticipant> & { id: string; nam
     skills: { JUDGE: noSkill, JURY: noSkill },
     withdrawnAt: null,
     withdrawnBy: null,
+    checkedInAt: null,
     ...rest,
   };
 }

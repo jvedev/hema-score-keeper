@@ -386,6 +386,7 @@ function plannerParticipant(userId: string, username: string, overrides: Partial
     },
     withdrawnAt: null,
     withdrawnBy: null,
+    checkedInAt: null,
     ...overrides,
   };
 }

@@ -1078,7 +1078,7 @@ function installEventViewMock() {
       id: eventId,
       eventName: "Test event",
       ruleset: null,
-      allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, allowedActions: [],
+      allFightersAreVolunteers: false, isPublic: false, status: "PLANNED", date: null, venueName: null, address: null, minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 1, FACILITATOR: 0 }, startTimeMinutes: 540, endTimeMinutes: null, doorAddsAllowed: false, protectionCheckMode: "NONE", allowedActions: [],
       rulesets: [],
       tournaments: [
         {
@@ -1089,6 +1089,9 @@ function installEventViewMock() {
           currentStageId: "stage-1",
           order: 0,
           color: "#ffcc00",
+          doorAddsAllowed: false,
+          protectionCheck: false,
+          weapons: [],
           entries,
           stages: [
             {
@@ -1236,6 +1239,7 @@ function buildVolunteerEntry(id: string, userId: string, username: string, skill
     eventParticipantId: `participant-${userId}`,
     participantStatus: "CONFIRMED",
     isVolunteer: true,
+    checkedIn: false,
     seed: null,
     user: {
       id: userId,

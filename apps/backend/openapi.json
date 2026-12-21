@@ -9437,6 +9437,13 @@
                     "minimum": 0,
                     "maximum": 1439,
                     "nullable": true
+                  },
+                  "doorAddsAllowed": {
+                    "type": "boolean",
+                    "description": "Participants may be added at the door (each tournament must allow it too)."
+                  },
+                  "protectionCheckMode": {
+                    "$ref": "#/components/schemas/ProtectionCheckMode"
                   }
                 }
               }
@@ -11802,6 +11809,12 @@
                   "currentStageId": {
                     "nullable": true,
                     "type": "string"
+                  },
+                  "doorAddsAllowed": {
+                    "type": "boolean"
+                  },
+                  "protectionCheck": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -14951,6 +14964,909 @@
           }
         }
       }
+    },
+    "/api/v1/tournaments/{id}/weapons": {
+      "post": {
+        "operationId": "addTournamentWeapon",
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Add a weapon to the weapon check",
+        "description": "Event or tournament admins. `order` defaults to after the last weapon.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The weapon.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTournamentWeapon"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event or tournament admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tournament not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEAPON_EXISTS or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tournament-weapons/{id}": {
+      "patch": {
+        "operationId": "updateTournamentWeapon",
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Rename or reorder a weapon",
+        "description": "Event or tournament admins.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The weapon.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTournamentWeapon"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid name or order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event or tournament admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Weapon not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEAPON_EXISTS or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTournamentWeapon",
+        "tags": [
+          "Tournaments"
+        ],
+        "summary": "Remove a weapon",
+        "description": "Event or tournament admins. Removes the weapon's check results too.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event or tournament admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Weapon not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/desk": {
+      "get": {
+        "operationId": "getEventDesk",
+        "tags": [
+          "Events"
+        ],
+        "summary": "The check-in desk",
+        "description": "For anyone with a desk right: Event admins, head referees, the volunteer coordinator, the check-in desk and gear checkers (403 NO_DESK_ACCESS otherwise). Readable in every Event status; `open` says whether actions work now.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The desk.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiDesk"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NO_DESK_ACCESS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/event-participants/{id}/check-in": {
+      "post": {
+        "operationId": "checkInParticipant",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Check a participant in",
+        "description": "Event admins (and system admins), head referees (any scope), the volunteer coordinator and the check-in desk. Records who and when; checking in again keeps the first.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The participant as the desk shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiDeskParticipant"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NO_DESK_ACCESS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHECK_IN_CLOSED or PARTICIPANT_WITHDRAWN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "undoCheckIn",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Undo a check-in",
+        "description": "Event admins (and system admins), head referees (any scope), the volunteer coordinator and the check-in desk. Clears who and when.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The participant as the desk shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiDeskParticipant"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NO_DESK_ACCESS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHECK_IN_CLOSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/event-participants/{id}/checks": {
+      "put": {
+        "operationId": "setParticipantCheck",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Record a protection or weapon check",
+        "description": "Event admins, gear checkers and head referees (a head referee of one tournament only for that tournament's tiles, or the Event-wide Gear tile of someone who fights in it). Overwrites an earlier result with the new who and when. Only while the Event is CHECK_IN or LIVE.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CheckTileKey"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "result"
+                    ],
+                    "properties": {
+                      "result": {
+                        "$ref": "#/components/schemas/CheckResult"
+                      },
+                      "note": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The participant as the desk shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiDeskParticipant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid kind or result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NO_DESK_ACCESS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHECK_IN_CLOSED, PARTICIPANT_WITHDRAWN or CHECK_NOT_APPLICABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearParticipantCheck",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Clear a check (back to not checked)",
+        "description": "Event admins, gear checkers and head referees (a head referee of one tournament only for that tournament's tiles, or the Event-wide Gear tile of someone who fights in it). The tile key comes in the JSON body or as query parameters kind, tournamentId, weaponId.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckTileKey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The participant as the desk shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiDeskParticipant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid kind.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NO_DESK_ACCESS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event participant not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHECK_IN_CLOSED or CHECK_NOT_APPLICABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/door-participants": {
+      "post": {
+        "operationId": "addDoorParticipant",
+        "tags": [
+          "Event Participants"
+        ],
+        "summary": "Add a participant at the door",
+        "description": "Event admins (and system admins), head referees (any scope), the volunteer coordinator and the check-in desk. In one transaction: creates the person (name, optional club; username = the name made unique with a number) or takes an existing person (userId) who is not in the Event yet, adds the event participant with its entries and volunteer flag, and checks them in. Needs the Event CHECK_IN or LIVE, the Event's door switch, and per tournament its switch with no match started.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "tournamentIds"
+                ],
+                "description": "`name` is required without `userId`. At least one tournament, or isVolunteer true.",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "clubId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "userId": {
+                    "type": "string"
+                  },
+                  "tournamentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "isVolunteer": {
+                    "type": "boolean",
+                    "description": "Omitted: the Event's allFightersAreVolunteers default."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new participant and its linking code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiDoorParticipantResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, unknown club or a tournament of another Event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NO_DESK_ACCESS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event or person not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHECK_IN_CLOSED, DOOR_ADDS_CLOSED, TOURNAMENT_CLOSED_FOR_DOOR or PARTICIPANT_EXISTS.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/pool-notices": {
+      "get": {
+        "operationId": "getEventPoolNotices",
+        "tags": [
+          "Events"
+        ],
+        "summary": "New fighters not in a pool",
+        "description": "Event admins only. Checked-in fighters with an entry in a tournament whose pools already have fighters assigned (and have not started), but who are in none of its pools.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiPoolNotices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Event admin access required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -15313,7 +16229,8 @@
           "participantStatus",
           "isVolunteer",
           "seed",
-          "user"
+          "user",
+          "checkedIn"
         ],
         "properties": {
           "id": {
@@ -15342,6 +16259,10 @@
           },
           "user": {
             "$ref": "#/components/schemas/ApiUser"
+          },
+          "checkedIn": {
+            "type": "boolean",
+            "description": "Whether the event participant has checked in at the desk."
           }
         }
       },
@@ -15696,7 +16617,10 @@
           "order",
           "color",
           "entries",
-          "stages"
+          "stages",
+          "doorAddsAllowed",
+          "protectionCheck",
+          "weapons"
         ],
         "properties": {
           "id": {
@@ -15733,6 +16657,21 @@
             "items": {
               "$ref": "#/components/schemas/ApiStage"
             }
+          },
+          "doorAddsAllowed": {
+            "type": "boolean",
+            "description": "Door adds for this tournament (also needs the Event switch; closes once a match of the tournament has started)."
+          },
+          "protectionCheck": {
+            "type": "boolean",
+            "description": "The protection check for this tournament; used only when the Event's mode is PER_TOURNAMENT."
+          },
+          "weapons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiTournamentWeapon"
+            },
+            "description": "Weapons to check, in order; empty = the tournament supplies its own."
           }
         }
       },
@@ -16049,7 +16988,9 @@
           "minimumOfficials",
           "startTimeMinutes",
           "endTimeMinutes",
-          "allowedActions"
+          "allowedActions",
+          "doorAddsAllowed",
+          "protectionCheckMode"
         ],
         "properties": {
           "id": {
@@ -16140,6 +17081,13 @@
               "$ref": "#/components/schemas/EventAction"
             },
             "description": "Lifecycle actions that would succeed now; filled on GET /events/{id} and the transition response, empty in the list."
+          },
+          "doorAddsAllowed": {
+            "type": "boolean",
+            "description": "Participants may be added at the door (each tournament must allow it too)."
+          },
+          "protectionCheckMode": {
+            "$ref": "#/components/schemas/ProtectionCheckMode"
           }
         }
       },
@@ -16157,7 +17105,9 @@
           "address",
           "minimumOfficials",
           "startTimeMinutes",
-          "endTimeMinutes"
+          "endTimeMinutes",
+          "doorAddsAllowed",
+          "protectionCheckMode"
         ],
         "properties": {
           "id": {
@@ -16207,6 +17157,13 @@
             "maximum": 1439,
             "nullable": true,
             "description": "Minutes after midnight; null = open end."
+          },
+          "doorAddsAllowed": {
+            "type": "boolean",
+            "description": "Participants may be added at the door (each tournament must allow it too)."
+          },
+          "protectionCheckMode": {
+            "$ref": "#/components/schemas/ProtectionCheckMode"
           }
         }
       },
@@ -16251,7 +17208,7 @@
             "description": "Machine-readable refusal code, when the refusal has one."
           }
         },
-        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished, and no result can be written into such a match through POST /matches/{id}/complete), and the transition reasons on POST /events/{id}/transitions. Event roles: ROLE_EXISTS (the person already has this role), NOT_IN_EVENT (only a participant who has not withdrawn, or an Event admin, can hold a role). Linking codes: LINK_NOT_FOUND (unknown or replaced code), LINK_USED (the link was used already), HAS_ACCOUNT (the person has a password already; sign in to link), USERNAME_TAKEN, ALREADY_PARTICIPANT (the signed-in account already takes part in the same event, tournament or competition), LINKED_TO_OTHER_ACCOUNT (the participant belongs to another real account)."
+        "description": "Event lifecycle refusals carry a `reason`: EVENT_READ_ONLY (FINISHED or ARCHIVED Event), ALREADY_FOUGHT (a fought match would change), CHECK_IN_SLOT (the check-in time slot stays first and holds no phases), EVENT_LIVE (a tournament cannot move into or out of a live Event), PARTICIPANT_WITHDRAWN (no new tournament entry for a participant who withdrew from the Event), PARTICIPANT_EXISTS (the person already takes part in the Event), BOUT_RUNNING (a bout of the withdrawing participant is running), WITHDRAWAL_APPLIED (a withdrawal already moved the bracket or a pool bout, so it cannot be undone), FIGHTER_WITHDRAWN (a live bout whose fighter withdrew cannot be started, scored or finished, and no result can be written into such a match through POST /matches/{id}/complete), and the transition reasons on POST /events/{id}/transitions. Event roles: ROLE_EXISTS (the person already has this role), NOT_IN_EVENT (only a participant who has not withdrawn, or an Event admin, can hold a role). Linking codes: LINK_NOT_FOUND (unknown or replaced code), LINK_USED (the link was used already), HAS_ACCOUNT (the person has a password already; sign in to link), USERNAME_TAKEN, ALREADY_PARTICIPANT (the signed-in account already takes part in the same event, tournament or competition), LINKED_TO_OTHER_ACCOUNT (the participant belongs to another real account). Check-in: NO_DESK_ACCESS (no desk right for this action), CHECK_IN_CLOSED (only while the Event is CHECK_IN or LIVE), CHECK_NOT_APPLICABLE (the person has no such check tile), DOOR_ADDS_CLOSED (the Event does not allow door adds), TOURNAMENT_CLOSED_FOR_DOOR (the tournament's switch is off or a match of it has started), WEAPON_EXISTS (the tournament has a weapon with this name)."
       },
       "ChatMemberRole": {
         "type": "string",
@@ -20945,7 +21902,8 @@
           "unscheduledStages",
           "scheduleOverrunsEnd",
           "understaffedPhases",
-          "scheduledPhaseCount"
+          "scheduledPhaseCount",
+          "notCheckedIn"
         ],
         "properties": {
           "tournamentsWithoutFighters": {
@@ -21047,6 +22005,29 @@
           "scheduledPhaseCount": {
             "type": "integer",
             "description": "0 blocks GO_LIVE (NO_SCHEDULED_PHASE)."
+          },
+          "notCheckedIn": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "participantId",
+                "userId",
+                "name"
+              ],
+              "properties": {
+                "participantId": {
+                  "type": "string"
+                },
+                "userId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Participants (fighters and volunteers) who have not withdrawn and have not checked in; a warning only."
           }
         }
       },
@@ -21214,7 +22195,8 @@
           "withdrawnBy",
           "linkCode",
           "linkedAt",
-          "hasAccount"
+          "hasAccount",
+          "checkedInAt"
         ],
         "properties": {
           "id": {
@@ -21341,6 +22323,12 @@
             "type": "boolean",
             "nullable": true,
             "description": "Whether the person has a password; null when the caller is not an Event admin."
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the person checked in; null when not checked in."
           }
         }
       },
@@ -22605,6 +23593,421 @@
               }
             },
             "nullable": true
+          }
+        }
+      },
+      "ProtectionCheckMode": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "EVENT",
+          "PER_TOURNAMENT"
+        ],
+        "description": "Whether and how the protection check is recorded: not at all, once per Event, or per tournament (each tournament's protectionCheck)."
+      },
+      "CheckKind": {
+        "type": "string",
+        "enum": [
+          "PROTECTION",
+          "WEAPON"
+        ]
+      },
+      "CheckResult": {
+        "type": "string",
+        "enum": [
+          "PASSED",
+          "FAILED"
+        ]
+      },
+      "ApiTournamentWeapon": {
+        "type": "object",
+        "required": [
+          "id",
+          "tournamentId",
+          "name",
+          "order"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tournamentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CheckTileKey": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "description": "Identifies a check tile. PROTECTION: tournamentId null for the Event-wide Gear tile, else the tournament. WEAPON: weaponId (its tournament is implied).",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CheckKind"
+          },
+          "tournamentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "weaponId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ApiCheckTile": {
+        "type": "object",
+        "required": [
+          "kind",
+          "tournamentId",
+          "weaponId",
+          "tournamentName",
+          "weaponName",
+          "state",
+          "note",
+          "checkedAt",
+          "checkedBy",
+          "editable"
+        ],
+        "description": "One check tile of a person: grey (NONE), green (PASSED) or red (FAILED).",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CheckKind"
+          },
+          "tournamentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "weaponId": {
+            "type": "string",
+            "nullable": true
+          },
+          "tournamentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "For the label: always on a per-tournament Gear tile; on weapon tiles only when the person fights in more than one tournament with weapons."
+          },
+          "weaponName": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PASSED",
+              "FAILED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "checkedBy": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "editable": {
+            "type": "boolean",
+            "description": "Whether the caller may record this check (a head referee only within their tournament(s))."
+          }
+        }
+      },
+      "ApiDeskParticipant": {
+        "type": "object",
+        "required": [
+          "id",
+          "userId",
+          "name",
+          "username",
+          "club",
+          "status",
+          "isVolunteer",
+          "checkedInAt",
+          "checkedInBy",
+          "tournaments",
+          "tiles"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "club": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/RegistrationStatus"
+          },
+          "isVolunteer": {
+            "type": "boolean"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "checkedInBy": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true
+          },
+          "tournaments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The tournaments the person fights in, in order."
+          },
+          "tiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiCheckTile"
+            }
+          }
+        }
+      },
+      "ApiDesk": {
+        "type": "object",
+        "required": [
+          "event",
+          "open",
+          "rights",
+          "counts",
+          "doorTournaments",
+          "participants"
+        ],
+        "description": "Everything the check-in desk and gear check screens need.",
+        "properties": {
+          "event": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "status",
+              "doorAddsAllowed",
+              "protectionCheckMode"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/components/schemas/EventStatus"
+              },
+              "doorAddsAllowed": {
+                "type": "boolean"
+              },
+              "protectionCheckMode": {
+                "$ref": "#/components/schemas/ProtectionCheckMode"
+              }
+            }
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Check-in, checks and door adds work now (Event CHECK_IN or LIVE)."
+          },
+          "rights": {
+            "type": "object",
+            "required": [
+              "checkIn",
+              "checks",
+              "addAtDoor"
+            ],
+            "properties": {
+              "checkIn": {
+                "type": "boolean"
+              },
+              "checks": {
+                "type": "boolean"
+              },
+              "addAtDoor": {
+                "type": "boolean"
+              }
+            }
+          },
+          "counts": {
+            "type": "object",
+            "required": [
+              "checkedIn",
+              "total",
+              "checksOpen"
+            ],
+            "description": "Over participants who have not withdrawn; checksOpen counts people with at least one grey tile.",
+            "properties": {
+              "checkedIn": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "checksOpen": {
+                "type": "integer"
+              }
+            }
+          },
+          "doorTournaments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Tournaments a participant can be added to at the door now; empty when the Event switch is off or the caller cannot add."
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiDeskParticipant"
+            }
+          }
+        }
+      },
+      "ApiDoorParticipantResult": {
+        "type": "object",
+        "required": [
+          "participant",
+          "linkCode"
+        ],
+        "properties": {
+          "participant": {
+            "$ref": "#/components/schemas/ApiDeskParticipant"
+          },
+          "linkCode": {
+            "type": "string",
+            "description": "The new participant's single-use linking code."
+          }
+        }
+      },
+      "ApiPoolNotices": {
+        "type": "object",
+        "required": [
+          "tournaments"
+        ],
+        "description": "Checked-in fighters (not withdrawn) in no pool of a tournament whose pools already have fighters assigned and have not started. Nothing is re-assigned automatically.",
+        "properties": {
+          "tournaments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "tournamentId",
+                "tournamentName",
+                "fighters"
+              ],
+              "properties": {
+                "tournamentId": {
+                  "type": "string"
+                },
+                "tournamentName": {
+                  "type": "string"
+                },
+                "fighters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "participantId",
+                      "userId",
+                      "name"
+                    ],
+                    "properties": {
+                      "participantId": {
+                        "type": "string"
+                      },
+                      "userId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

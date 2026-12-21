@@ -130,8 +130,11 @@ async function requireNoRunningBout(executor: DbExecutor, entryIds: string[]): P
   }
 }
 
-/** The ids among `matchIds` that have started: a result, exchanges, or a live bout that is running, done or has exchanges. */
-async function startedMatchIds(executor: DbExecutor, matchIds: string[]): Promise<Set<string>> {
+/**
+ * The ids among `matchIds` that have started: a result, exchanges, or a live bout that is running, done or has
+ * exchanges. A PENDING live bout without exchanges (as GO_LIVE projects them) has not started.
+ */
+export async function startedMatchIds(executor: DbExecutor, matchIds: string[]): Promise<Set<string>> {
   const started = new Set<string>();
   if (matchIds.length === 0) return started;
   const matches = await executor.selectFrom("Match").select(["id", "scoreA", "scoreB", "winnerEntryId"]).where("id", "in", matchIds).execute();

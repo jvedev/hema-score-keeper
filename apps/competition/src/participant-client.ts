@@ -12,6 +12,13 @@ import type {
   DayMatchDetail,
   DayMe,
   DayTimeline,
+  Desk,
+  DeskParticipant,
+  CheckResult,
+  CheckTileKey,
+  DoorParticipantInput,
+  DoorParticipantResult,
+  PersonSearchResult,
   EventDayEvent,
   HistoryBout,
   InvitePreview,
@@ -138,6 +145,22 @@ export class ParticipantClient {
   dayMe = (eventId: string) => this.#send<DayMe>("GET", `/events/${e(eventId)}/day/me`);
   /** The result for everyone; full detail (exchanges, warnings, corrections) for own matches and officials. */
   dayMatch = (eventId: string, matchId: string) => this.#send<DayMatchDetail>("GET", `/events/${e(eventId)}/day/matches/${e(matchId)}`);
+  /** The check-in desk and gear check data (403 NO_DESK_ACCESS without a desk role). */
+  desk = (eventId: string) => this.#send<Desk>("GET", `/events/${e(eventId)}/desk`);
+  /** 409 CHECK_IN_CLOSED outside CHECK_IN/LIVE, PARTICIPANT_WITHDRAWN for a withdrawn person. */
+  checkIn = (participantId: string) => this.#send<DeskParticipant>("POST", `/event-participants/${e(participantId)}/check-in`);
+  undoCheckIn = (participantId: string) => this.#send<DeskParticipant>("DELETE", `/event-participants/${e(participantId)}/check-in`);
+  /** Records a tile green or red (409 CHECK_NOT_APPLICABLE when the tile no longer applies). */
+  setCheck = (participantId: string, key: CheckTileKey, result: CheckResult, note?: string | null) =>
+    this.#send<DeskParticipant>("PUT", `/event-participants/${e(participantId)}/checks`, { ...key, result, note: note ?? null });
+  /** Back to grey (not checked). */
+  clearCheck = (participantId: string, key: CheckTileKey) =>
+    this.#send<DeskParticipant>("DELETE", `/event-participants/${e(participantId)}/checks`, key);
+  /** Adds and checks in a person at the door (409 DOOR_ADDS_CLOSED, TOURNAMENT_CLOSED_FOR_DOOR, PARTICIPANT_EXISTS). */
+  addAtDoor = (eventId: string, input: DoorParticipantInput) =>
+    this.#send<DoorParticipantResult>("POST", `/events/${e(eventId)}/door-participants`, input);
+  /** People by name or username (at least two characters), e.g. to add an existing person at the door. */
+  peopleSearch = (query: string) => this.#send<PersonSearchResult[]>("GET", `/people?q=${e(query)}`);
 
   #send<T>(method: string, path: string, body?: unknown, authenticated = true): Promise<T> {
     return this.#api.send<T>(method, path, body, authenticated);

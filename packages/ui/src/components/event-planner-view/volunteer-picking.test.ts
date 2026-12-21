@@ -32,6 +32,7 @@ const participant = (username: string, overrides: Partial<ApiEventParticipant> =
   skills: { JUDGE: skill(null), JURY: skill(null) },
   withdrawnAt: null,
   withdrawnBy: null,
+  checkedInAt: null,
   ...overrides,
 });
 

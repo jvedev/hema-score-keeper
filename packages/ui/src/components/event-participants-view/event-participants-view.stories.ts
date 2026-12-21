@@ -20,6 +20,7 @@ const base = {
   linkCode: "AbCdEfGh12345678",
   linkedAt: null,
   hasAccount: false,
+  checkedInAt: null,
 };
 
 const participants: ApiEventParticipant[] = [
