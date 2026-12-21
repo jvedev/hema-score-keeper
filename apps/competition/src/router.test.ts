@@ -16,6 +16,13 @@ const cases: Array<[string, Route]> = [
   ["/hema-score-keeper/competition/link/Xy_-9z", { name: "link", code: "Xy_-9z" }],
   ["/hema-score-keeper/competition/events/e1", { name: "event-day", eventId: "e1" }],
   ["/hema-score-keeper/competition/events/e1/my-code", { name: "my-code", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/arenas", { name: "day-arenas", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/arenas/a1", { name: "day-arena", eventId: "e1", arenaId: "a1" }],
+  ["/hema-score-keeper/competition/events/e1/timeline", { name: "day-timeline", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/me/matches", { name: "day-my-matches", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/me/duties", { name: "day-my-duties", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/matches/m1", { name: "day-match", eventId: "e1", matchId: "m1" }],
+  ["/hema-score-keeper/competition/events/e1/brackets/t1", { name: "day-bracket", eventId: "e1", tournamentId: "t1" }],
 ];
 
 describe("router", () => {
@@ -76,5 +83,7 @@ describe("navItemFor", () => {
     expect(navItemFor({ name: "link", code: "abc" })).toBe("home");
     expect(navItemFor({ name: "event-day", eventId: "e1" })).toBe("home");
     expect(navItemFor({ name: "my-code", eventId: "e1" })).toBe("home");
+    expect(navItemFor({ name: "day-match", eventId: "e1", matchId: "m1" })).toBe("home");
+    expect(navItemFor({ name: "day-bracket", eventId: "e1", tournamentId: "t1" })).toBe("home");
   });
 });

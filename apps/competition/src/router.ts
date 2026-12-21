@@ -18,7 +18,15 @@ export type Route =
   /** The Event-day page: a section per role the person has in the Event. */
   | { name: "event-day"; eventId: string }
   /** The person's own QR code for the desk. */
-  | { name: "my-code"; eventId: string };
+  | { name: "my-code"; eventId: string }
+  /** Event-day overviews (plan phase 4): all arenas, one arena, the timeline, own matches and duties, a match, a bracket. */
+  | { name: "day-arenas"; eventId: string }
+  | { name: "day-arena"; eventId: string; arenaId: string }
+  | { name: "day-timeline"; eventId: string }
+  | { name: "day-my-matches"; eventId: string }
+  | { name: "day-my-duties"; eventId: string }
+  | { name: "day-match"; eventId: string; matchId: string }
+  | { name: "day-bracket"; eventId: string; tournamentId: string };
 
 /** The main tabs (sidebar on a laptop, bottom tabs on a phone). */
 export type NavItem = "home" | "competitions" | "profile";
@@ -36,6 +44,13 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   link: "home",
   "event-day": "home",
   "my-code": "home",
+  "day-arenas": "home",
+  "day-arena": "home",
+  "day-timeline": "home",
+  "day-my-matches": "home",
+  "day-my-duties": "home",
+  "day-match": "home",
+  "day-bracket": "home",
 };
 
 /** The tab a page belongs to. */
@@ -72,6 +87,17 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
   }
   if (first === "events" && id && second === "my-code" && parts.length === 3) {
     return { name: "my-code", eventId: id };
+  }
+  if (first === "events" && id && parts.length === 3) {
+    if (second === "arenas") return { name: "day-arenas", eventId: id };
+    if (second === "timeline") return { name: "day-timeline", eventId: id };
+  }
+  if (first === "events" && id && third && parts.length === 4) {
+    if (second === "arenas") return { name: "day-arena", eventId: id, arenaId: third };
+    if (second === "matches") return { name: "day-match", eventId: id, matchId: third };
+    if (second === "brackets") return { name: "day-bracket", eventId: id, tournamentId: third };
+    if (second === "me" && third === "matches") return { name: "day-my-matches", eventId: id };
+    if (second === "me" && third === "duties") return { name: "day-my-duties", eventId: id };
   }
   if (first === "tournaments" && id && parts.length === 2) {
     return { name: "live-tournament", tournamentId: id };
@@ -127,6 +153,20 @@ function relativePath(route: Route): string {
       return `events/${e(route.eventId)}`;
     case "my-code":
       return `events/${e(route.eventId)}/my-code`;
+    case "day-arenas":
+      return `events/${e(route.eventId)}/arenas`;
+    case "day-arena":
+      return `events/${e(route.eventId)}/arenas/${e(route.arenaId)}`;
+    case "day-timeline":
+      return `events/${e(route.eventId)}/timeline`;
+    case "day-my-matches":
+      return `events/${e(route.eventId)}/me/matches`;
+    case "day-my-duties":
+      return `events/${e(route.eventId)}/me/duties`;
+    case "day-match":
+      return `events/${e(route.eventId)}/matches/${e(route.matchId)}`;
+    case "day-bracket":
+      return `events/${e(route.eventId)}/brackets/${e(route.tournamentId)}`;
   }
 }
 

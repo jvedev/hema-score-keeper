@@ -24,21 +24,37 @@ function event(overrides: Partial<EventDayEvent> = {}): EventDayEvent {
 }
 
 describe("event-day sections", () => {
-  it("a fighter gets My code and My matches; matches come later", () => {
+  const OVERVIEWS = ["arenas", "timeline", "brackets"];
+
+  it("a fighter gets My code, My matches and the overviews, all live", () => {
     const sections = eventDaySections(event({ participantId: "p1", fights: true }), translate);
     expect(sections.map((section) => [section.kind, section.later])).toEqual([
       ["my-code", false],
-      ["my-matches", true],
+      ["my-matches", false],
+      ["arenas", false],
+      ["timeline", false],
+      ["brackets", false],
     ]);
     expect(sections[0]!.title).toBe("app.eventDay.section.my-code");
     expect(sections[0]!.description).toBe("app.eventDay.section.my-code.description");
+    expect(sections.every((section) => section.note === null)).toBe(true);
   });
 
-  it("no My code without an event participant (an Event admin only)", () => {
-    expect(eventDaySections(event({ isEventAdmin: true }), translate).map((section) => section.kind)).toEqual(["event-admin"]);
+  it("no My code without an event participant (an Event admin only); the admin gets the match-detail note", () => {
+    const sections = eventDaySections(event({ isEventAdmin: true }), translate);
+    expect(sections.map((section) => section.kind)).toEqual([...OVERVIEWS, "event-admin"]);
+    const admin = sections.find((section) => section.kind === "event-admin")!;
+    expect(admin.later).toBe(true);
+    expect(admin.note).toBe("app.eventDay.section.matchDetailNote");
   });
 
-  it("orders every role's section, one each, all for later", () => {
+  it("a ringmaster gets My duties and Ringmaster, also without the volunteer flag", () => {
+    const sections = eventDaySections(event({ participantId: "p1", ringmaster: true }), translate);
+    expect(sections.map((section) => section.kind)).toEqual(["my-code", "my-duties", "ringmaster", ...OVERVIEWS]);
+    expect(sections.every((section) => !section.later)).toBe(true);
+  });
+
+  it("orders every role's section, one each; the role sections stay for later", () => {
     const sections = eventDaySections(
       event({
         participantId: "p1",
@@ -58,6 +74,7 @@ describe("event-day sections", () => {
     expect(sections.map((section) => section.kind)).toEqual([
       "my-code",
       "my-duties",
+      ...OVERVIEWS,
       "event-admin",
       "head-referee",
       "volunteer-coordinator",
@@ -65,7 +82,15 @@ describe("event-day sections", () => {
       "check-in-desk",
       "gear-check",
     ]);
-    expect(sections.filter((section) => !section.later).map((section) => section.kind)).toEqual(["my-code"]);
+    expect(sections.filter((section) => section.later).map((section) => section.kind)).toEqual([
+      "event-admin",
+      "head-referee",
+      "volunteer-coordinator",
+      "director",
+      "check-in-desk",
+      "gear-check",
+    ]);
+    expect(sections.filter((section) => section.note !== null).map((section) => section.kind)).toEqual(["event-admin", "head-referee"]);
     expect(sections.find((section) => section.kind === "head-referee")!.description).toBe(
       'app.eventDay.section.head-referee.description {"scope":"Longsword, Sabre"}',
     );
@@ -81,9 +106,9 @@ describe("event-day sections", () => {
       }),
       translate,
     );
-    expect(sections.map((section) => section.description)).toEqual([
+    expect(sections.find((section) => section.kind === "head-referee")!.description).toBe(
       'app.eventDay.section.head-referee.description {"scope":"app.eventDay.wholeEvent"}',
-    ]);
+    );
   });
 });
 

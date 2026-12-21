@@ -1,9 +1,12 @@
 import { currentLocale, escapeHtml, qrSvg, t } from "@hema/ui";
-import type { EventDayEvent } from "../api-types";
+import type { DayTimeline, EventDayEvent } from "../api-types";
 import type { AppContext } from "../app-context";
-import { eventDaySections, eventDaySummary, participantQrText, type EventDaySummary } from "../mappers/event-day";
+import { bracketTournaments } from "../mappers/day-overview";
+import { eventDaySections, eventDaySummary, participantQrText, type EventDaySection, type EventDaySummary } from "../mappers/event-day";
 import type { Translate } from "../mappers/translate";
-import { href } from "../router";
+import { SessionExpiredError } from "../participant-client";
+import { href, type Route } from "../router";
+import { wireNavLinks } from "./day-overview";
 
 const translate = t as Translate;
 
@@ -59,15 +62,61 @@ function notFound(container: HTMLElement, context: AppContext): void {
   backButton(container, t("app.eventDay.back"), () => context.navigate({ name: "home" }));
 }
 
-/** `/events/:id`: the Event-day page, a section card per role the person has. */
+function navLink(route: Route, label: string, primary = false): string {
+  return `<a class="button${primary ? " primary" : ""}" href="${escapeHtml(href(route))}" data-nav>${escapeHtml(label)}</a>`;
+}
+
+/**
+ * What a section card does. `brackets`: the tournaments with a bracket phase on the timeline (null when the timeline
+ * could not be loaded).
+ */
+export function sectionActionHtml(section: EventDaySection, eventId: string, brackets: Array<{ id: string; name: string }> | null): string {
+  if (section.later) {
+    return `${section.note ? `<p class="muted">${escapeHtml(section.note)}</p>` : ""}<p class="later">${escapeHtml(t("app.eventDay.later"))}</p>`;
+  }
+  const open = t("app.eventDay.section.open");
+  switch (section.kind) {
+    case "my-code":
+      return `<div class="row"><button type="button" class="primary show-code">${escapeHtml(t("app.eventDay.section.my-code.show"))}</button></div>`;
+    case "my-matches":
+      return `<div class="row">${navLink({ name: "day-my-matches", eventId }, open)}</div>`;
+    case "my-duties":
+      return `<div class="row">${navLink({ name: "day-my-duties", eventId }, open)}</div>`;
+    case "ringmaster":
+      return `<div class="row"><button type="button" class="open-ringmaster">${escapeHtml(t("app.eventDay.section.ringmaster.open"))}</button></div>`;
+    case "arenas":
+      return `<div class="row">${navLink({ name: "day-arenas", eventId }, open)}</div>`;
+    case "timeline":
+      return `<div class="row">${navLink({ name: "day-timeline", eventId }, open)}</div>`;
+    case "brackets":
+      return brackets && brackets.length > 0
+        ? `<div class="row">${brackets.map((tournament) => navLink({ name: "day-bracket", eventId, tournamentId: tournament.id }, tournament.name)).join("")}</div>`
+        : `<p class="later">${escapeHtml(t("app.eventDay.section.brackets.none"))}</p>`;
+    default:
+      return "";
+  }
+}
+
+/** The timeline only feeds the bracket links: without it the page still works. */
+async function loadTimeline(context: AppContext, eventId: string): Promise<DayTimeline | null> {
+  try {
+    return await context.client.dayTimeline(eventId);
+  } catch (error) {
+    if (error instanceof SessionExpiredError) throw error;
+    return null;
+  }
+}
+
+/** `/events/:id`: the Event-day page, a section card per role the person has, plus the overviews. */
 export async function renderEventDayScreen(container: HTMLElement, context: AppContext, eventId: string): Promise<void> {
-  const event = await loadEvent(context, eventId);
+  const [event, timeline] = await Promise.all([loadEvent(context, eventId), loadTimeline(context, eventId)]);
   if (!event) {
     notFound(container, context);
     return;
   }
   const summary = summaryOf(event);
   const sections = eventDaySections(event, translate);
+  const brackets = timeline ? bracketTournaments(timeline) : null;
   container.innerHTML = `<div>
       <p class="eyebrow">${escapeHtml([summary.status, summary.when].filter(Boolean).join(" · "))}</p>
       <h1>${escapeHtml(summary.name)}</h1>
@@ -78,17 +127,34 @@ export async function renderEventDayScreen(container: HTMLElement, context: AppC
         (section) => `<section class="panel event-section" data-section="${section.kind}">
           <h2>${escapeHtml(section.title)}</h2>
           <p class="muted">${escapeHtml(section.description)}</p>
-          ${
-            section.later
-              ? `<p class="later">${escapeHtml(t("app.eventDay.later"))}</p>`
-              : `<div class="row"><button type="button" class="primary show-code">${escapeHtml(t("app.eventDay.section.my-code.show"))}</button></div>`
-          }
+          ${sectionActionHtml(section, eventId, brackets)}
         </section>`,
       )
       .join("")}</div>`;
   backButton(container, t("app.eventDay.back"), () => context.navigate({ name: "home" }));
+  wireNavLinks(container, context);
   container.querySelector<HTMLButtonElement>("button.show-code")?.addEventListener("click", () => {
     context.navigate({ name: "my-code", eventId });
+  });
+  const ringmaster = container.querySelector<HTMLButtonElement>("button.open-ringmaster");
+  ringmaster?.addEventListener("click", () => {
+    ringmaster.disabled = true;
+    void context.client
+      .dayMe(eventId)
+      .then((me) => {
+        if (me.ringmasterArenaId) {
+          context.navigate({ name: "day-arena", eventId, arenaId: me.ringmasterArenaId });
+        } else {
+          context.toast(t("app.eventDay.section.ringmaster.none"));
+        }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof SessionExpiredError) context.sessionExpired();
+        else context.toast(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        ringmaster.disabled = false;
+      });
   });
 }
 

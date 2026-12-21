@@ -2,13 +2,18 @@ import type { EventDayEvent, EventRoleName } from "../api-types";
 import type { Translate } from "./translate";
 
 /**
- * The sections of the Event-day page (plan phase 3, decision 8), one per role the person has.
+ * The sections of the Event-day page (plan phase 3, decision 8), one per role the person has, plus the
+ * overviews everyone with a place in the Event sees (phase 4).
  * `later`: its content comes in a later phase; the card only says what it will be for.
  */
 export type EventDaySectionKind =
   | "my-code"
   | "my-matches"
   | "my-duties"
+  | "ringmaster"
+  | "arenas"
+  | "timeline"
+  | "brackets"
   | "event-admin"
   | "head-referee"
   | "volunteer-coordinator"
@@ -21,6 +26,8 @@ export interface EventDaySection {
   title: string;
   description: string;
   later: boolean;
+  /** An extra line about what already works (head referee, Event admin: match details from the arena view). */
+  note: string | null;
 }
 
 /** The Event's line on Home and at the top of its page. */
@@ -47,6 +54,10 @@ const ORDER: readonly EventDaySectionKind[] = [
   "my-code",
   "my-matches",
   "my-duties",
+  "ringmaster",
+  "arenas",
+  "timeline",
+  "brackets",
   "event-admin",
   "head-referee",
   "volunteer-coordinator",
@@ -62,16 +73,34 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
   const kinds = new Set<EventDaySectionKind>();
   if (event.participantId !== null) kinds.add("my-code");
   if (event.fights) kinds.add("my-matches");
-  if (event.volunteers) kinds.add("my-duties");
+  // A ringmaster duty is a duty too, even for someone not entered as a volunteer.
+  if (event.volunteers || event.ringmaster) kinds.add("my-duties");
+  if (event.ringmaster) kinds.add("ringmaster");
+  // Everyone with a place in the Event sees the overviews.
+  kinds.add("arenas");
+  kinds.add("timeline");
+  kinds.add("brackets");
   if (event.isEventAdmin) kinds.add("event-admin");
   for (const role of event.roles) kinds.add(ROLE_SECTION[role.role]);
   return ORDER.filter((kind) => kinds.has(kind)).map((kind) => ({
     kind,
     title: translate(`app.eventDay.section.${kind}`),
     description: kind === "head-referee" ? headRefereeScope(event, translate) : translate(`app.eventDay.section.${kind}.description`),
-    later: kind !== "my-code",
+    later: !LIVE_SECTIONS.has(kind),
+    note: kind === "head-referee" || kind === "event-admin" ? translate("app.eventDay.section.matchDetailNote") : null,
   }));
 }
+
+/** Sections with working content; the other role sections arrive in later phases. */
+const LIVE_SECTIONS: ReadonlySet<EventDaySectionKind> = new Set([
+  "my-code",
+  "my-matches",
+  "my-duties",
+  "ringmaster",
+  "arenas",
+  "timeline",
+  "brackets",
+]);
 
 /** A head referee may hold the role for several tournaments, or for the whole Event. */
 function headRefereeScope(event: EventDayEvent, translate: Translate): string {

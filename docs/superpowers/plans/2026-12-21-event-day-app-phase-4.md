@@ -55,7 +55,7 @@
 - `/me/event-day` gains `ringmaster: boolean` (has a FACILITATOR assignment).
 - OpenAPI; participant-app client methods and types; backend tests per route (access, a pool before and during live scoring with `TestClock`, bracket, own detail vs other detail, corrections listed).
 
-### Task 3: Participant app screens
+### Task 3: Participant app screens — [x] done 2026-12-21
 - Event page sections become live: *Arenas* (everyone), *Timeline* (everyone), *My matches* (fighters), *My duties* (volunteers), *Ringmaster* (decision 9), *Brackets* (one link per tournament with a bracket stage). Routes `/events/:id/arenas`, `/events/:id/arenas/:arenaId`, `/events/:id/timeline`, `/events/:id/me/matches`, `/events/:id/matches/:matchId`, `/events/:id/me/duties`, `/events/:id/brackets/:tournamentId`.
 - Pure mappers with tests (ahead/behind text, ETA text, status chips, bracket columns), screen tests for the main states, polling with disposer (decision 12). Mobile-first.
 
@@ -106,3 +106,30 @@
   - Open: no dev restart was run (left to the coordinator); a match's own ruleset (Match.rulesetId) is not used for the
     planned pace (stage → tournament → Event only).
   - Next: Task 3 (participant app screens).
+- 2026-12-21: Task 3 built (not committed, not browser-checked).
+  - Routes (all under the Home tab) in `apps/competition/src/router.ts`: `day-arenas`, `day-arena`, `day-timeline`,
+    `day-my-matches`, `day-my-duties`, `day-match`, `day-bracket` for the paths of this task; wired in `main.ts`.
+  - Pure mapper `src/mappers/day-overview.ts` (+ test): ahead/behind chip (within ±2 min "on schedule", behind = bad,
+    ahead = good), phase and match status chips, "12 of 20 fought", phase clock text (running "ends about", done
+    "ended", not started "starts about"), expected start with the planned time only when it differs, score, duty role
+    (FACILITATOR → Ringmaster), exchange rows (signed points, double/deduction/undone), bracket tournaments from the
+    timeline, bracket columns (titled Final / Semi-finals / Quarter-finals / Round of N by main-match count; a
+    BRONZE_FINAL stage or bronze match marked). Test fixtures in `src/mappers/day-fixtures.ts`.
+  - Event page sections (`mappers/event-day.ts`): *My matches* (fights), *My duties* (volunteers or ringmaster),
+    *Ringmaster* (button: loads `/day/me` and opens the arena of `ringmasterArenaId`, toast when none), *Arenas*,
+    *Timeline* and *Brackets* (everyone; one link per tournament with a non-POOL phase on `/day/timeline`, "No bracket
+    is scheduled yet" otherwise; the page loads the timeline next to `/me/event-day` and ignores its failure). The
+    other role sections stay "Available in a later update"; Event admin and head referee get a note that every match's
+    detail opens from the arena view (section field `note`).
+  - Screens `src/screens/day-overview.ts`: pure `...Html` builders (tested with `@hema/ui` mocked) inside one polling
+    frame (back button, "Updated HH:MM:SS", Refresh button, error line; 15 s poll, timer disposed on leave). Arena
+    detail, match and bracket go back through the browser history when opened in the app, else to the arenas / Event
+    page. In-app links are `a[data-nav]` handled by `wireNavLinks`. Styles at the end of `src/styles.css`.
+  - Deviation: a match's start/finish time (`full.startedAt`/`finishedAt`, ISO only) is formatted on the device;
+    exchange and correction times use the server's `HH:MM:SS`/`HH:MM`. On a phone at the venue that is the same zone.
+  - i18n: `app.eventDay.*` keys added in `en.ts` and `nl.ts`.
+  - Tests: competition 199 passed (16 files); typecheck clean; `@hema/ui` i18n 11 passed; a scratch `vite build`
+    succeeded.
+  - Open: no dev restart or browser check (Task 4). The arenas card is one link (its running/next matches are not
+    separately tappable; the arena detail has them).
+  - Next: Task 4 (demo data, browser check, docs).

@@ -664,3 +664,403 @@ h2 {
 .login-card button.have-account {
   justify-self: start;
 }
+
+/* ---------- event day overviews: arenas, arena, timeline, own matches and duties, match, bracket ---------- */
+.day-screen .block {
+  display: grid;
+  gap: 10px;
+}
+
+.day-screen h3 {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.day-body {
+  display: grid;
+  gap: 16px;
+}
+
+.day-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.day-toolbar [data-updated] {
+  flex: 1;
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.day-refresh {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+.day-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.day-chip[data-tone="live"] {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.day-chip[data-tone="good"] {
+  border-color: var(--verdigris);
+  color: var(--verdigris);
+}
+
+.day-chip[data-tone="bad"] {
+  border-color: var(--rust);
+  color: var(--rust);
+}
+
+.day-chip[data-tone="warn"] {
+  color: var(--rust);
+}
+
+.day-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.day-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.day-expected small {
+  font-size: 0.75rem;
+}
+
+.day-cards {
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 700px) {
+  .day-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.day-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--plate);
+  text-decoration: none;
+}
+
+.day-card:hover,
+.day-match:hover,
+.day-slot-phase:hover,
+.bracket-card:hover {
+  background: var(--raised);
+}
+
+.day-now {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--brass);
+  background: var(--raised);
+}
+
+.day-next {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.day-next li[data-mine] {
+  color: var(--brass);
+}
+
+.day-match-fighters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.day-match-fighters .day-fighter:last-child {
+  text-align: right;
+}
+
+.day-fighter {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-fighter[data-won] {
+  font-weight: 700;
+}
+
+.day-fighter[data-withdrawn] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.day-score {
+  font-family: var(--font-score);
+  font-size: 1.05rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.day-matches {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-match {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  text-decoration: none;
+}
+
+.day-match[data-mine] {
+  border-color: var(--brass);
+  border-left-width: 3px;
+}
+
+.day-match[data-status="RUNNING"] {
+  background: var(--raised);
+}
+
+.day-match[data-status="VOID"] .day-match-fighters {
+  color: var(--muted);
+}
+
+.day-order {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.day-my-match {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.day-my-match .muted {
+  font-size: 0.8rem;
+}
+
+/* Own matches have no order column. */
+.day-screen .day-match:has(.day-my-match) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.day-table-wrap {
+  overflow-x: auto;
+}
+
+.day-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-table th,
+.day-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--rule);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.day-table th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.day-table .name {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+.day-exchanges tr.undone td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.day-timeline {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-slot {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--plate);
+}
+
+.day-slot[data-current] {
+  border-color: var(--brass);
+  border-left-width: 4px;
+}
+
+.day-slot[data-kind="break"],
+.day-slot[data-kind="check-in"] {
+  border-style: dashed;
+  background: transparent;
+}
+
+.day-slot-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+
+.day-slot-time {
+  font-family: var(--font-score);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.day-slot-phases {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-slot-phase {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--raised);
+  text-decoration: none;
+}
+
+.day-result-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  font-size: 1.1rem;
+}
+
+.day-result-row .day-fighter:last-child {
+  text-align: right;
+}
+
+.day-result-row .day-score {
+  font-size: 1.8rem;
+}
+
+.day-detail p {
+  margin: 0;
+}
+
+.day-corrections {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+
+.bracket-columns {
+  display: grid;
+  grid-auto-columns: minmax(170px, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.bracket-column {
+  display: grid;
+  gap: 8px;
+  align-content: space-around;
+}
+
+.bracket-card {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--plate);
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.bracket-card[data-mine] {
+  border-color: var(--brass);
+}
+
+.bracket-card[data-status="RUNNING"] {
+  border-color: var(--brass);
+  background: var(--raised);
+}
+
+.bracket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bracket-card:has([data-won]) .bracket-row:not([data-won]) {
+  color: var(--muted);
+}
+
+.bracket-row span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bracket-row[data-won] {
+  font-weight: 700;
+}

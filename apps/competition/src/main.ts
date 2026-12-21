@@ -15,6 +15,15 @@ import { renderCompetitionScreen } from "./screens/competition";
 import { renderCompetitionsScreen } from "./screens/competitions";
 import { renderProfileScreen } from "./screens/profile";
 import { renderEventDayScreen, renderMyCodeScreen } from "./screens/event-day";
+import {
+  renderDayArenaScreen,
+  renderDayArenasScreen,
+  renderDayBracketScreen,
+  renderDayMatchScreen,
+  renderDayMyDutiesScreen,
+  renderDayMyMatchesScreen,
+  renderDayTimelineScreen,
+} from "./screens/day-overview";
 import { linkAccount, renderLinkLanding, renderLinkScreen } from "./screens/link";
 import { createShell, type Shell } from "./shell";
 import { handleTodoAction } from "./todo-actions";
@@ -163,6 +172,27 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "live-tournament":
         cleanup = await renderLiveTournamentScreen(screen, context, next.tournamentId);
+        break;
+      case "day-arenas":
+        cleanup = await renderDayArenasScreen(screen, context, next.eventId);
+        break;
+      case "day-arena":
+        cleanup = await renderDayArenaScreen(screen, context, next.eventId, next.arenaId);
+        break;
+      case "day-timeline":
+        cleanup = await renderDayTimelineScreen(screen, context, next.eventId);
+        break;
+      case "day-my-matches":
+        cleanup = await renderDayMyMatchesScreen(screen, context, next.eventId);
+        break;
+      case "day-my-duties":
+        cleanup = await renderDayMyDutiesScreen(screen, context, next.eventId);
+        break;
+      case "day-match":
+        cleanup = await renderDayMatchScreen(screen, context, next.eventId, next.matchId);
+        break;
+      case "day-bracket":
+        cleanup = await renderDayBracketScreen(screen, context, next.eventId, next.tournamentId);
         break;
     }
     if (token === renderToken) {
