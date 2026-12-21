@@ -18,6 +18,16 @@ A participant has a **status**: **Registered**, **Confirmed** or **Withdrawn**. 
 - **Rename**: changes the person's name.
 - **Remove** takes the person out of the Event (use **Withdraw** instead when they have already fought).
 
+## Linking link and CSV export
+
+Every participant gets a personal **linking link** as soon as they are added (one by one or by bulk import). With it, the person connects their account in the participant app to their place in this Event. The app is optional: nobody needs it to be checked in.
+
+- **Link** on a row opens the link with a QR code and **Copy**, and says whether it has been used (**Linked on …**) or not (**Not linked yet**).
+- The link works **once**. **New link** makes a fresh one; the old link stops working.
+- **Export CSV** downloads all participants (name, username, club, status and link), for example to send the links from your own mail or group app.
+
+What the person sees when they open the link: [Your account in the participant app](topic:participant-account).
+
 ## Judge and jury skills
 
 For Judge and Jury the page shows three things:
