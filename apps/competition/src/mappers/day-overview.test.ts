@@ -56,7 +56,8 @@ describe("progress and time", () => {
 
   it("running: ends about; done: ended; not started: starts about", () => {
     expect(phaseTimeText(phase(), translate)).toBe('app.eventDay.time.endsAbout {"time":"12:20"}');
-    expect(phaseTimeText(phase({ status: "DONE" }), translate)).toBe('app.eventDay.time.ended {"time":"12:20"}');
+    expect(phaseTimeText(phase({ status: "DONE", endedTime: "12:18" }), translate)).toBe('app.eventDay.time.ended {"time":"12:18"}');
+    expect(phaseTimeText(phase({ status: "DONE", endedTime: null }), translate)).toBe("app.eventDay.time.done");
     expect(phaseTimeText(phase({ status: "NOT_STARTED", expectedStartTime: "13:05" }), translate)).toBe(
       'app.eventDay.time.startsAbout {"time":"13:05"}',
     );

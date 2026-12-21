@@ -70,6 +70,8 @@ export interface ApiDayPhase {
   expectedEnd: string;
   expectedEndTime: string;
   /** Positive = behind, negative = ahead (minutes); null when unknown. */
+  /** When a done phase ended ("HH:MM"); null while not done or when it was decided without live scoring. */
+  endedTime: string | null;
   behindMinutes: number | null;
   paceMinutes: number;
   plannedPaceMinutes: number;
@@ -246,6 +248,7 @@ function apiPhase(model: DayModel, phase: DayPhase): ApiDayPhase {
     expectedStartTime: clockTime(progress.expectedStart),
     expectedEnd: iso(progress.expectedEnd),
     expectedEndTime: clockTime(progress.expectedEnd),
+    endedTime: progress.endedAt === null ? null : clockTime(progress.endedAt),
     behindMinutes: progress.behindMinutes,
     paceMinutes: Math.round(progress.paceMinutes),
     plannedPaceMinutes: progress.plannedPaceMinutes,

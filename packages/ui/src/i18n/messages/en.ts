@@ -487,6 +487,7 @@ export const en = {
   "app.eventDay.progress": "{fought} of {total} fought",
   "app.eventDay.time.endsAbout": "Ends about {time}",
   "app.eventDay.time.ended": "Ended {time}",
+  "app.eventDay.time.done": "Finished",
   "app.eventDay.time.startsAbout": "Starts about {time}",
   "app.eventDay.time.expected": "expected {time}",
   "app.eventDay.time.planned": "planned {time}",

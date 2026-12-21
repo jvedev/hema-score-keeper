@@ -145,8 +145,8 @@ describe("dayProgress", () => {
     expect(dayProgress([phase("p1", "ring", at(0), [])], at(0)).phases.get("p1")).toMatchObject({ status: "NOT_STARTED", total: 0, expectedEnd: at(0) });
   });
 
-  it("knows a done phase entered outside live scoring ended, without a time", () => {
+  it("knows a done phase entered outside live scoring ended, without a time (the planned end stands in for the ETA chain)", () => {
     const progress = dayProgress([phase("p1", "ring", at(0), [fought("a", null, null)])], at(30)).phases.get("p1")!;
-    expect(progress).toMatchObject({ status: "DONE", endedAt: null, behindMinutes: null, expectedEnd: at(30) });
+    expect(progress).toMatchObject({ status: "DONE", endedAt: null, behindMinutes: null, expectedEnd: at(5) });
   });
 });

@@ -46,14 +46,14 @@ export function progressText(phase: Pick<DayPhase, "fought" | "total">, translat
 
 /** What the clock says about a phase: when it ends (running), ended (done) or is expected to start (not started). */
 export function phaseTimeText(
-  phase: Pick<DayPhase, "status" | "expectedStartTime" | "expectedEndTime">,
+  phase: Pick<DayPhase, "status" | "expectedStartTime" | "expectedEndTime" | "endedTime">,
   translate: Translate,
 ): string {
   switch (phase.status) {
     case "RUNNING":
       return translate("app.eventDay.time.endsAbout", { time: phase.expectedEndTime });
     case "DONE":
-      return translate("app.eventDay.time.ended", { time: phase.expectedEndTime });
+      return phase.endedTime === null ? translate("app.eventDay.time.done") : translate("app.eventDay.time.ended", { time: phase.endedTime });
     case "NOT_STARTED":
       return translate("app.eventDay.time.startsAbout", { time: phase.expectedStartTime });
   }

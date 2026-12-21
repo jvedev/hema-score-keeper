@@ -130,7 +130,8 @@ export function dayProgress(phases: readonly ProgressPhaseInput[], now: number):
       const finishes = matches.flatMap((match) => (match.finishedAt !== null ? [match.finishedAt] : []));
       endedAt = finishes.length === 0 ? null : Math.max(...finishes);
       expectedStart = startedAt ?? phase.plannedStart;
-      expectedEnd = endedAt ?? now;
+      // Decided without live scoring (no finish times): chain on from the planned end, not from now.
+      expectedEnd = endedAt ?? phase.plannedStart + timed * planned * MINUTE;
       behindMinutes = endedAt === null ? null : wholeMinutes(endedAt - (phase.plannedStart + timed * planned * MINUTE));
     } else {
       // Running matches first: their remaining share (never below zero), then the rest in bout order.

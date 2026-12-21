@@ -20,6 +20,7 @@ export function phase(overrides: Partial<DayPhase> = {}): DayPhase {
     expectedStartTime: "10:30",
     expectedEnd: "2026-12-21T11:20:00.000Z",
     expectedEndTime: "12:20",
+    endedTime: null,
     behindMinutes: 5,
     paceMinutes: 6,
     plannedPaceMinutes: 5,

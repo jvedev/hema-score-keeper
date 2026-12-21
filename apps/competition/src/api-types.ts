@@ -355,6 +355,8 @@ export interface DayPhase {
   expectedEnd: string;
   expectedEndTime: string;
   /** Positive = behind, negative = ahead (minutes); null when unknown. */
+  /** When a done phase ended ("HH:MM"); null while not done or when decided without live scoring. */
+  endedTime: string | null;
   behindMinutes: number | null;
   paceMinutes: number;
   plannedPaceMinutes: number;

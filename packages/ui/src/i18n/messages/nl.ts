@@ -489,6 +489,7 @@ export const nl: Record<MessageKey, string> = {
   "app.eventDay.progress": "{fought} van {total} gevochten",
   "app.eventDay.time.endsAbout": "Klaar rond {time}",
   "app.eventDay.time.ended": "Klaar om {time}",
+  "app.eventDay.time.done": "Afgerond",
   "app.eventDay.time.startsAbout": "Begint rond {time}",
   "app.eventDay.time.expected": "verwacht {time}",
   "app.eventDay.time.planned": "gepland {time}",

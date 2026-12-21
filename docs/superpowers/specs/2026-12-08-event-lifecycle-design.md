@@ -367,7 +367,8 @@ Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); 
    linking code per event participant with link, QR and CSV export; own QR code in the app. *Built and browser-checked
    2026-12-21 (plan `plans/2026-12-20-event-day-app-phase-3.md`, `93756ce`..`136d712`).*
 4. **Overviews for everyone**: arena overview (ahead/behind, fought/to go, ETA), Event timeline,
-   results per pool and arena, bracket, own matches in detail, volunteer duties, ringmaster view.
+   results per pool and arena, bracket, own matches in detail, volunteer duties, ringmaster view. *Built and
+   browser-checked 2026-12-21 (plan `plans/2026-12-21-event-day-app-phase-4.md`).*
 5. **Check-in and checks**: check-in, adding at the door with its switches, protection and weapon
    check tiles and settings, checked-in-only auto-assignment, not-checked-in indicators in the
    planner, re-assign-pools notice, "everyone checked in" in the go-live checklist.
