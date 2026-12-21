@@ -364,7 +364,8 @@ Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); 
 
 3. **App base**: the participant app becomes the event-day app with sections per role; new roles
    (head referee, volunteer coordinator, director, gear checker; FACILITATOR shown as Ringmaster);
-   linking code per event participant with link, QR and CSV export; own QR code in the app.
+   linking code per event participant with link, QR and CSV export; own QR code in the app. *Built and browser-checked
+   2026-12-21 (plan `plans/2026-12-20-event-day-app-phase-3.md`, `93756ce`..`136d712`).*
 4. **Overviews for everyone**: arena overview (ahead/behind, fought/to go, ETA), Event timeline,
    results per pool and arena, bracket, own matches in detail, volunteer duties, ringmaster view.
 5. **Check-in and checks**: check-in, adding at the door with its switches, protection and weapon
