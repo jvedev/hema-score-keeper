@@ -1,6 +1,6 @@
 # Display screens: hall scoreboards, OBS overlays, overviews
 
-Status: **approved by the user (2026-11-21)**, including Claude's marked calls; reviewed by a builder check. Brainstormed with the user in the session of 2026-11-21. **Phase 1 built and verified 2026-11-21** (`plans/2026-11-21-display-screens-phase-1.md`, Status / next); next: the user's acceptance of phase 1, then plan phase 2.
+Status: **approved by the user (2026-11-21)**, including Claude's marked calls; reviewed by a builder check. Brainstormed with the user in the session of 2026-11-21. **Phase 1 built and verified 2026-11-21** (`plans/2026-11-21-display-screens-phase-1.md`, Status / next); **Phase 2 built and verified 2026-12-23** as phase 9 of the event-day app (`plans/2026-12-23-event-day-app-phase-9.md`): the director panel and all-screens control are in the participant app, for the Director role and Event admins. Next: phase 3.
 
 ## 1. Intent
 
@@ -145,6 +145,8 @@ During finals the hall scoreboard stays on screen (no rotation). A free screen d
 
 - **Values** (scores, clock, standings): screens poll the backend every second, as today; the clock ticks locally
   between polls; "connection lost" shows after 5 s while the last data stays.
+- *Changed when built (2026-12-23): a WebSocket per screen instead of server-sent events, because a browser allows
+  only six open HTTP connections to a server and one computer may show more screens. It sends the complete data.*
 - **Commands** (manual override, Live, show/hide): delivered **instantly** over a server-sent events stream per
   screen (no new packages; a plain streaming HTTP response from Fastify). The poll also carries the current command
   state, so a screen that missed the stream catches up within a second.

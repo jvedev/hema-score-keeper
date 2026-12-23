@@ -24,11 +24,16 @@
 
 ## Tasks
 
-- [ ] **1. Backend and domain:** schema 16; override; overview data; control routes; WebSocket; OpenAPI; tests.
-- [ ] **2. Display app and blocks:** overview block (hall + overlay), socket in the display client; tests.
-- [ ] **3. Director panel** in the event-day app; i18n en + nl; tests.
-- [ ] **4. Checks and docs:** suites, typecheck, browser check, manual, specs, status.
+- [x] **1. Backend and domain:** schema 16; override; overview data; control routes; WebSocket; OpenAPI; tests.
+- [x] **2. Display app and blocks:** overview block (hall + overlay), socket in the display client; tests.
+- [x] **3. Director panel** in the event-day app; i18n en + nl; tests.
+- [x] **4. Checks and docs:** suites, typecheck, browser check, manual, specs, status.
 
 ## Status / next
 
-- 2026-12-23: plan written. Next: task 1.
+- 2026-12-23: plan written; all tasks done.
+- Tests: backend 755 passed, 4 failed (known before this phase: live-store x2, live-bouts "stores a double", display-data "two running bouts"); competition 281, ui 584, display 14, display-domain 19, event-admin-api 3 passed; typecheck clean.
+- Browser check on a separate database: panel at 375 px and 1024 px as Director; overview on a running overlay (on screen 53 ms after the press); several screens with one skipped; another layout; a hall screen giving way to a starting match; the socket coming back by itself after a backend restart. OBS itself, the elimination overview on a real screen and the timeout switch to the overview were not looked at in a browser; the last two are covered by tests of the data and of the block.
+- Known limits: *Automatic* on an overlay can itself show the overview (timeout, between matches); then *Show overview* only pins it and *Live* takes it away. Overlay screens made before this phase keep their stored rules. In an elimination round of more than eight matches only the eight around the ring's match are shown.
+- **The dev database still has schema 15:** it needs a reset with the user's permission before the backend on 3001 is restarted.
+- Next: phase 10 (results and public) after the user agrees.

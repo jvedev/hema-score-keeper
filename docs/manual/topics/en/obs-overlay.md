@@ -14,6 +14,6 @@ An **Overlay** screen is made for streaming software such as OBS. Its background
 2. In OBS add a **Browser** source, paste the link as URL and set the size to **1920 × 1080**.
 3. Put the browser source above your camera source.
 
-The overlay follows the ring like a hall screen: it shows the running bout, a timeout, the result, and the next match between bouts.
+The overlay follows the ring like a hall screen: it shows the running bout, the overview during a longer timeout, the result, and the next match with the overview between bouts. The director can put up something else: see [Controlling the screens](topic:director-panel).
 
 > **Tip:** Give each streamed ring its own overlay screen, so you can renew one link without touching the others.
