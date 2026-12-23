@@ -1051,9 +1051,14 @@ a.button.ring-open {
 }
 
 .bracket-column {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  align-content: space-around;
+}
+
+/* The headings stay in line; the matches spread over the height, so a final sits between its semi-finals. */
+.bracket-column > :not(h3) {
+  margin-block: auto;
 }
 
 .bracket-card {
@@ -1751,6 +1756,10 @@ fieldset.choice-list {
 .tournament-results summary {
   padding: 10px 0;
   cursor: pointer;
+}
+
+.ranking-table .name {
+  width: 50%;
 }
 
 .ranking-table tr[data-place] td {
