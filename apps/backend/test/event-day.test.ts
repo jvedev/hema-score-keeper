@@ -33,6 +33,7 @@ describe("my event day", () => {
     await ctx.database.updateTable("Event").set({ status, date, venueName: "Hall", startTimeMinutes: 570 }).where("id", "=", event.id).execute();
     return { eventId: event.id, tournamentId: tournament.id };
   }
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
   const eventDay = async (as: TestUser) => (await ok("GET", "/api/v1/me/event-day", undefined, as)).events as any[];
 
   it("lists the Events a fighter, volunteer, role holder or Event admin is part of", async () => {
@@ -82,15 +83,23 @@ describe("my event day", () => {
     expect(events[3]).toMatchObject({ participantId: null, isEventAdmin: true, roles: [] });
   });
 
-  it("leaves out draft, finished and archived Events and withdrawn participants", async () => {
+  it("leaves out draft, long finished and archived Events and withdrawn participants", async () => {
     for (const status of ["DRAFT", "FINISHED", "ARCHIVED"] as const) {
-      const { eventId } = await createEvent(status, status);
+      const { eventId } = await createEvent(status, status, status === "FINISHED" ? daysAgo(16) : daysAgo(0));
       await insertEventAdmin(ctx.database, { eventId, userId: person.id });
     }
     const withdrawn = await createEvent("Withdrawn", "LIVE");
     await ok("POST", `/api/v1/events/${withdrawn.eventId}/participants`, { userId: person.id });
     await ctx.database.updateTable("EventParticipant").set({ status: "WITHDRAWN" }).where("eventId", "=", withdrawn.eventId).execute();
     expect(await eventDay(person)).toEqual([]);
+  });
+
+  it("keeps a finished Event for two weeks, after the Events to come", async () => {
+    for (const [name, status, date] of [["Done", "FINISHED", daysAgo(13)], ["Coming", "PLANNED", daysAgo(-30)]] as const) {
+      const { eventId } = await createEvent(name, status, date);
+      await insertEventAdmin(ctx.database, { eventId, userId: person.id });
+    }
+    expect((await eventDay(person)).map((event) => [event.name, event.status])).toEqual([["Coming", "PLANNED"], ["Done", "FINISHED"]]);
   });
 
   it("does not show a system admin every Event", async () => {

@@ -7,6 +7,8 @@ import { formatTime } from "./event-facts.js";
 
 /** Events that matter on the day: published, checking in or running (plan 2026-12-20 decision 7). */
 const EVENT_DAY_STATUSES = ["PLANNED", "CHECK_IN", "LIVE"] as const;
+/** A finished Event stays in the app this long after its date, for its results (plan 2026-12-23 phase 10 decision 13). */
+const RESULTS_DAYS = 14;
 
 export interface ApiEventDayRole {
   role: EventRoleName;
@@ -22,7 +24,8 @@ export interface ApiEventDayEvent {
   date: string | null;
   /** The Event's start time, `HH:MM`. */
   startTime: string;
-  status: (typeof EVENT_DAY_STATUSES)[number];
+  /** FINISHED: only its results and overviews are left. */
+  status: (typeof EVENT_DAY_STATUSES)[number] | "FINISHED";
   venueName: string | null;
   /** Their event participant (not withdrawn), or null. */
   participantId: string | null;
@@ -57,13 +60,14 @@ export function registerEventDayRoutes(app: FastifyInstance, database: Kysely<Ba
       (await database.selectFrom("EventAdmin").select("eventId").where("userId", "=", user.id).execute()).map((row) => row.eventId),
     );
 
+    const resultsSince = new Date(app.now().getTime() - RESULTS_DAYS * 86_400_000).toISOString().slice(0, 10);
     const eventIds = [...new Set([...participants.map((row) => row.eventId), ...roles.map((row) => row.eventId), ...adminOf])];
     if (eventIds.length === 0) return { events: [] };
     const events = await database
       .selectFrom("Event")
       .select(["id", "eventName", "date", "startTimeMinutes", "status", "venueName"])
       .where("id", "in", eventIds)
-      .where("status", "in", [...EVENT_DAY_STATUSES])
+      .where((eb) => eb.or([eb("status", "in", [...EVENT_DAY_STATUSES]), eb.and([eb("status", "=", "FINISHED"), eb("date", ">=", resultsSince)])]))
       .execute();
     if (events.length === 0) return { events: [] };
 
@@ -86,7 +90,7 @@ export function registerEventDayRoutes(app: FastifyInstance, database: Kysely<Ba
           .map((row) => row.eventParticipantId),
     );
 
-    events.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999") || a.startTimeMinutes - b.startTimeMinutes || a.eventName.localeCompare(b.eventName));
+    events.sort((a, b) => Number(a.status === "FINISHED") - Number(b.status === "FINISHED") || (a.date ?? "9999").localeCompare(b.date ?? "9999") || a.startTimeMinutes - b.startTimeMinutes || a.eventName.localeCompare(b.eventName));
     return {
       events: events.map((event) => {
         const participant = participants.find((row) => row.eventId === event.id) ?? null;

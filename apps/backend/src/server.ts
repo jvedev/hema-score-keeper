@@ -7,6 +7,7 @@ import { registerTournamentWeaponRoutes } from "./tournaments/weapon-routes.js";
 import { registerParticipantLinkRoutes } from "./events/participant-links.js";
 import { registerEventDayRoutes } from "./events/event-day-routes.js";
 import { registerDayOverviewRoutes } from "./events/day-overview-routes.js";
+import { registerEventResultsRoutes } from "./events/event-results-routes.js";
 import { registerMatchControlRoutes } from "./events/match-control-routes.js";
 import { registerVolunteerRoutes } from "./events/volunteer-routes.js";
 import { registerMessageRoutes } from "./events/message-routes.js";
@@ -355,6 +356,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerParticipantLinkRoutes(app, database);
   registerEventDayRoutes(app, database);
   registerDayOverviewRoutes(app, database);
+  registerEventResultsRoutes(app, database);
   registerMatchControlRoutes(app, database);
   registerVolunteerRoutes(app, database);
   registerMessageRoutes(app, database);

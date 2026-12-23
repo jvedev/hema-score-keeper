@@ -25,7 +25,7 @@ import { loadOfficials, mayReplaceOfficials, type ApiDayOfficial } from "./offic
  * with a place in the Event (decision 1). Times are ISO plus `HH:MM` in the server's local time; minutes are whole.
  */
 
-const NEXT_COUNT = 2;
+export const NEXT_COUNT = 2;
 
 export interface ApiDayFighter {
   entryId: string;
@@ -257,7 +257,7 @@ function statusOf(match: DayMatch): ApiDayMatchStatus {
   return match.running ? "RUNNING" : "UPCOMING";
 }
 
-function apiMatch(model: DayModel, match: DayMatch, userId: string): ApiDayMatch {
+export function apiMatch(model: DayModel, match: DayMatch, userId: string): ApiDayMatch {
   const start = match.done ? undefined : model.progress.matchStarts.get(match.id);
   return {
     id: match.id,
@@ -302,11 +302,11 @@ export function apiPhase(model: DayModel, phase: DayPhase): ApiDayPhase {
   };
 }
 
-function apiSlot(slot: DayModel["slots"][number]): ApiDaySlot {
+export function apiSlot(slot: DayModel["slots"][number]): ApiDaySlot {
   return { id: slot.id, label: slot.label, plannedStart: iso(slot.start), plannedStartTime: clockTime(slot.start) };
 }
 
-function standingsOf(phase: DayPhase): ApiDayStanding[] | null {
+export function standingsOf(phase: DayPhase): ApiDayStanding[] | null {
   if (phase.stage.type !== "POOL") return null;
   const names = new Map<string, string>();
   const seeds = new Map<string, number | null>();
@@ -407,7 +407,7 @@ async function arenaView(db: DbExecutor, model: DayModel, arenaId: string, user:
 
 const STAGE_ORDER = ["POOL", "ELIMINATION", "SEMI_FINAL", "BRONZE_FINAL", "FINAL"];
 
-function bracketView(model: DayModel, tournamentId: string, userId: string): ApiDayBracket {
+export function bracketView(model: DayModel, tournamentId: string, userId: string): ApiDayBracket {
   const tournament = model.tournaments.get(tournamentId);
   if (!tournament) throw new HttpError(404, "Tournament not found.");
   const stages = [...model.stages.values()]

@@ -13504,7 +13504,7 @@
           "Events"
         ],
         "summary": "My event day",
-        "description": "The Events in status PLANNED, CHECK_IN or LIVE in which the signed-in user is a participant (not withdrawn), holds an Event role or is listed as Event admin, with what they do there.",
+        "description": "The Events in status PLANNED, CHECK_IN or LIVE, and FINISHED ones until 14 days after their date, in which the signed-in user is a participant (not withdrawn), holds an Event role or is listed as Event admin, with what they do there.",
         "security": [
           {
             "bearerAuth": []
@@ -18905,6 +18905,204 @@
           },
           "409": {
             "description": "DUTY_CHANGED, PHASE_DONE or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/events/{id}": {
+      "get": {
+        "operationId": "getPublicEvent",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Public page of an Event",
+        "description": "Without sign-in: venue, programme, the current and next bouts per arena, pools, brackets and final rankings. Names and clubs of fighters only. The answer may be up to 5 seconds old.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicEvent"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, not public, or a draft.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/results": {
+      "get": {
+        "operationId": "getDayResults",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Results per tournament",
+        "description": "Final ranking, bracket and pools per tournament, for people with a place in the Event.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/bout-export": {
+      "get": {
+        "operationId": "exportEventBouts",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Fought tournament bouts for an external rating",
+        "description": "Event admins, once the Event is finished or archived. Void matches and walkovers are left out.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "bouts"
+                  ],
+                  "properties": {
+                    "bouts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExportBout"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Event admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Event is not finished (reason EVENT_NOT_FINISHED).",
             "content": {
               "application/json": {
                 "schema": {
@@ -28241,6 +28439,502 @@
             }
           }
         ]
+      },
+      "RankingRow": {
+        "type": "object",
+        "required": [
+          "place",
+          "name",
+          "club"
+        ],
+        "properties": {
+          "place": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "club": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "TournamentResults": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "ranking",
+          "bracket",
+          "pools"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ranking": {
+            "type": "object",
+            "required": [
+              "complete",
+              "rows"
+            ],
+            "properties": {
+              "complete": {
+                "type": "boolean"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RankingRow"
+                }
+              }
+            },
+            "description": "Places that are certain; `complete` once everybody has theirs. Fighters who lost in the same round share a place."
+          },
+          "bracket": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "type",
+                "rounds"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "rounds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "round",
+                      "matches"
+                    ],
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "description": "0 = first round."
+                      },
+                      "matches": {
+                        "type": "array",
+                        "items": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/DayMatch"
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "position",
+                                "kind"
+                              ],
+                              "properties": {
+                                "position": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Top to bottom."
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MAIN",
+                                    "BRONZE"
+                                  ],
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "arena",
+                "slot",
+                "stage",
+                "status",
+                "standings",
+                "matches"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "arena": {
+                  "type": "string"
+                },
+                "slot": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "NOT_STARTED",
+                    "RUNNING",
+                    "DONE"
+                  ]
+                },
+                "standings": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/DayStanding"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "club"
+                        ],
+                        "properties": {
+                          "club": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "matches": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DayMatch"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "EventResults": {
+        "type": "object",
+        "required": [
+          "tournaments"
+        ],
+        "properties": {
+          "tournaments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TournamentResults"
+            }
+          }
+        }
+      },
+      "PublicPhase": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "fought",
+          "total",
+          "expectedStartTime",
+          "expectedEndTime",
+          "endedTime",
+          "behindMinutes",
+          "tournament",
+          "stage",
+          "arena"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_STARTED",
+              "RUNNING",
+              "DONE"
+            ]
+          },
+          "fought": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "expectedStartTime": {
+            "type": "string"
+          },
+          "expectedEndTime": {
+            "type": "string"
+          },
+          "endedTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "behindMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "tournament": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "arena": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EventResults"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "status",
+              "date",
+              "startTime",
+              "endTime",
+              "venueName",
+              "address",
+              "arenas",
+              "currentSlotId",
+              "programme"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PLANNED",
+                  "CHECK_IN",
+                  "LIVE",
+                  "FINISHED",
+                  "ARCHIVED"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "nullable": true
+              },
+              "startTime": {
+                "type": "string"
+              },
+              "endTime": {
+                "type": "string",
+                "nullable": true
+              },
+              "venueName": {
+                "type": "string",
+                "nullable": true
+              },
+              "address": {
+                "type": "string",
+                "nullable": true
+              },
+              "arenas": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "phase",
+                    "running",
+                    "next"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phase": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/PublicPhase"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "running": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/DayMatch"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "next": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DayMatch"
+                      }
+                    }
+                  }
+                }
+              },
+              "currentSlotId": {
+                "type": "string",
+                "nullable": true
+              },
+              "programme": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "label",
+                    "startTime",
+                    "isBreak",
+                    "isCheckIn",
+                    "phases"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "startTime": {
+                      "type": "string"
+                    },
+                    "isBreak": {
+                      "type": "boolean"
+                    },
+                    "isCheckIn": {
+                      "type": "boolean"
+                    },
+                    "phases": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicPhase"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ExportBout": {
+        "type": "object",
+        "required": [
+          "date",
+          "event",
+          "tournament",
+          "stage",
+          "ruleset",
+          "fighterAId",
+          "fighterA",
+          "clubA",
+          "fighterBId",
+          "fighterB",
+          "clubB",
+          "scoreA",
+          "scoreB",
+          "result",
+          "decidedBy",
+          "finishedAt"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "event": {
+            "type": "string"
+          },
+          "tournament": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "ruleset": {
+            "type": "string",
+            "nullable": true
+          },
+          "fighterAId": {
+            "type": "string"
+          },
+          "fighterA": {
+            "type": "string"
+          },
+          "clubA": {
+            "type": "string",
+            "nullable": true
+          },
+          "fighterBId": {
+            "type": "string"
+          },
+          "fighterB": {
+            "type": "string"
+          },
+          "clubB": {
+            "type": "string",
+            "nullable": true
+          },
+          "scoreA": {
+            "type": "integer",
+            "nullable": true
+          },
+          "scoreB": {
+            "type": "integer",
+            "nullable": true
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "DRAW"
+            ]
+          },
+          "decidedBy": {
+            "type": "string",
+            "enum": [
+              "SCORE",
+              "DISQUALIFICATION"
+            ]
+          },
+          "finishedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       }
     }
   }
