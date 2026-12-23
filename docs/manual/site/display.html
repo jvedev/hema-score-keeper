@@ -32,7 +32,7 @@
   <p class="kicker">HEMA Score Keeper manual</p>
   <h1>Display screens</h1>
   <p class="lead">Hall scoreboards and OBS overlays, driven live by the score-keeper.</p>
-  <p class="printed">Generated 2026-12-20</p>
+  <p class="printed">Generated 2026-12-23</p>
 </div>
 <nav class="print-toc" aria-hidden="true"><h2>Contents</h2><ol><li><a href="#p-start">Getting started</a><ol><li><a href="#t-overview">The apps at a glance</a><ul><li><a href="#t-overview-how-the-pieces-fit">How the pieces fit</a></li></ul></li></ol></li><li><a href="#p-scoring">Scoring at the table</a><ol><li><a href="#t-score-keeper-clock-and-timeout">The clock and timeouts</a><ul><li><a href="#t-score-keeper-clock-and-timeout-what-the-screens-show">What the screens show</a></li><li><a href="#t-score-keeper-clock-and-timeout-time-up">Time up</a></li></ul></li></ol></li><li><a href="#p-screens">Hall screens and OBS</a><ol><li><a href="#t-displays-page">Setting up screens (Displays)</a><ul><li><a href="#t-displays-page-add-a-screen">Add a screen</a></li><li><a href="#t-displays-page-change-or-remove-a-screen">Change or remove a screen</a></li><li><a href="#t-displays-page-logos">Logos</a></li></ul></li><li><a href="#t-hall-scoreboard">Hall scoreboard</a><ul><li><a href="#t-hall-scoreboard-connection-lost">Connection lost</a></li></ul></li><li><a href="#t-obs-overlay">OBS overlay</a><ul><li><a href="#t-obs-overlay-add-it-to-obs">Add it to OBS</a></li></ul></li></ol></li><li><a href="#p-help">Help</a><ol><li><a href="#t-ask-the-manual">Searching and asking this manual</a><ul><li><a href="#t-ask-the-manual-search">Search</a></li><li><a href="#t-ask-the-manual-ask-the-manual">Ask the manual</a></li><li><a href="#t-ask-the-manual-print-or-save-as-pdf">Print or save as PDF</a></li></ul></li><li><a href="#t-troubleshooting">Troubleshooting</a></li></ol></li></ol></nav>
 <h2 class="part" id="p-start">Getting started</h2>
@@ -73,7 +73,7 @@
 <ul><li><strong>Edit</strong>: rename the screen or move it to another ring.</li><li><strong>New link</strong>: makes a new link after confirmation; the current link stops working at once and shows &quot;This screen link is no longer valid.&quot; Use it when a link leaked.</li><li><strong>Delete</strong>: removes the screen after confirmation; its link stops working.</li></ul>
 <h4 id="t-displays-page-logos">Logos</h4>
 <p>Under <strong>Logos</strong>, <strong>Upload a logo</strong>: PNG, JPEG or WebP, at most 2 MB (SVG and larger files are refused before sending). The Event banner on the screens shows the logos. <strong>Delete</strong> removes one.</p>
-<aside class="callout note"><p><strong>Note:</strong> The screen's language follows the browser language of the device that shows it. Layouts per screen (an editor), rotating collections and manual overrides are planned, not built yet: every screen uses the defaults described in <a href="#t-hall-scoreboard">Hall scoreboard</a> and <a href="#t-obs-overlay">OBS overlay</a>.</p></aside>
+<aside class="callout note"><p><strong>Note:</strong> The screen's language follows the browser language of the device that shows it. Layouts per screen (an editor) and rotating collections are planned, not built yet: every screen uses the defaults described in <a href="#t-hall-scoreboard">Hall scoreboard</a> and <a href="#t-obs-overlay">OBS overlay</a>. During the Event the director changes screens by hand: see <a href="complete.html#t-director-panel">Controlling the screens</a>.</p></aside>
 </section>
 <section class="topic" id="t-hall-scoreboard">
 <h3>Hall scoreboard</h3>
@@ -82,6 +82,7 @@
 <figure class="shot"><img src="screenshots/display-hall-oncall.png" alt="Before a bout: banner, the current pairing and who's next." decoding="async"><figcaption>Before a bout: banner, the current pairing and who's next.</figcaption></figure>
 <figure class="shot"><img src="screenshots/display-hall-running.png" alt="A running bout on the hall scoreboard." decoding="async"><figcaption>A running bout on the hall scoreboard.</figcaption></figure>
 <figure class="shot"><img src="screenshots/display-hall-result.png" alt="After End match: the Result for about 15 seconds, with who fights next." decoding="async"><figcaption>After End match: the Result for about 15 seconds, with who fights next.</figcaption></figure>
+<figure class="shot"><img src="screenshots/display-final-hall.png" alt="The final on the hall scoreboard; the round stands at the bottom left." decoding="async"><figcaption>The final on the hall scoreboard; the round stands at the bottom left.</figcaption></figure>
 <p>The clock counts down smoothly. In <strong>sudden death</strong> it shows negative time in red and counts on. Long names get smaller or are cut off with &quot;…&quot; instead of overlapping. The layout fits 16:9 and 4:3 screens.</p>
 <p>A <strong>free</strong> screen (not tied to a ring) shows the banner with the coming matches and schedule, never a running bout.</p>
 <figure class="shot"><img src="screenshots/display-hall-free.png" alt="A free hall screen: who fights next." decoding="async"><figcaption>A free hall screen: who fights next.</figcaption></figure>
@@ -92,9 +93,17 @@
 <h3>OBS overlay</h3>
 <p>An <strong>Overlay</strong> screen is made for streaming software such as OBS. Its background is transparent: a slim top bar (banner, phase, clock) and a score bar at the bottom, with the middle left free for the camera picture.</p>
 <figure class="shot"><img src="screenshots/display-overlay.png" alt="The OBS overlay of Arena B over a transparent background." decoding="async"><figcaption>The OBS overlay of Arena B over a transparent background.</figcaption></figure>
+<p>During an elimination the top bar names the round: <strong>Semi-final</strong>, <strong>Bronze final</strong> or <strong>Final</strong>.</p>
+<figure class="shot"><img src="screenshots/display-final-overlay.png" alt="The overlay during the final, over a camera picture." decoding="async"><figcaption>The overlay during the final, over a camera picture.</figcaption></figure>
+<p>In a longer timeout and between matches the overview shows the elimination rounds with their results. The match that is on is marked.</p>
+<figure class="shot"><img src="screenshots/display-final-overlay-overview.png" alt="The overview during a timeout in the final: semi-finals and bronze final with their scores." decoding="async"><figcaption>The overview during a timeout in the final: semi-finals and bronze final with their scores.</figcaption></figure>
+<p>Between matches the next two matches stand below the overview.</p>
+<figure class="shot"><img src="screenshots/display-elimination-overlay-next.png" alt="Before the first semi-final: the rounds and the next two matches." decoding="async"><figcaption>Before the first semi-final: the rounds and the next two matches.</figcaption></figure>
+<p>After a match the result is up for a moment.</p>
+<figure class="shot"><img src="screenshots/display-final-overlay-result.png" alt="The result of the final on the overlay." decoding="async"><figcaption>The result of the final on the overlay.</figcaption></figure>
 <h4 id="t-obs-overlay-add-it-to-obs">Add it to OBS</h4>
 <ol class="steps"><li>On the Displays page add a screen with <strong>Kind</strong> <strong>Overlay</strong> and the ring you stream; copy its <strong>Screen link</strong>.</li><li>In OBS add a <strong>Browser</strong> source, paste the link as URL and set the size to <strong>1920 × 1080</strong>.</li><li>Put the browser source above your camera source.</li></ol>
-<p>The overlay follows the ring like a hall screen: it shows the running bout, a timeout, the result, and the next match between bouts.</p>
+<p>The overlay follows the ring like a hall screen: it shows the running bout, the overview during a longer timeout, the result, and the next match with the overview between bouts. The director can put up something else: see <a href="complete.html#t-director-panel">Controlling the screens</a>.</p>
 <aside class="callout tip"><p><strong>Tip:</strong> Give each streamed ring its own overlay screen, so you can renew one link without touching the others.</p></aside>
 </section>
 <h2 class="part" id="p-help">Help</h2>

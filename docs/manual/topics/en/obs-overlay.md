@@ -8,6 +8,22 @@ An **Overlay** screen is made for streaming software such as OBS. Its background
 
 ![The OBS overlay of Arena B over a transparent background.](screenshots/display-overlay.png)
 
+During an elimination the top bar names the round: **Semi-final**, **Bronze final** or **Final**.
+
+![The overlay during the final, over a camera picture.](screenshots/display-final-overlay.png)
+
+In a longer timeout and between matches the overview shows the elimination rounds with their results. The match that is on is marked.
+
+![The overview during a timeout in the final: semi-finals and bronze final with their scores.](screenshots/display-final-overlay-overview.png)
+
+Between matches the next two matches stand below the overview.
+
+![Before the first semi-final: the rounds and the next two matches.](screenshots/display-elimination-overlay-next.png)
+
+After a match the result is up for a moment.
+
+![The result of the final on the overlay.](screenshots/display-final-overlay-result.png)
+
 ## Add it to OBS
 
 1. On the Displays page add a screen with **Kind** **Overlay** and the ring you stream; copy its **Screen link**.

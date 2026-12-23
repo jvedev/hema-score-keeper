@@ -8,6 +8,8 @@ Screens follow their ring by themselves. The director and Event admins can put s
 
 Every screen has a card with its arena, whether it is connected, what the ring is doing and what it shows now: **Automatic**, or chosen by hand and by whom. A change is on the screen at once.
 
+![Screens during a semi-final: a hall screen and a stream overlay of Arena A.](screenshots/pa-day-screens.png){phone}
+
 ## Overlays (OBS)
 
 - **Live** puts up the live bars: names, score and clock.

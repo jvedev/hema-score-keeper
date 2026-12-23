@@ -37,4 +37,6 @@
 - Browser check on a copy of the dev database: public page signed out at 375 px, live with a running bout and after finishing; Results section at 1024 px; link to a match; unknown Event's message; public link and CSV in Event-admin. 200 page loads at once took 0.24 s.
 - Found and fixed in that check: with three fighters the only semi-final loser never got a place; a finished Event vanished from the app (decision 13); the public page had no way to retry when the server was away on opening.
 - Not checked: a real phone, the Dutch texts in the browser, the Copy link button and the retry button by hand.
+- 2026-12-23: manual pictures of the bracket, finals, overlays, hall screen, director panel, results and public page (`docs/manual/screenshots-event-day.mjs`); hall screen and overlay checked in the semi-final, bronze final and final. Bracket headings and the club column in the ranking straightened.
+- Open: Event-admin shows and edits `username` as if it were the person's name (bracket, stage matches, officials, planner; `ApiUser` has no `name`), so a fighter who claimed an account shows as "iris". Take the bracket picture of Event-admin again once that is fixed.
 - Next: this was the last phase of the build order in spec section 5. The later items there need their own brainstorm.

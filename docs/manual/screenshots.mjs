@@ -450,7 +450,7 @@ async function federCup() {
   await page.waitForLoadState("networkidle");
   await shot(page, "ea-feder-pools", { fullPage: true });
   for (const name of ["Elimination", "Final", "Bronze final"]) {
-    const item = page.locator(".stage-path-item", { hasText: name }).first();
+    const item = page.locator(".stage-path-item").filter({ has: page.getByText(name, { exact: true }) }).first();
     if (!(await item.count())) continue;
     await item.click();
     await page.waitForLoadState("networkidle");

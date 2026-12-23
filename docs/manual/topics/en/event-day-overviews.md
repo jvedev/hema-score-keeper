@@ -28,6 +28,8 @@ Volunteers see each duty: role, tournament, arena, time slot and the expected st
 
 One link per tournament with an elimination: the rounds as columns, the winner of each match in bold.
 
+![The bracket after the final and the bronze match.](screenshots/pa-day-bracket.png){phone}
+
 ## Results
 
 The ranking, bracket and pools per tournament; see [Results, public page and export](topic:results-and-public-page).

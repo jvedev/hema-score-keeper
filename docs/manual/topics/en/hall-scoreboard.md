@@ -20,6 +20,8 @@ A **hall** screen tied to a ring follows that ring all day, also when several to
 
 ![After End match: the Result for about 15 seconds, with who fights next.](screenshots/display-hall-result.png)
 
+![The final on the hall scoreboard; the round stands at the bottom left.](screenshots/display-final-hall.png)
+
 The clock counts down smoothly. In **sudden death** it shows negative time in red and counts on. Long names get smaller or are cut off with "…" instead of overlapping. The layout fits 16:9 and 4:3 screens.
 
 A **free** screen (not tied to a ring) shows the banner with the coming matches and schedule, never a running bout.
