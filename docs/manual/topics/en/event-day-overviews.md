@@ -27,3 +27,7 @@ Volunteers see each duty: role, tournament, arena, time slot and the expected st
 ## Brackets
 
 One link per tournament with an elimination: the rounds as columns, the winner of each match in bold.
+
+## Results
+
+The ranking, bracket and pools per tournament; see [Results, public page and export](topic:results-and-public-page).

@@ -389,7 +389,8 @@ Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); 
 9. **Screens**: director panel in the app (display-screens spec phase 2). *Built and browser-checked
    2026-12-23 (plan `plans/2026-12-23-event-day-app-phase-9.md`; schema 16).*
 10. **Results and public**: final ranking per tournament, public event page with map link,
-   Glicko-2 export.
+   Glicko-2 export. *Built and browser-checked 2026-12-23 (plan
+   `plans/2026-12-23-event-day-app-phase-10.md`; no schema change). A pool is one arena in one time slot.*
 
 Later: brainstorm on the Event admin (laptop) with tabs at the top, plus the items in section 4.
 

@@ -20,14 +20,21 @@
 10. **Export:** `GET /api/v1/events/:id/bout-export`, Event admins, once the Event is finished or archived (before that results still change). The Event page downloads it as CSV with fixed English column names: date, event, tournament, stage, ruleset, both fighters with a stable id, name and club, scores, result, how it was decided, finish time. Void matches and walkovers are left out: nobody fought. A match decided by disqualification is in, marked as such.
 11. Out of scope: a list of public Events, results of linked Competitions on the page, the rating calculation itself.
 12. No schema change.
+13. **A finished Event stays in the app** for the people in it until 14 days after its date, with only results, own matches and the overviews (found in the browser check: it used to disappear the moment it was finished).
 
 ## Tasks
 
-- [ ] **1. Ranking and backend:** pools per time slot, `finalRanking`, results, public page data, export; OpenAPI; tests.
-- [ ] **2. Participant app:** public page and Results section; i18n en + nl; tests.
-- [ ] **3. Event admin:** public link and export; i18n; tests.
-- [ ] **4. Checks and docs:** suites, typecheck, browser check, manual, spec, status.
+- [x] **1. Ranking and backend:** pools per time slot, `finalRanking`, results, public page data, export; OpenAPI; tests.
+- [x] **2. Participant app:** public page and Results section; i18n en + nl; tests.
+- [x] **3. Event admin:** public link and export; i18n; tests.
+- [x] **4. Checks and docs:** suites, typecheck, browser check, manual, spec, status.
 
 ## Status / next
 
-- 2026-12-23: plan written. Next: task 1.
+- 2026-12-23: plan written.
+- 2026-12-23: tasks 1-4 built. Seeding fix `f2d3f1c`, backend `f8379f2`, screens in the commit after it.
+- Tests: backend 762 passed, 4 failed; ui 588, competition 287, ranking 58, event-admin-api 3 passed; typecheck clean. The four failures were there before this phase: live-store "has the expected columns" and "rejects duplicates on the unique indexes", display-data "two running bouts", live-bouts "stores a double".
+- Browser check on a copy of the dev database: public page signed out at 375 px, live with a running bout and after finishing; Results section at 1024 px; link to a match; unknown Event's message; public link and CSV in Event-admin. 200 page loads at once took 0.24 s.
+- Found and fixed in that check: with three fighters the only semi-final loser never got a place; a finished Event vanished from the app (decision 13); the public page had no way to retry when the server was away on opening.
+- Not checked: a real phone, the Dutch texts in the browser, the Copy link button and the retry button by hand.
+- Next: this was the last phase of the build order in spec section 5. The later items there need their own brainstorm.

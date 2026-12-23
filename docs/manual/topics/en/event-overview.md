@@ -33,6 +33,8 @@ An Event has a status, shown next to its name. The buttons next to the status ar
 
 While the Event is live, what was already fought stays fixed: you cannot delete a fighter who has fought, move or delete a phase in which a bout was fought, or reschedule a fought match.
 
+**Make public** gives the Event a page that anyone can open, and a finished Event can export its bouts; see [Results, public page and export](topic:results-and-public-page).
+
 ## Details
 
 The **Details** section holds the **Date**, **Venue**, **Address**, the **Start time** (the planning starts here, with 30 minutes of check-in) and the optional **End time**, and the **Minimum officials per phase** for judges, jury, table and facilitators. The go-live checklist uses the end time and the minimums.
