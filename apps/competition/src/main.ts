@@ -1,7 +1,9 @@
 import "@hema/ui";
-import { setLocale, t } from "@hema/ui";
+import { escapeHtml, setLocale, t } from "@hema/ui";
 import "./styles.css";
 import type { AppContext } from "./app-context";
+import type { Inbox } from "./api-types";
+import { alertPerson, createInboxWatcher, messageToShow, unlockSound } from "./inbox";
 import { DEFAULT_HOME_BLOCKS } from "./mappers/home";
 import type { InviteState } from "./mappers/join";
 import { ParticipantClient, SessionExpiredError, type Session } from "./participant-client";
@@ -23,9 +25,12 @@ import {
   renderDayMyDutiesScreen,
   renderDayMyMatchesScreen,
   renderDayTimelineScreen,
+  MESSAGES_CHANGED,
 } from "./screens/day-overview";
 import { renderDayManageScreen } from "./screens/day-manage";
 import { renderDeskScreen } from "./screens/desk";
+import { answerHtml, answerMessage, pressedAnswer, renderInboxScreen, renderSentMessagesScreen } from "./screens/messages";
+import { renderVolunteersScreen } from "./screens/volunteers";
 import { renderRingScreen } from "./screens/ring";
 import { linkAccount, renderLinkLanding, renderLinkScreen } from "./screens/link";
 import { createShell, type Shell } from "./shell";
@@ -46,6 +51,25 @@ let leaveGuard: (() => boolean) | null = null;
 let shownRoute: Route | null = null;
 let previousRoute: Route | null = null;
 
+let lastInbox: Inbox | null = null;
+/** Messages shown as a card (or in the open list) since the app started. */
+const shownMessages = new Set<string>();
+const inbox = createInboxWatcher({
+  load: () => client.inbox(),
+  token: () => client.currentSession()?.accessToken ?? null,
+  socketUrl: () => {
+    const url = new URL("/ws/me", new URL(import.meta.env.VITE_API_BASE_URL || "/", window.location.href));
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return url.href;
+  },
+  onInbox: (next) => {
+    lastInbox = next;
+    shell?.setMessages(next.active ? next.unseen : null);
+    showNewMessage();
+  },
+  onChange: () => window.dispatchEvent(new Event(MESSAGES_CHANGED)),
+});
+
 const context: AppContext = {
   client,
   navigate: (route, replace) => navigateTo(route, replace),
@@ -57,6 +81,7 @@ const context: AppContext = {
   guardLeave: (guard) => {
     leaveGuard = guard;
   },
+  inboxRead: () => void inbox.refresh(),
   signOut: () => {
     void client.logout().then(() => {
       navigateTo({ name: "home" }, true);
@@ -74,6 +99,11 @@ window.addEventListener("popstate", () => {
   void showRoute(parseRoute(window.location.pathname));
 });
 
+document.addEventListener("pointerdown", unlockSound, { once: true });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void inbox.refresh();
+});
+
 const existing = client.currentSession();
 if (existing) {
   startShell(existing);
@@ -85,6 +115,8 @@ void showRoute(parseRoute(window.location.pathname));
 /** Not signed in: the invite landing for /join/:code, the linking landing for /link/:code, the sign-in page for everything else. */
 function showSignedOut(route: Route): void {
   shell = null;
+  inbox.stop();
+  lastInbox = null;
   if (route.name === "join") {
     const code = route.code;
     void renderJoinLanding(appRoot, client, code, (session, state) => joinAfterSignIn(session, state, code));
@@ -138,6 +170,42 @@ function startShell(session: Session): void {
   shell.setUser(session.user.name);
 }
 
+/**
+ * Shows the newest message that nobody has seen as a card, with sound and vibration; showing it counts as seen. Not in
+ * ring mode or while the app is in the background: then it waits. The list of messages shows it by itself.
+ */
+function showNewMessage(): void {
+  if (!shell || !lastInbox || document.hidden || shownRoute?.name === "ring") return;
+  const next = messageToShow(lastInbox.messages, shownMessages);
+  if (!next) return;
+  for (const message of lastInbox.messages) if (!message.seen) shownMessages.add(message.id);
+  alertPerson();
+  if (shownRoute?.name === "messages") return;
+  const { message, more } = next;
+  const frame = shell;
+  frame.showCard({
+    title: message.title,
+    body: message.body,
+    actions: `${answerHtml(message)}<div class="row">
+        <button type="button" data-close-card>${escapeHtml(t("app.messages.close"))}</button>
+        ${more > 0 ? `<button type="button" data-open-messages>${escapeHtml(t("app.messages.more", { count: more }))}</button>` : ""}
+      </div>`,
+    onClick: (target) => {
+      const pressed = pressedAnswer(target);
+      if (target.closest("[data-close-card]")) frame.showCard(null);
+      else if (target.closest("[data-open-messages]")) context.navigate({ name: "messages" });
+      else if (pressed) {
+        frame.showCard(null);
+        void answerMessage(context, pressed.messageId, pressed.answer).then((stored) => {
+          if (stored) context.toast(t(`app.messages.said.${pressed.answer}`));
+          window.dispatchEvent(new Event(MESSAGES_CHANGED));
+        });
+      }
+    },
+  });
+  void client.markMessagesSeen([message.id]).then(() => inbox.refresh()).catch(() => undefined);
+}
+
 /** Renders the screen for a route; a newer navigation cancels an older one still loading. */
 async function showRoute(next: Route): Promise<void> {
   routeCleanup?.();
@@ -155,6 +223,9 @@ async function showRoute(next: Route): Promise<void> {
   const token = ++renderToken;
   // Ring mode can sign in someone else.
   frame.setUser(client.currentSession()!.user.name);
+  inbox.follow(client.currentSession()!.user.id);
+  if (next.name === "messages" || next.name === "ring") frame.showCard(null);
+  else showNewMessage();
   frame.setActive(navItemFor(next));
   frame.content.innerHTML = `<p class="loading">${t("app.loading")}</p>`;
   const screen = document.createElement("div");
@@ -183,6 +254,9 @@ async function showRoute(next: Route): Promise<void> {
       case "link":
         await renderLinkScreen(screen, context, next.code);
         break;
+      case "messages":
+        cleanup = await renderInboxScreen(screen, context);
+        break;
       case "event-day":
         await renderEventDayScreen(screen, context, next.eventId);
         break;
@@ -209,6 +283,12 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "day-manage":
         cleanup = await renderDayManageScreen(screen, context, next.eventId);
+        break;
+      case "day-volunteers":
+        cleanup = await renderVolunteersScreen(screen, context, next.eventId);
+        break;
+      case "day-messages":
+        cleanup = await renderSentMessagesScreen(screen, context, next.eventId);
         break;
       case "day-my-matches":
         cleanup = await renderDayMyMatchesScreen(screen, context, next.eventId);

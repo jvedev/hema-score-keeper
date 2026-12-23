@@ -25,7 +25,7 @@ Event admins find **Event admin** on the Event's page. **Go to next slot** makes
 
 ## Officials
 
-Event admins and the volunteer coordinator see the officials of each phase on the arena's page. **Replace** lists the volunteers who are free in that time slot, those who are checked in first.
+Event admins and the volunteer coordinator see the officials of each phase on the arena's page. **Replace** lists the volunteers who are free in that time slot, those who are checked in first. See [Volunteers and messages](topic:volunteers-and-messages) for confirmations.
 
 ## No-shows
 

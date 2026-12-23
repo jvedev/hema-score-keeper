@@ -26,8 +26,6 @@ export interface EventDaySection {
   title: string;
   description: string;
   later: boolean;
-  /** An extra line about what already works (volunteer coordinator: replacing an official from an arena). */
-  note: string | null;
 }
 
 /** The Event's line on Home and at the top of its page. */
@@ -80,7 +78,10 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
   kinds.add("arenas");
   kinds.add("timeline");
   kinds.add("brackets");
-  if (event.isEventAdmin) kinds.add("event-admin");
+  if (event.isEventAdmin) {
+    kinds.add("event-admin");
+    kinds.add("volunteer-coordinator");
+  }
   for (const role of event.roles) kinds.add(ROLE_SECTION[role.role]);
   // Phase 5 decision 11: head referees and Event admins run both desk screens; the coordinator checks people in.
   const headReferee = event.roles.some((role) => role.role === "HEAD_REFEREE");
@@ -91,7 +92,6 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
     title: translate(`app.eventDay.section.${kind}`),
     description: kind === "head-referee" ? headRefereeScope(event, translate) : translate(`app.eventDay.section.${kind}.description`),
     later: !LIVE_SECTIONS.has(kind),
-    note: kind === "volunteer-coordinator" ? translate("app.eventDay.section.officialsNote") : null,
   }));
 }
 
@@ -106,6 +106,7 @@ const LIVE_SECTIONS: ReadonlySet<EventDaySectionKind> = new Set([
   "brackets",
   "event-admin",
   "head-referee",
+  "volunteer-coordinator",
   "check-in-desk",
   "gear-check",
 ]);

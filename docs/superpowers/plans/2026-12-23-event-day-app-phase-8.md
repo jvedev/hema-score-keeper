@@ -26,10 +26,15 @@
 
 ## Tasks
 
-- [ ] **1. Backend:** schema 15; messages, inbox and answers; duty requests, overview, record, assign, proposal; automatic notices and requests (`day-notifier`); `/ws/me`; push; OpenAPI; tests.
-- [ ] **2. App:** socket, card, badge, inbox; volunteers and messages screens; my duties; arena cards; i18n en + nl; tests.
-- [ ] **3. Checks and docs:** suites, typecheck, browser check, manual, spec, status.
+- [x] **1. Backend:** schema 15; messages, inbox and answers; duty requests, overview, record, assign, proposal; automatic notices and requests (`day-notifier`); `/ws/me`; push; OpenAPI; tests.
+- [x] **2. App:** socket, card, badge, inbox; volunteers and messages screens; my duties; arena cards; i18n en + nl; tests.
+- [x] **3. Checks and docs:** suites, typecheck, browser check, manual, spec, status.
 
 ## Status / next
 
-- 2026-12-23: plan written. Next: task 1.
+- 2026-12-23: plan written; all tasks done. Backend `1873554`, app in the commit after it.
+- Tests: backend 745 passed, 4 failed (known before this phase: live-store x2, live-bouts "stores a double", display-data "two running bouts"); competition 275, ui 583 passed; typecheck clean.
+- Browser check on a separate database (375 px): card and badge over the socket, answering on the card, in the inbox and in *My duties*, reconnecting after a backend restart, no card in ring mode until leaving it; as admin: overview, replace with agreement, add an official, compose, recipients, recording an answer, arena cards. Automatic notices, the push job and the refusal notice are covered by tests; sound, vibration and real Web Push were not checked on a phone.
+- Known limits: a phase that is already running is not asked by itself; "your match is next" stays in the inbox after the match; somebody without an account is "asked" but shown as *Ask in person*.
+- `dev.db` is still schema 14: the backend refuses to start on it after a rebuild until it is reset with the user's permission.
+- Next: the reset, then phase 9 (screens and director panel) after the user agrees.

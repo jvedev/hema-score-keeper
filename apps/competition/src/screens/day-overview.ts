@@ -19,7 +19,9 @@ import type { MatchAction } from "../mappers/match-control";
 import type { Translate } from "../mappers/translate";
 import { SessionExpiredError } from "../participant-client";
 import { href, parseRoute, type Route } from "../router";
-import { changesHtml, matchControlHtml, officialsHtml, replaceOfficial, runMatchAction } from "./match-control";
+import { changesHtml, matchControlHtml, runMatchAction } from "./match-control";
+import { answerHtml, answerMessage, pressedAnswer } from "./messages";
+import { officialAction, officialsHtml } from "./volunteers";
 
 /**
  * The Event-day overviews (plan phase 4, task 3): arenas, one arena, the timeline, own matches and duties, a match and
@@ -29,6 +31,8 @@ import { changesHtml, matchControlHtml, officialsHtml, replaceOfficial, runMatch
 
 const translate = t as Translate;
 export const DAY_REFRESH_MS = 15_000;
+/** Fired on `window` when the server says there is something new for this person. */
+export const MESSAGES_CHANGED = "hema:messages";
 
 // ---------- small HTML parts ----------
 
@@ -116,9 +120,12 @@ export function arenasHtml(data: DayArenas, eventId: string): string {
                : ""
            }`
         : `<span class="muted">${escapeHtml(t("app.eventDay.arenas.nothing"))}</span>`;
+      const officials = arena.officials
+        ? chipHtml({ text: t("app.eventDay.arenas.confirmed", arena.officials), tone: arena.officials.confirmed === arena.officials.total ? "good" : "neutral" })
+        : "";
       return link(
         { name: "day-arena", eventId, arenaId: arena.id },
-        `<span class="event-card-head"><strong>${escapeHtml(arena.name)}</strong>${phase ? chipHtml(phaseStatusChip(phase.status, translate)) : ""}</span>${body}`,
+        `<span class="event-card-head"><strong>${escapeHtml(arena.name)}</strong>${phase ? chipHtml(phaseStatusChip(phase.status, translate)) : ""}</span>${body}${officials}`,
         "day-card",
       );
     })
@@ -167,7 +174,7 @@ export function arenaHtml(data: DayArena, eventId: string): string {
               ? `<ol class="day-matches">${phase.matches.map((match) => `<li>${matchLinkHtml(eventId, match)}</li>`).join("")}</ol>`
               : emptyHtml("app.eventDay.arena.noMatches")
           }
-          ${officialsHtml(phase.officials)}
+          ${officialsHtml(phase.officials, phase.status === "DONE")}
         </section>`,
       )
       .join("")
@@ -269,8 +276,8 @@ export function myDutiesHtml(data: DayMe, eventId: string): string {
     </div>`;
   if (data.duties.length === 0) return head + emptyHtml("app.eventDay.duties.empty");
   return `${head}<div class="day-cards">${data.duties
-    .map(({ id, role, phase }) =>
-      link(
+    .map(({ id, role, phase, confirmation }) => {
+      const card = link(
         { name: "day-arena", eventId, arenaId: phase.arena.id },
         `<span class="event-card-head"><strong>${escapeHtml(dutyRoleText(role, translate))}</strong>${chipHtml(phaseStatusChip(phase.status, translate))}</span>
          <span>${escapeHtml(phaseTitle(phase))}</span>
@@ -278,8 +285,14 @@ export function myDutiesHtml(data: DayMe, eventId: string): string {
          ${phase.status === "NOT_STARTED" ? expectedHtml(phase.expectedStartTime, phase.plannedStartTime) : phaseFactsHtml(phase)}`,
         "day-card",
         ` data-duty="${escapeHtml(id)}"`,
-      ),
-    )
+      );
+      const { state, requestId } = confirmation;
+      if (requestId === null || state === "NOT_ASKED" || phase.status === "DONE") return card;
+      return `<div class="day-duty">${card}<div class="duty-answer">
+          ${state === "ASKED" ? `<p>${escapeHtml(t("app.eventDay.duties.question"))}</p>` : ""}
+          ${answerHtml({ id: requestId, answer: state === "ASKED" ? null : state, canAnswer: true, recordedBy: null })}
+        </div></div>`;
+    })
     .join("")}</div>`;
 }
 
@@ -429,7 +442,8 @@ function goBack(context: AppContext, fallback: Route): void {
 interface OverviewSpec<T> {
   load(): Promise<T>;
   html(data: T): string;
-  back: { label: string; route: Route; history?: boolean };
+  /** Null on a main tab. */
+  back: { label: string; route: Route; history?: boolean } | null;
   /** A click in the body (not on a link) with the data shown; `refresh` loads and draws again. */
   onClick?(target: Element, data: T, refresh: () => Promise<void>): Promise<void>;
 }
@@ -439,7 +453,7 @@ export async function overviewScreen<T>(container: HTMLElement, context: AppCont
   const initial = await spec.load();
   container.classList.add("day-screen");
   container.innerHTML = `<div class="day-toolbar">
-      <button type="button" class="back-link" data-back>← ${escapeHtml(spec.back.label)}</button>
+      ${spec.back ? `<button type="button" class="back-link" data-back>← ${escapeHtml(spec.back.label)}</button>` : ""}
       <span class="muted" data-updated aria-live="polite"></span>
       <button type="button" class="day-refresh" data-refresh>${escapeHtml(t("app.eventDay.refresh"))}</button>
     </div>
@@ -497,12 +511,19 @@ export async function overviewScreen<T>(container: HTMLElement, context: AppCont
       });
   });
   refreshButton.addEventListener("click", () => void refresh());
-  container.querySelector<HTMLButtonElement>("[data-back]")!.addEventListener("click", () => {
-    if (spec.back.history) goBack(context, spec.back.route);
-    else context.navigate(spec.back.route);
+  const { back } = spec;
+  container.querySelector<HTMLButtonElement>("[data-back]")?.addEventListener("click", () => {
+    if (back?.history) goBack(context, back.route);
+    else if (back) context.navigate(back.route);
   });
   const timer = window.setInterval(() => void refresh(), DAY_REFRESH_MS);
-  return () => window.clearInterval(timer);
+  // A message came in: a duty, an answer or the programme may have changed.
+  const onMessages = (): void => void refresh();
+  window.addEventListener(MESSAGES_CHANGED, onMessages);
+  return () => {
+    window.clearInterval(timer);
+    window.removeEventListener(MESSAGES_CHANGED, onMessages);
+  };
 }
 
 const toEvent = (eventId: string) => ({ label: t("app.eventDay.backToEvent"), route: { name: "event-day", eventId } as Route });
@@ -521,8 +542,7 @@ export function renderDayArenaScreen(container: HTMLElement, context: AppContext
     html: (data) => arenaHtml(data, eventId),
     back: { label: t("app.eventDay.back.short"), route: { name: "day-arenas", eventId }, history: true },
     onClick: async (target, data, refresh) => {
-      const dutyId = target.closest<HTMLElement>("[data-replace-official]")?.dataset.replaceOfficial;
-      if (dutyId && (await replaceOfficial(context, eventId, data, dutyId))) await refresh();
+      if (await officialAction(context, eventId, data.phases.flatMap((phase) => phase.officials ?? []), target)) await refresh();
     },
   });
 }
@@ -548,6 +568,12 @@ export function renderDayMyDutiesScreen(container: HTMLElement, context: AppCont
     load: () => context.client.dayMe(eventId),
     html: (data) => myDutiesHtml(data, eventId),
     back: toEvent(eventId),
+    onClick: async (target, _data, refresh) => {
+      const pressed = pressedAnswer(target);
+      if (!pressed) return;
+      await answerMessage(context, pressed.messageId, pressed.answer);
+      await refresh();
+    },
   });
 }
 

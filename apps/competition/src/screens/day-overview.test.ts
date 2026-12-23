@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { escapeHtml } from "../../../../packages/ui/src/utils/escape-html";
 import type { DayArena, DayArenas, DayBracket, DayMatchDetail, DayMe, DayTimeline } from "../api-types";
-import { match, phase } from "../mappers/day-fixtures";
+import { match, official, phase } from "../mappers/day-fixtures";
 
 // The real @hema/ui defines custom elements, which need a browser; the builders only need these.
 vi.mock("@hema/ui", () => ({
@@ -37,8 +37,9 @@ describe("arenas", () => {
         phase: phase(),
         running: match({ id: "m5", status: "RUNNING", winnerEntryId: null }),
         next: [match({ id: "m6", status: "UPCOMING", scoreA: null, scoreB: null, winnerEntryId: null, mine: true }), match({ id: "m7" })],
+        officials: { slot: "Afternoon", confirmed: 2, total: 3 },
       },
-      { id: "a2", name: "Arena <2>", phase: null, running: null, next: [] },
+      { id: "a2", name: "Arena <2>", phase: null, running: null, next: [], officials: null },
     ],
   };
 
@@ -48,6 +49,7 @@ describe("arenas", () => {
     expect(html).toContain('app.eventDay.progress {"fought":12,"total":20}');
     expect(html).toContain('data-tone="bad">app.eventDay.pace.behind {"minutes":5}');
     expect(html).toContain('app.eventDay.time.endsAbout {"time":"12:20"}');
+    expect(html).toContain('app.eventDay.arenas.confirmed {"slot":"Afternoon","confirmed":2,"total":3}');
     expect(html).toContain("app.eventDay.arenas.now");
     expect(html.match(/<li/g)).toHaveLength(2);
     expect(html).toContain("<li data-mine>");
@@ -73,7 +75,7 @@ describe("arena detail", () => {
       phases: [
         {
           ...phase(),
-          officials: [{ id: "d1", role: "JUDGE", userId: "u7", name: "Olaf" }],
+          officials: [official()],
           standings: [
             { rank: 1, entryId: "eA", name: "Anna", matchesPlayed: 2, wins: 2, losses: 0, ties: 0, pointsScored: 6, pointsConceded: 2, netPoints: 4, matchPoints: 6 },
           ],
@@ -143,7 +145,7 @@ const me: DayMe = {
       opponent: { entryId: "eA", name: "Anna" },
     },
   ],
-  duties: [{ id: "d1", role: "FACILITATOR", phase: phase() }],
+  duties: [{ id: "d1", role: "FACILITATOR", phase: phase(), confirmation: { state: "NOT_ASKED", requestId: null } }],
   ringmasterArenaId: "a1",
 };
 
@@ -172,7 +174,17 @@ describe("my duties", () => {
     expect(html).toContain("Longsword · Pools");
     expect(html).toContain("Arena 1 · Morning");
     expect(html).toContain('href="/events/e1/arenas/a1"');
+    expect(html).not.toContain("data-answer");
     expect(myDutiesHtml({ ...me, duties: [] }, "e1")).toContain("app.eventDay.duties.empty");
+  });
+
+  it("asks to confirm once requested, until the phase is done", () => {
+    const duty = (state: "ASKED" | "NO", overrides = {}) =>
+      myDutiesHtml({ ...me, duties: [{ id: "d1", role: "JUDGE", phase: phase(overrides), confirmation: { state, requestId: "r1" } }] }, "e1");
+    expect(duty("ASKED")).toContain("app.eventDay.duties.question");
+    expect(duty("ASKED")).toContain('data-answer="YES" data-message="r1"');
+    expect(duty("NO")).toContain("app.messages.said.NO");
+    expect(duty("ASKED", { status: "DONE" })).not.toContain("data-answer");
   });
 });
 
@@ -260,8 +272,8 @@ describe("bracket", () => {
 });
 
 describe("Event page section actions", () => {
-  const section = (kind: string, later = false, note: string | null = null) =>
-    ({ kind, title: kind, description: "", later, note }) as Parameters<typeof sectionActionHtml>[0];
+  const section = (kind: string, later = false) =>
+    ({ kind, title: kind, description: "", later }) as Parameters<typeof sectionActionHtml>[0];
 
   it("live sections link to their overview", () => {
     expect(sectionActionHtml(section("arenas"), "e1", null)).toContain('href="/events/e1/arenas"');
@@ -283,9 +295,10 @@ describe("Event page section actions", () => {
     expect(sectionActionHtml(section("brackets"), "e1", null)).toContain("app.eventDay.section.brackets.none");
   });
 
-  it("later sections say so, with their note", () => {
-    const html = sectionActionHtml(section("volunteer-coordinator", true, "note text"), "e1", null);
-    expect(html).toContain("note text");
-    expect(html).toContain("app.eventDay.later");
+  it("volunteers and messages open for the coordinator; the director's section stays for later", () => {
+    const html = sectionActionHtml(section("volunteer-coordinator"), "e1", null);
+    expect(html).toContain('href="/events/e1/volunteers"');
+    expect(html).toContain('href="/events/e1/messages"');
+    expect(sectionActionHtml(section("director", true), "e1", null)).toContain("app.eventDay.later");
   });
 });

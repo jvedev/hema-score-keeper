@@ -72,7 +72,7 @@ function navLink(route: Route, label: string, primary = false): string {
  */
 export function sectionActionHtml(section: EventDaySection, eventId: string, brackets: Array<{ id: string; name: string }> | null): string {
   if (section.later) {
-    return `${section.note ? `<p class="muted">${escapeHtml(section.note)}</p>` : ""}<p class="later">${escapeHtml(t("app.eventDay.later"))}</p>`;
+    return `<p class="later">${escapeHtml(t("app.eventDay.later"))}</p>`;
   }
   const open = t("app.eventDay.section.open");
   switch (section.kind) {
@@ -93,6 +93,8 @@ export function sectionActionHtml(section: EventDaySection, eventId: string, bra
     case "head-referee":
       return `<p class="muted">${escapeHtml(t("app.eventDay.section.head-referee.how"))}</p>
         <div class="row">${navLink({ name: "day-arenas", eventId }, t("app.eventDay.section.arenas"))}${navLink({ name: "desk", eventId, mode: "check-in" }, t("app.eventDay.section.check-in-desk"))}</div>`;
+    case "volunteer-coordinator":
+      return `<div class="row">${navLink({ name: "day-volunteers", eventId }, t("app.volunteers.title"), true)}${navLink({ name: "day-messages", eventId }, t("app.sent.title"))}</div>`;
     case "check-in-desk":
       return `<div class="row">${navLink({ name: "desk", eventId, mode: "check-in" }, open, true)}</div>`;
     case "gear-check":

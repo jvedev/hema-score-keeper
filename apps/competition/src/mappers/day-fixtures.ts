@@ -1,4 +1,4 @@
-import type { DayMatch, DayPhase } from "../api-types";
+import type { DayMatch, DayOfficial, DayPhase } from "../api-types";
 
 /** Test fixtures for the Event-day overview mappers and screens (not used by the app). */
 
@@ -44,5 +44,20 @@ export function match(overrides: Partial<DayMatch> = {}): DayMatch {
     expectedStart: null,
     expectedStartTime: null,
     ...overrides,
+  };
+}
+
+export function official(overrides: Partial<Omit<DayOfficial, "confirmation">> & { confirmation?: Partial<DayOfficial["confirmation"]> } = {}): DayOfficial {
+  return {
+    id: "d1",
+    role: "JUDGE",
+    userId: "u7",
+    name: "Olaf",
+    checkedIn: true,
+    hasAccount: true,
+    problem: null,
+    proposal: null,
+    ...overrides,
+    confirmation: { state: "NOT_ASKED", openMinutes: null, seen: false, answeredTime: null, recordedBy: null, ...overrides.confirmation },
   };
 }

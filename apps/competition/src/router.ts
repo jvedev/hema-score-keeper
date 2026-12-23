@@ -11,6 +11,8 @@ export type Route =
   | { name: "fighter"; competitionId: string; participantId: string }
   | { name: "bout"; competitionId: string; boutId: string }
   | { name: "profile" }
+  /** The person's messages of the Events that are on (plan phase 8). */
+  | { name: "messages" }
   | { name: "live-tournament"; tournamentId: string }
   | { name: "join"; code: string }
   /** A participant linking code (`<app>/link/<code>`): choose a password or link an existing account. */
@@ -29,13 +31,16 @@ export type Route =
   | { name: "day-timeline"; eventId: string }
   /** Event admins: status and time slots (plan phase 7). */
   | { name: "day-manage"; eventId: string }
+  /** The volunteer coordinator and Event admins: confirmations and messages (plan phase 8). */
+  | { name: "day-volunteers"; eventId: string }
+  | { name: "day-messages"; eventId: string }
   | { name: "day-my-matches"; eventId: string }
   | { name: "day-my-duties"; eventId: string }
   | { name: "day-match"; eventId: string; matchId: string }
   | { name: "day-bracket"; eventId: string; tournamentId: string };
 
 /** The main tabs (sidebar on a laptop, bottom tabs on a phone). */
-export type NavItem = "home" | "competitions" | "profile";
+export type NavItem = "home" | "messages" | "competitions" | "profile";
 
 const NAV_FOR: Record<Route["name"], NavItem> = {
   home: "home",
@@ -45,6 +50,7 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   fighter: "competitions",
   bout: "competitions",
   profile: "profile",
+  messages: "messages",
   "live-tournament": "home",
   join: "competitions",
   link: "home",
@@ -56,6 +62,8 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   "day-arena": "home",
   "day-timeline": "home",
   "day-manage": "home",
+  "day-volunteers": "home",
+  "day-messages": "home",
   "day-my-matches": "home",
   "day-my-duties": "home",
   "day-match": "home",
@@ -85,6 +93,9 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
   if (first === "profile" && parts.length === 1) {
     return { name: "profile" };
   }
+  if (first === "messages" && parts.length === 1) {
+    return { name: "messages" };
+  }
   if (first === "join" && id && parts.length === 2) {
     return { name: "join", code: id };
   }
@@ -106,6 +117,8 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
     if (second === "arenas") return { name: "day-arenas", eventId: id };
     if (second === "timeline") return { name: "day-timeline", eventId: id };
     if (second === "manage") return { name: "day-manage", eventId: id };
+    if (second === "volunteers") return { name: "day-volunteers", eventId: id };
+    if (second === "messages") return { name: "day-messages", eventId: id };
   }
   if (first === "events" && id && third && parts.length === 4) {
     if (second === "arenas") return { name: "day-arena", eventId: id, arenaId: third };
@@ -158,6 +171,8 @@ function relativePath(route: Route): string {
       return `competitions/${e(route.competitionId)}/bouts/${e(route.boutId)}`;
     case "profile":
       return "profile";
+    case "messages":
+      return "messages";
     case "live-tournament":
       return `tournaments/${e(route.tournamentId)}`;
     case "join":
@@ -180,6 +195,10 @@ function relativePath(route: Route): string {
       return `events/${e(route.eventId)}/timeline`;
     case "day-manage":
       return `events/${e(route.eventId)}/manage`;
+    case "day-volunteers":
+      return `events/${e(route.eventId)}/volunteers`;
+    case "day-messages":
+      return `events/${e(route.eventId)}/messages`;
     case "day-my-matches":
       return `events/${e(route.eventId)}/me/matches`;
     case "day-my-duties":

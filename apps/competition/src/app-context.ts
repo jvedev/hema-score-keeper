@@ -17,6 +17,8 @@ export interface AppContext {
   relabel(): void;
   /** Asked before the back button leaves the current screen (false = stay); null: always allowed. */
   guardLeave(guard: (() => boolean) | null): void;
+  /** Messages were seen or answered on a screen: bring the badge up to date. */
+  inboxRead(): void;
   signOut(): void;
   /** The login ran out outside a screen load: show sign-in for the current address (an invite landing keeps its code). */
   sessionExpired(): void;

@@ -1511,10 +1511,151 @@ button.danger {
 }
 
 .day-officials li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+}
+
+.day-officials li[data-problem] {
+  border-color: var(--rust);
+  border-left-width: 3px;
+}
+
+.day-officials button {
+  padding: 8px 12px;
+  font-size: 0.9rem;
+}
+
+.day-officials p,
+.message p {
+  margin: 0;
+}
+
+.official-head,
+.message-head {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
   justify-content: space-between;
+}
+
+.problem {
+  color: var(--rust);
+}
+
+.day-duty {
+  display: grid;
+  gap: 8px;
+}
+
+.duty-answer p {
+  margin: 0 0 6px;
+}
+
+.message-list,
+.recipient-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--plate);
+}
+
+.message[data-new] {
+  border-color: var(--brass);
+  border-left-width: 3px;
+}
+
+.message-body {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.recipient-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.recipient-name {
+  flex: 1 1 10em;
+}
+
+.dialog-form .check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.dialog-form .check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.message-card {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  left: 12px;
+  z-index: 11;
+  display: grid;
+  gap: 10px;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 16px;
+  border: 2px solid var(--brass);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+}
+
+.message-card[hidden],
+[data-nav][hidden],
+.nav-badge[hidden] {
+  display: none;
+}
+
+.message-card h2,
+.message-card p {
+  margin: 0;
+}
+
+.nav-badge {
+  min-width: 1.5em;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brass);
+  color: var(--night);
+  font-size: 0.72rem;
+  line-height: 1.5em;
+  text-align: center;
+}
+
+.tab-bar a {
+  position: relative;
+}
+
+.tab-bar .nav-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
 }
 
 .manage-slot {

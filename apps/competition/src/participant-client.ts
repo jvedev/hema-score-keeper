@@ -22,6 +22,15 @@ import type {
   DoorParticipantResult,
   PersonSearchResult,
   DutyCandidate,
+  DayDutyRole,
+  DayOfficial,
+  DayVolunteers,
+  AudienceType,
+  Inbox,
+  MessageAnswer,
+  MessageAudience,
+  SentMessage,
+  SentMessageDetail,
   EventAction,
   EventDayEvent,
   GoLiveChecklist,
@@ -165,8 +174,30 @@ export class ParticipantClient {
     this.#send<DayMatchDetail>("POST", `/events/${e(eventId)}/day/matches/${e(matchId)}/${action}`, input);
   dutyCandidates = async (eventId: string, dutyId: string) =>
     (await this.#send<{ candidates: DutyCandidate[] }>("GET", `/events/${e(eventId)}/day/duties/${e(dutyId)}/candidates`)).candidates;
-  replaceDuty = (eventId: string, dutyId: string, userId: string) =>
-    this.#send<unknown>("POST", `/events/${e(eventId)}/day/duties/${e(dutyId)}/replace`, { userId });
+  /** `agreed`: said yes in person; otherwise they are asked. */
+  replaceDuty = (eventId: string, dutyId: string, userId: string, agreed: boolean) =>
+    this.#send<DayOfficial>("POST", `/events/${e(eventId)}/day/duties/${e(dutyId)}/replace`, { userId, agreed });
+  dayVolunteers = (eventId: string) => this.#send<DayVolunteers>("GET", `/events/${e(eventId)}/day/volunteers`);
+  phaseCandidates = async (eventId: string, phaseId: string, role: DayDutyRole) =>
+    (await this.#send<{ candidates: DutyCandidate[] }>("GET", `/events/${e(eventId)}/day/phases/${e(phaseId)}/candidates?role=${role}`)).candidates;
+  addDuty = (eventId: string, phaseId: string, input: { userId: string; role: DayDutyRole; agreed: boolean }) =>
+    this.#send<DayOfficial>("POST", `/events/${e(eventId)}/day/phases/${e(phaseId)}/duties`, input);
+  askPhase = (eventId: string, phaseId: string) => this.#send<{ asked: number }>("POST", `/events/${e(eventId)}/day/phases/${e(phaseId)}/ask`, {});
+  askDuty = (eventId: string, dutyId: string) => this.#send<DayOfficial>("POST", `/events/${e(eventId)}/day/duties/${e(dutyId)}/ask`, {});
+  recordDutyAnswer = (eventId: string, dutyId: string, answer: MessageAnswer) =>
+    this.#send<DayOfficial>("POST", `/events/${e(eventId)}/day/duties/${e(dutyId)}/answer`, { answer });
+  /** The person's own messages. */
+  inbox = () => this.#send<Inbox>("GET", "/me/event-messages");
+  markMessagesSeen = (ids: string[]) => this.#send<unknown>("POST", "/me/event-messages/seen", { ids });
+  answerMessage = (id: string, answer: MessageAnswer) => this.#send<Inbox>("POST", `/me/event-messages/${e(id)}/answer`, { answer });
+  /** Writing messages: Event admins and the volunteer coordinator. */
+  messageAudiences = async (eventId: string) => (await this.#send<{ audiences: MessageAudience[] }>("GET", `/events/${e(eventId)}/day/audiences`)).audiences;
+  sentMessages = async (eventId: string) => (await this.#send<{ messages: SentMessage[] }>("GET", `/events/${e(eventId)}/day/messages`)).messages;
+  sentMessage = (eventId: string, messageId: string) => this.#send<SentMessageDetail>("GET", `/events/${e(eventId)}/day/messages/${e(messageId)}`);
+  sendMessage = (eventId: string, input: { audience: { type: AudienceType; id: string | null }; body: string; question: boolean }) =>
+    this.#send<SentMessageDetail>("POST", `/events/${e(eventId)}/day/messages`, input);
+  recordMessageAnswer = (eventId: string, messageId: string, recipientId: string, answer: MessageAnswer) =>
+    this.#send<SentMessageDetail>("POST", `/events/${e(eventId)}/day/messages/${e(messageId)}/recipients/${e(recipientId)}/answer`, { answer });
   /** Event admins: the Event's status and the time slots. */
   event = (eventId: string) => this.#send<DayEvent>("GET", `/events/${e(eventId)}`);
   goLiveChecklist = (eventId: string) => this.#send<GoLiveChecklist>("GET", `/events/${e(eventId)}/go-live-checklist`);

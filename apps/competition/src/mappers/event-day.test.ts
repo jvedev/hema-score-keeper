@@ -37,15 +37,13 @@ describe("event-day sections", () => {
     ]);
     expect(sections[0]!.title).toBe("app.eventDay.section.my-code");
     expect(sections[0]!.description).toBe("app.eventDay.section.my-code.description");
-    expect(sections.every((section) => section.note === null)).toBe(true);
   });
 
   it("no My code without an event participant (an Event admin only); the admin runs the day", () => {
     const sections = eventDaySections(event({ isEventAdmin: true }), translate);
-    expect(sections.map((section) => section.kind)).toEqual([...OVERVIEWS, "event-admin", "check-in-desk", "gear-check"]);
+    expect(sections.map((section) => section.kind)).toEqual([...OVERVIEWS, "event-admin", "volunteer-coordinator", "check-in-desk", "gear-check"]);
     const admin = sections.find((section) => section.kind === "event-admin")!;
     expect(admin.later).toBe(false);
-    expect(admin.note).toBeNull();
   });
 
   it("a ringmaster gets My duties and Ringmaster, also without the volunteer flag", () => {
@@ -99,11 +97,7 @@ describe("event-day sections", () => {
       "check-in-desk",
       "gear-check",
     ]);
-    expect(sections.filter((section) => section.later).map((section) => section.kind)).toEqual([
-      "volunteer-coordinator",
-      "director",
-    ]);
-    expect(sections.filter((section) => section.note !== null).map((section) => section.kind)).toEqual(["volunteer-coordinator"]);
+    expect(sections.filter((section) => section.later).map((section) => section.kind)).toEqual(["director"]);
     expect(sections.find((section) => section.kind === "head-referee")!.description).toBe(
       'app.eventDay.section.head-referee.description {"scope":"Longsword, Sabre"}',
     );

@@ -400,7 +400,10 @@ export interface DayRing {
 export interface DayArenas {
   now: string;
   currentSlot: DaySlot | null;
-  arenas: Array<{ id: string; name: string; phase: DayPhase | null; running: DayMatch | null; next: DayMatch[] }>;
+  arenas: Array<{ id: string; name: string; phase: DayPhase | null; running: DayMatch | null; next: DayMatch[];
+    /** Who confirmed for the first phase there that has not started; only for people who may replace them. */
+    officials: { slot: string; confirmed: number; total: number } | null;
+  }>;
 }
 
 export interface DayTimeline {
@@ -417,7 +420,7 @@ export interface DayArena {
   phases: Array<DayPhase & {
     matches: DayMatch[];
     standings: DayStanding[] | null;
-    officials: Array<{ id: string; role: DayDutyRole; userId: string; name: string }> | null;
+    officials: DayOfficial[] | null;
   }>;
 }
 
@@ -448,7 +451,13 @@ export interface DayMe {
   phases: DayPhase[];
   matches: DayMyMatch[];
   /** FACILITATOR is shown as Ringmaster. */
-  duties: Array<{ id: string; role: DayDutyRole; phase: DayPhase }>;
+  duties: Array<{
+    id: string;
+    role: DayDutyRole;
+    phase: DayPhase;
+    /** `requestId`: the message to answer; null while not asked. */
+    confirmation: { state: ConfirmationState; requestId: string | null };
+  }>;
   /** Arena of the current or next ringmaster duty. */
   ringmasterArenaId: string | null;
 }
@@ -555,6 +564,80 @@ export interface DutyCandidate {
   name: string;
   checkedIn: boolean;
   prefers: boolean;
+  /** Their duties in this Event so far. */
+  duties: number;
+}
+
+export type ConfirmationState = "NOT_ASKED" | "ASKED" | "YES" | "NO";
+export type MessageAnswer = "YES" | "NO";
+
+/** Somebody on a duty, for the people who may replace them (plan 2026-12-23 phase 8). */
+export interface DayOfficial {
+  id: string;
+  role: DayDutyRole;
+  userId: string;
+  name: string;
+  checkedIn: boolean;
+  /** Without an account they can only be asked in person. */
+  hasAccount: boolean;
+  confirmation: { state: ConfirmationState; openMinutes: number | null; seen: boolean; answeredTime: string | null; recordedBy: string | null };
+  problem: "DECLINED" | "NOT_HERE" | null;
+  proposal: { userId: string; name: string } | null;
+}
+
+export interface DayVolunteers {
+  now: string;
+  phases: Array<DayPhase & { officials: DayOfficial[] }>;
+}
+
+export interface InboxMessage {
+  id: string;
+  eventId: string;
+  eventName: string;
+  kind: "MESSAGE" | "QUESTION" | "DUTY_REQUEST" | "NOTICE";
+  title: string;
+  body: string;
+  at: string;
+  time: string;
+  seen: boolean;
+  answer: MessageAnswer | null;
+  canAnswer: boolean;
+  recordedBy: string | null;
+  arenaId: string | null;
+}
+
+export interface Inbox {
+  /** The person has an Event coming up or running: show the Messages tab. */
+  active: boolean;
+  unseen: number;
+  messages: InboxMessage[];
+}
+
+export type AudienceType = "EVERYONE" | "VOLUNTEERS" | "ROLE" | "ARENA" | "TOURNAMENT" | "PERSON";
+
+export interface MessageAudience {
+  type: AudienceType;
+  id: string | null;
+  name: string | null;
+  count: number;
+}
+
+export interface SentMessage {
+  id: string;
+  question: boolean;
+  body: string;
+  audience: Omit<MessageAudience, "count">;
+  byName: string | null;
+  at: string;
+  time: string;
+  total: number;
+  seen: number;
+  yes: number;
+  no: number;
+}
+
+export interface SentMessageDetail extends SentMessage {
+  recipients: Array<{ id: string; name: string; hasAccount: boolean; seen: boolean; answer: MessageAnswer | null; recordedBy: string | null }>;
 }
 
 /** Check-in desk and gear check (plan 2026-12-21 phase 5 decisions 3, 4 and 10). */

@@ -1,5 +1,5 @@
 import { escapeHtml, t } from "@hema/ui";
-import type { DayArena, DayMatchDetail } from "../api-types";
+import type { DayMatchDetail } from "../api-types";
 import type { AppContext } from "../app-context";
 import { fighterName } from "../mappers/day-overview";
 import {
@@ -17,7 +17,7 @@ import type { Translate } from "../mappers/translate";
 import { SessionExpiredError } from "../participant-client";
 import { formDialog } from "./dialogs";
 
-/** The match page's "Put right" block and its dialogs, and replacing an official (plan 2026-12-23 phase 7). */
+/** The match page's "Put right" block and its dialogs (plan 2026-12-23 phase 7). */
 
 const translate = t as Translate;
 const k = (key: string, params?: Record<string, string | number>): string => escapeHtml(translate(key, params));
@@ -240,56 +240,4 @@ export function controlDialog(
     if (expired) context.sessionExpired();
     return done && !expired;
   });
-}
-
-// ---------- officials ----------
-
-export function officialsHtml(officials: DayArena["phases"][number]["officials"]): string {
-  if (officials === null) return "";
-  return `<h3>${k("app.control.officials")}</h3>${
-    officials.length === 0
-      ? `<p class="muted">${k("app.control.officials.none")}</p>`
-      : `<ul class="day-officials">${officials
-          .map(
-            (official) => `<li><span><strong>${escapeHtml(official.name)}</strong> <span class="muted">${k(`app.eventDay.duty.${official.role}`)}</span></span>
-              <button type="button" data-replace-official="${escapeHtml(official.id)}">${k("app.control.official.replace")}</button></li>`,
-          )
-          .join("")}</ul>`
-  }`;
-}
-
-/** Asks who takes over the duty; true once replaced. */
-export async function replaceOfficial(context: AppContext, eventId: string, data: DayArena, dutyId: string): Promise<boolean> {
-  const official = data.phases.flatMap((phase) => phase.officials ?? []).find((candidate) => candidate.id === dutyId);
-  if (!official) return false;
-  let candidates;
-  try {
-    candidates = await context.client.dutyCandidates(eventId, dutyId);
-  } catch (error) {
-    if (error instanceof SessionExpiredError) context.sessionExpired();
-    else context.toast(controlRefusal(error, translate));
-    return false;
-  }
-  if (candidates.length === 0) {
-    context.toast(translate("app.control.official.nobody"));
-    return false;
-  }
-  const done = await controlDialog(context, {
-    title: translate("app.control.official.title", { name: official.name }),
-    body: select(
-      "userId",
-      translate("app.control.official.by"),
-      candidates.map((candidate) => ({
-        value: candidate.userId,
-        label: [candidate.name, candidate.checkedIn ? "" : translate("app.desk.notCheckedIn"), candidate.prefers ? translate("app.control.official.prefers") : ""].filter(Boolean).join(" · "),
-      })),
-    ),
-    submitLabel: translate("app.control.official.replace"),
-    submit: async (form) => {
-      await context.client.replaceDuty(eventId, dutyId, String(new FormData(form).get("userId") ?? ""));
-      return null;
-    },
-  });
-  if (done) context.toast(translate("app.control.saved"));
-  return done;
 }
