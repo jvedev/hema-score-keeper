@@ -715,3 +715,44 @@ export interface PersonSearchResult {
   username: string;
   clubName: string | null;
 }
+
+/** The director panel (plan phase 9). */
+export type ScreenKind = "HALL" | "OVERLAY";
+export type ScreenMode = "AUTOMATIC" | "LIVE" | "OVERVIEW" | "VIEW";
+
+export interface ControlView {
+  id: string;
+  name: string;
+  /** Set for a built-in layout. */
+  templateKey: string | null;
+  kind: ScreenKind;
+}
+
+export interface ControlScreen {
+  id: string;
+  name: string;
+  kind: ScreenKind;
+  arena: { id: string; name: string } | null;
+  connected: boolean;
+  lastSeenAt: string | null;
+  state: "RUNNING" | "TIMEOUT" | "ENDED" | "BETWEEN" | "IDLE";
+  current: { fighterLeft: string; fighterRight: string } | null;
+  mode: ScreenMode;
+  showing: { name: string; templateKey: string | null } | null;
+  /** Who put it up by hand; null when automatic. */
+  chosen: { at: string; byName: string | null } | null;
+  /** False on a hall screen while a match runs: the score stays up. */
+  canChoose: boolean;
+}
+
+export interface ScreenControl {
+  screens: ControlScreen[];
+  /** The other layouts to choose from; Live and Overview have their own mode. */
+  views: ControlView[];
+}
+
+export type ScreenChoice = { mode: Exclude<ScreenMode, "VIEW"> } | { mode: "VIEW"; viewId: string };
+
+export interface ScreenShowResult extends ScreenControl {
+  skipped: Array<{ id: string; name: string; reason: "BOUT_RUNNING" | "OTHER_KIND" }>;
+}

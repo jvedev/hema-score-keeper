@@ -446,9 +446,11 @@ interface OverviewSpec<T> {
   back: { label: string; route: Route; history?: boolean } | null;
   /** A click in the body (not on a link) with the data shown; `refresh` loads and draws again. */
   onClick?(target: Element, data: T, refresh: () => Promise<void>): Promise<void>;
+  /** How often it refreshes by itself; 15 seconds when left out. */
+  refreshMs?: number;
 }
 
-/** Draws an overview, refreshes it every 15 s and on the button; the returned function stops the timer. */
+/** Draws an overview, refreshes it by itself (every 15 s) and on the button; the returned function stops the timer. */
 export async function overviewScreen<T>(container: HTMLElement, context: AppContext, spec: OverviewSpec<T>): Promise<() => void> {
   const initial = await spec.load();
   container.classList.add("day-screen");
@@ -466,9 +468,13 @@ export async function overviewScreen<T>(container: HTMLElement, context: AppCont
   let refreshing = false;
 
   let shown: T = initial;
+  let drawn = "";
   const draw = (data: T): void => {
     shown = data;
-    body.innerHTML = spec.html(data);
+    const html = spec.html(data);
+    // Nothing new: leave the page alone, so a button is not replaced under somebody's finger.
+    if (html !== drawn || spec.refreshMs === undefined) body.innerHTML = html;
+    drawn = html;
     updated.textContent = t("app.eventDay.updated", {
       time: new Intl.DateTimeFormat(currentLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date()),
     });
@@ -494,6 +500,8 @@ export async function overviewScreen<T>(container: HTMLElement, context: AppCont
     }
   };
 
+  // A time that changes every few seconds is not worth reading aloud.
+  if (spec.refreshMs !== undefined) updated.removeAttribute("aria-live");
   draw(initial);
   wireNavLinks(container, context);
   let acting = false;
@@ -516,7 +524,7 @@ export async function overviewScreen<T>(container: HTMLElement, context: AppCont
     if (back?.history) goBack(context, back.route);
     else if (back) context.navigate(back.route);
   });
-  const timer = window.setInterval(() => void refresh(), DAY_REFRESH_MS);
+  const timer = window.setInterval(() => void refresh(), spec.refreshMs ?? DAY_REFRESH_MS);
   // A message came in: a duty, an answer or the programme may have changed.
   const onMessages = (): void => void refresh();
   window.addEventListener(MESSAGES_CHANGED, onMessages);

@@ -34,6 +34,8 @@ export type Route =
   /** The volunteer coordinator and Event admins: confirmations and messages (plan phase 8). */
   | { name: "day-volunteers"; eventId: string }
   | { name: "day-messages"; eventId: string }
+  /** The director and Event admins: the display screens (plan phase 9). */
+  | { name: "day-screens"; eventId: string }
   | { name: "day-my-matches"; eventId: string }
   | { name: "day-my-duties"; eventId: string }
   | { name: "day-match"; eventId: string; matchId: string }
@@ -64,6 +66,7 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   "day-manage": "home",
   "day-volunteers": "home",
   "day-messages": "home",
+  "day-screens": "home",
   "day-my-matches": "home",
   "day-my-duties": "home",
   "day-match": "home",
@@ -119,6 +122,7 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
     if (second === "manage") return { name: "day-manage", eventId: id };
     if (second === "volunteers") return { name: "day-volunteers", eventId: id };
     if (second === "messages") return { name: "day-messages", eventId: id };
+    if (second === "screens") return { name: "day-screens", eventId: id };
   }
   if (first === "events" && id && third && parts.length === 4) {
     if (second === "arenas") return { name: "day-arena", eventId: id, arenaId: third };
@@ -199,6 +203,8 @@ function relativePath(route: Route): string {
       return `events/${e(route.eventId)}/volunteers`;
     case "day-messages":
       return `events/${e(route.eventId)}/messages`;
+    case "day-screens":
+      return `events/${e(route.eventId)}/screens`;
     case "day-my-matches":
       return `events/${e(route.eventId)}/me/matches`;
     case "day-my-duties":

@@ -71,9 +71,6 @@ function navLink(route: Route, label: string, primary = false): string {
  * could not be loaded).
  */
 export function sectionActionHtml(section: EventDaySection, eventId: string, brackets: Array<{ id: string; name: string }> | null): string {
-  if (section.later) {
-    return `<p class="later">${escapeHtml(t("app.eventDay.later"))}</p>`;
-  }
   const open = t("app.eventDay.section.open");
   switch (section.kind) {
     case "my-code":
@@ -95,6 +92,8 @@ export function sectionActionHtml(section: EventDaySection, eventId: string, bra
         <div class="row">${navLink({ name: "day-arenas", eventId }, t("app.eventDay.section.arenas"))}${navLink({ name: "desk", eventId, mode: "check-in" }, t("app.eventDay.section.check-in-desk"))}</div>`;
     case "volunteer-coordinator":
       return `<div class="row">${navLink({ name: "day-volunteers", eventId }, t("app.volunteers.title"), true)}${navLink({ name: "day-messages", eventId }, t("app.sent.title"))}</div>`;
+    case "director":
+      return `<div class="row">${navLink({ name: "day-screens", eventId }, t("app.screens.title"), true)}</div>`;
     case "check-in-desk":
       return `<div class="row">${navLink({ name: "desk", eventId, mode: "check-in" }, open, true)}</div>`;
     case "gear-check":

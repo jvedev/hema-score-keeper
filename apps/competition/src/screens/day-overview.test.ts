@@ -272,8 +272,8 @@ describe("bracket", () => {
 });
 
 describe("Event page section actions", () => {
-  const section = (kind: string, later = false) =>
-    ({ kind, title: kind, description: "", later }) as Parameters<typeof sectionActionHtml>[0];
+  const section = (kind: string) =>
+    ({ kind, title: kind, description: "" }) as Parameters<typeof sectionActionHtml>[0];
 
   it("live sections link to their overview", () => {
     expect(sectionActionHtml(section("arenas"), "e1", null)).toContain('href="/events/e1/arenas"');
@@ -295,10 +295,10 @@ describe("Event page section actions", () => {
     expect(sectionActionHtml(section("brackets"), "e1", null)).toContain("app.eventDay.section.brackets.none");
   });
 
-  it("volunteers and messages open for the coordinator; the director's section stays for later", () => {
+  it("volunteers and messages open for the coordinator, the screens for the director", () => {
     const html = sectionActionHtml(section("volunteer-coordinator"), "e1", null);
     expect(html).toContain('href="/events/e1/volunteers"');
     expect(html).toContain('href="/events/e1/messages"');
-    expect(sectionActionHtml(section("director", true), "e1", null)).toContain("app.eventDay.later");
+    expect(sectionActionHtml(section("director"), "e1", null)).toContain('href="/events/e1/screens"');
   });
 });

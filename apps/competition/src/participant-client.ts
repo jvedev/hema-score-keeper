@@ -31,6 +31,9 @@ import type {
   MessageAudience,
   SentMessage,
   SentMessageDetail,
+  ScreenChoice,
+  ScreenControl,
+  ScreenShowResult,
   EventAction,
   EventDayEvent,
   GoLiveChecklist,
@@ -198,6 +201,10 @@ export class ParticipantClient {
     this.#send<SentMessageDetail>("POST", `/events/${e(eventId)}/day/messages`, input);
   recordMessageAnswer = (eventId: string, messageId: string, recipientId: string, answer: MessageAnswer) =>
     this.#send<SentMessageDetail>("POST", `/events/${e(eventId)}/day/messages/${e(messageId)}/recipients/${e(recipientId)}/answer`, { answer });
+  /** The director and Event admins: what the display screens show. */
+  screens = (eventId: string) => this.#send<ScreenControl>("GET", `/events/${e(eventId)}/screens`);
+  showOnScreens = (eventId: string, screenIds: string[], choice: ScreenChoice) =>
+    this.#send<ScreenShowResult>("POST", `/events/${e(eventId)}/screens/show`, { screenIds, ...choice });
   /** Event admins: the Event's status and the time slots. */
   event = (eventId: string) => this.#send<DayEvent>("GET", `/events/${e(eventId)}`);
   goLiveChecklist = (eventId: string) => this.#send<GoLiveChecklist>("GET", `/events/${e(eventId)}/go-live-checklist`);

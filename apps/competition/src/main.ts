@@ -28,6 +28,7 @@ import {
   MESSAGES_CHANGED,
 } from "./screens/day-overview";
 import { renderDayManageScreen } from "./screens/day-manage";
+import { renderScreensScreen } from "./screens/screens";
 import { renderDeskScreen } from "./screens/desk";
 import { answerHtml, answerMessage, pressedAnswer, renderInboxScreen, renderSentMessagesScreen } from "./screens/messages";
 import { renderVolunteersScreen } from "./screens/volunteers";
@@ -289,6 +290,9 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "day-messages":
         cleanup = await renderSentMessagesScreen(screen, context, next.eventId);
+        break;
+      case "day-screens":
+        cleanup = await renderScreensScreen(screen, context, next.eventId);
         break;
       case "day-my-matches":
         cleanup = await renderDayMyMatchesScreen(screen, context, next.eventId);

@@ -4,7 +4,6 @@ import type { Translate } from "./translate";
 /**
  * The sections of the Event-day page (plan phase 3, decision 8), one per role the person has, plus the
  * overviews everyone with a place in the Event sees (phase 4).
- * `later`: its content comes in a later phase; the card only says what it will be for.
  */
 export type EventDaySectionKind =
   | "my-code"
@@ -25,7 +24,6 @@ export interface EventDaySection {
   kind: EventDaySectionKind;
   title: string;
   description: string;
-  later: boolean;
 }
 
 /** The Event's line on Home and at the top of its page. */
@@ -81,6 +79,7 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
   if (event.isEventAdmin) {
     kinds.add("event-admin");
     kinds.add("volunteer-coordinator");
+    kinds.add("director");
   }
   for (const role of event.roles) kinds.add(ROLE_SECTION[role.role]);
   // Phase 5 decision 11: head referees and Event admins run both desk screens; the coordinator checks people in.
@@ -91,25 +90,8 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
     kind,
     title: translate(`app.eventDay.section.${kind}`),
     description: kind === "head-referee" ? headRefereeScope(event, translate) : translate(`app.eventDay.section.${kind}.description`),
-    later: !LIVE_SECTIONS.has(kind),
   }));
 }
-
-/** Sections with working content; the other role sections arrive in later phases. */
-const LIVE_SECTIONS: ReadonlySet<EventDaySectionKind> = new Set([
-  "my-code",
-  "my-matches",
-  "my-duties",
-  "ringmaster",
-  "arenas",
-  "timeline",
-  "brackets",
-  "event-admin",
-  "head-referee",
-  "volunteer-coordinator",
-  "check-in-desk",
-  "gear-check",
-]);
 
 /** A head referee may hold the role for several tournaments, or for the whole Event. */
 function headRefereeScope(event: EventDayEvent, translate: Translate): string {
