@@ -241,24 +241,33 @@ describe("event participants", () => {
       }).execute();
       const inA = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds: [tournamentIds[0]] });
       const notInA = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: other.id, tournamentIds: [tournamentIds[1]] });
-      const username = async (userId: string) =>
-        (await ctx.database.selectFrom("User").select("username").where("id", "=", userId).executeTakeFirstOrThrow()).username;
+      const person = async (userId: string) =>
+        ctx.database.selectFrom("User").select(["name", "username"]).where("id", "=", userId).executeTakeFirstOrThrow();
 
-      const byEventAdmin = await ok("PATCH", `/api/v1/event-participants/${inA.id}`, { username: "  Renamed Fighter  " });
-      expect(byEventAdmin.user.username).toBe("Renamed Fighter");
-      expect(await username(fighter.id)).toBe("Renamed Fighter");
+      const byEventAdmin = await ok("PATCH", `/api/v1/event-participants/${inA.id}`, { name: "  Renamed Fighter  " });
+      expect(byEventAdmin.user).toMatchObject({ name: "Renamed Fighter", username: "Renamed Fighter" });
 
-      const byTournamentAdmin = await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${inA.id}`, { username: "Fighter Again" });
+      const byTournamentAdmin = await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${inA.id}`, { name: "Fighter Again" });
       expect(byTournamentAdmin.status, byTournamentAdmin.text).toBe(200);
-      expect(await username(fighter.id)).toBe("Fighter Again");
+      expect(await person(fighter.id)).toEqual({ name: "Fighter Again", username: "Fighter Again" });
 
-      expect((await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${notInA.id}`, { username: "Nope" })).status).toBe(403);
-      expect(await username(other.id)).toBe("other");
-      expect((await call("PATCH", `/api/v1/event-participants/${inA.id}`, { username: "   " })).status).toBe(400);
-      const taken = await call("PATCH", `/api/v1/event-participants/${inA.id}`, { username: await username(other.id) });
-      expect(taken.status).toBe(409);
-      expect(taken.body.error).toContain("already taken");
-      expect(await username(fighter.id)).toBe("Fighter Again");
+      const untouched = await person(other.id);
+      expect((await callAs(tournamentAdmin, "PATCH", `/api/v1/event-participants/${notInA.id}`, { name: "Nope" })).status).toBe(403);
+      expect(await person(other.id)).toEqual(untouched);
+      expect((await call("PATCH", `/api/v1/event-participants/${inA.id}`, { name: "   " })).status).toBe(400);
+
+      // Two people may share a name; only the username has to be unique.
+      await ok("PATCH", `/api/v1/event-participants/${inA.id}`, { name: untouched.username });
+      expect(await person(fighter.id)).toEqual({ name: untouched.username, username: `${untouched.username} 2` });
+    });
+
+    it("keeps the username of somebody with an account when they are renamed", async () => {
+      const { eventId } = await createEvent();
+      const participant = await ok("POST", `/api/v1/events/${eventId}/participants`, { userId: fighter.id, tournamentIds: [] });
+      await ctx.database.updateTable("User").set({ username: "iris", passwordHash: "hash" }).where("id", "=", fighter.id).execute();
+
+      const renamed = await ok("PATCH", `/api/v1/event-participants/${participant.id}`, { name: "Iris de Vries" });
+      expect(renamed.user).toMatchObject({ name: "Iris de Vries", username: "iris" });
     });
 
     it("event admin changes status and volunteering, and can withdraw a participant", async () => {

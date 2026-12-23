@@ -12939,9 +12939,9 @@
                   "isVolunteer": {
                     "type": "boolean"
                   },
-                  "username": {
+                  "name": {
                     "type": "string",
-                    "description": "Renames the person (their account's username; trimmed, not empty). 409 when another person has it."
+                    "description": "Renames the person (trimmed, not empty). Somebody with an account keeps the username they sign in with; without one the username follows the name, with a number when it is taken."
                   },
                   "preferences": {
                     "type": "object",

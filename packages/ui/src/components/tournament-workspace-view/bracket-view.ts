@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import type { ApiTournament } from "@hema/event-admin-api";
 import { matchPlayed, matchScored } from "./stage-matches.js";
 
@@ -36,7 +37,7 @@ export interface BracketLayout {
  * collected from the whole tournament. Null when there is no bracket yet.
  */
 export function bracketLayout(tournament: ApiTournament): BracketLayout | null {
-  const names = new Map((tournament.entries ?? []).map((entry) => [entry.id, entry.user?.username ?? null] as const));
+  const names = new Map((tournament.entries ?? []).map((entry) => [entry.id, entry.user ? personName(entry.user) : null] as const));
   const matches = (tournament.stages ?? [])
     .flatMap((stage) => stage.rounds ?? [])
     .flatMap((round) => round.matches ?? [])

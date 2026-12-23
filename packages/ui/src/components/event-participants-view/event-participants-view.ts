@@ -1,3 +1,4 @@
+import { findPerson, personLabel, personName } from "../../person-name.js";
 import css from "./event-participants-view.css?raw";
 import type {
   ApiEvent,
@@ -33,6 +34,7 @@ export interface EventParticipantsData {
 /** A person the add form can offer; a typed name that matches none creates a new person (`userId` null). */
 export interface ParticipantCandidate {
   id: string;
+  name?: string;
   username: string;
 }
 
@@ -417,7 +419,7 @@ export class EventParticipantsView extends BaseComponent {
     const draft = this.#readAddForm(form);
     this.#draft = draft;
     if (!draft.username) return;
-    const person = this.#people.find((candidate) => candidate.username.localeCompare(draft.username, undefined, { sensitivity: "accent" }) === 0);
+    const person = findPerson(this.#people, draft.username);
     this.#addPending = true;
     const detail: ParticipantAddDetail = {
       userId: person?.id ?? null,
@@ -525,7 +527,7 @@ export class EventParticipantsView extends BaseComponent {
     const withdrawn = participant.status === "WITHDRAWN";
     const club = participant.user.clubId ? this.#clubs.get(participant.user.clubId) ?? "" : "";
     const tournaments = participant.entries.map((entry) => tournamentNames.get(entry.tournamentId) ?? entry.tournamentId);
-    const name = participant.user.name || participant.user.username;
+    const name = personName(participant.user);
     return `
       <tr data-participant-id="${escapeHtml(participant.id)}" class="${withdrawn ? "is-withdrawn" : ""}">
         <td class="participant-name"><strong>${escapeHtml(name)}</strong></td>
@@ -650,7 +652,7 @@ export class EventParticipantsView extends BaseComponent {
           <span class="hint">${escapeHtml(t("participants.addPersonHint"))}</span>
         </label>
         <datalist id="participant-people">
-          ${this.#people.map((person) => `<option value="${escapeHtml(person.username)}"></option>`).join("")}
+          ${this.#people.map((person) => `<option value="${escapeHtml(personLabel(this.#people, person))}"></option>`).join("")}
         </datalist>
         ${this.#renderAddDefaults(data)}
         <div class="form-actions">
@@ -699,7 +701,7 @@ export class EventParticipantsView extends BaseComponent {
     const dialog = this.#dialog;
     const participant = this.#participant(dialog?.id);
     if (!dialog || !participant) return "";
-    const name = participant.user.name || participant.user.username;
+    const name = personName(participant.user);
     const actions = (confirmClass: string, label: string, danger: boolean) => `
       <div class="modal-actions">
         <button type="button" class="btn-secondary-action dialog-cancel">${escapeHtml(t("events.cancel"))}</button>

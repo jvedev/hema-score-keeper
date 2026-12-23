@@ -336,14 +336,14 @@ describe("event-planner-view", () => {
     const volunteer = await waitForElement<HTMLElement>(element.shadowRoot as ShadowRoot, '.volunteer-source[data-user-id="user-1"]');
     volunteer.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, composed: true }));
     await expect.poll(() => patchCalls.length).toBe(1);
-    expect(patchCalls[0]).toEqual({ path: "/api/v1/event-participants/event-participant-user-1", body: { username: "Judge Renamed" } });
+    expect(patchCalls[0]).toEqual({ path: "/api/v1/event-participants/event-participant-user-1", body: { name: "Judge Renamed" } });
     expect(prompt).toHaveBeenNthCalledWith(1, "Participant name", "judge-01");
 
     element.shadowRoot?.querySelector('[data-mode="fighters"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
     const fighter = await waitForElement<HTMLElement>(element.shadowRoot as ShadowRoot, '.fighter-source[data-user-id="fighter-1-5"]');
     fighter.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, composed: true }));
     await expect.poll(() => patchCalls.length).toBe(2);
-    expect(patchCalls[1]).toEqual({ path: "/api/v1/event-participants/event-participant-1-5", body: { username: "Fighter Renamed" } });
+    expect(patchCalls[1]).toEqual({ path: "/api/v1/event-participants/event-participant-1-5", body: { name: "Fighter Renamed" } });
     // Each rename reloads the planner, participants included.
     await expect.poll(() => participantCalls.length).toBeGreaterThanOrEqual(3);
     prompt.mockRestore();
@@ -662,7 +662,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               seed: index + 1,
               user: {
                 id: `fighter-1-${index + 1}`,
-                username: `fighter-1-${index + 1}`,
+                name: `fighter-1-${index + 1}`, username: `fighter-1-${index + 1}`,
                 judgeVolunteer: false,
                 juryVolunteer: false,
                 tableVolunteer: false,
@@ -745,7 +745,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               checkedIn: options.checkedInUserIds?.includes(userId) ?? false,
               isVolunteer: false,
               seed: null,
-              user: { id: userId, username: userId, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
+              user: { id: userId, name: userId, username: userId, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
             })),
             ...Array.from({ length: 12 }, (_, index) => ({
               id: `participant-2-${index + 1}`,
@@ -758,7 +758,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               seed: index + 1,
               user: {
                 id: `fighter-2-${index + 1}`,
-                username: `fighter-2-${index + 1}`,
+                name: `fighter-2-${index + 1}`, username: `fighter-2-${index + 1}`,
                 judgeVolunteer: false,
                 juryVolunteer: false,
                 tableVolunteer: false,
@@ -820,7 +820,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               role: "JUDGE",
               user: {
                 id: "user-2",
-                username: "jury-02",
+                name: "jury-02", username: "jury-02",
                 judgeVolunteer: false,
                 juryVolunteer: false,
                 tableVolunteer: false,
@@ -834,7 +834,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               role: "FIGHTER",
               user: {
                 id: "fighter-1-1",
-                username: "fighter-1-1",
+                name: "fighter-1-1", username: "fighter-1-1",
                 judgeVolunteer: false,
                 juryVolunteer: false,
                 tableVolunteer: false,
@@ -848,7 +848,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               role: "FIGHTER",
               user: {
                 id: "fighter-1-2",
-                username: "fighter-1-2",
+                name: "fighter-1-2", username: "fighter-1-2",
                 judgeVolunteer: false,
                 juryVolunteer: false,
                 tableVolunteer: false,
@@ -902,7 +902,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               role: "JURY",
               user: {
                 id: "fighter-1-3",
-                username: "fighter-1-3",
+                name: "fighter-1-3", username: "fighter-1-3",
                 judgeVolunteer: false,
                 juryVolunteer: false,
                 tableVolunteer: false,
@@ -988,7 +988,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
             role: "FIGHTER",
             user: {
               id: participant.userId,
-              username: participant.user.username,
+              name: participant.user.username, username: participant.user.username,
               judgeVolunteer: false,
               juryVolunteer: false,
               tableVolunteer: false,
@@ -1115,7 +1115,7 @@ function findScheduledPhase(state: any, scheduledPhaseId: string) {
 function findParticipantAsEntry(participants: ApiEventParticipant[], userId: string) {
   const participant = participants.find((candidate) => candidate.userId === userId);
   return participant
-    ? { user: { id: participant.userId, username: participant.user.username, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }
+    ? { user: { id: participant.userId, name: participant.user.username, username: participant.user.username, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }
     : undefined;
 }
 

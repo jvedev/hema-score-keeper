@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import type { ApiEvent, ApiMatch, ApiRound, ApiStage, ApiTournament } from "@hema/event-admin-api";
 
 /** Both scores are in (a pool draw has scores but no winner). */
@@ -45,7 +46,7 @@ export interface StageMatchRow {
  * time slot, then order on the ring).
  */
 export function stageMatchRows(event: ApiEvent, tournament: ApiTournament, stage: ApiStage): StageMatchRow[] {
-  const names = new Map((tournament.entries ?? []).map((entry) => [entry.id, entry.user?.username ?? null] as const));
+  const names = new Map((tournament.entries ?? []).map((entry) => [entry.id, entry.user ? personName(entry.user) : null] as const));
   const arenas = new Map((event.arenas ?? []).map((arena) => [arena.id, arena.name] as const));
   const arenaOrder = new Map((event.arenas ?? []).map((arena) => [arena.id, arena.order] as const));
   const phases = new Map<string, { slot: string; slotOrder: number; arena: string }>();

@@ -1403,10 +1403,10 @@ registerWebSocket(app, database);
         .where("Entry.disqualifiedAt", "is", null)
         .execute();
       if (fighterEntries.length === 0) {
-        throw new HttpError(400, `${user.username} is not registered as a fighter for this event.`);
+        throw new HttpError(400, `${user.name} is not registered as a fighter for this event.`);
       }
       if (!fighterEntries.some((entry) => entry.tournamentId === tournament.id)) {
-        throw new HttpError(400, `${user.username} is not registered for this tournament.`);
+        throw new HttpError(400, `${user.name} is not registered for this tournament.`);
       }
     } else {
       const volunteer = await database.selectFrom("EventParticipant")
@@ -1417,7 +1417,7 @@ registerWebSocket(app, database);
         .where("status", "!=", "WITHDRAWN")
         .executeTakeFirst();
       if (!volunteer) {
-        throw new HttpError(400, `${user.username} is not a volunteer for this event.`);
+        throw new HttpError(400, `${user.name} is not a volunteer for this event.`);
       }
     }
 
@@ -1428,7 +1428,7 @@ registerWebSocket(app, database);
       .where("ScheduledPhase.timeSlotId", "=", scheduledPhase.timeSlotId)
       .executeTakeFirst();
     if (conflict) {
-      throw new HttpError(409, `${user.username} is already assigned in this time slot.`);
+      throw new HttpError(409, `${user.name} is already assigned in this time slot.`);
     }
 
     if (role === "FIGHTER") {

@@ -21,6 +21,7 @@ import {
   type EventRoleAddDetail,
   eventRoleCandidates,
   eventRoleRefusalMessage,
+  findPerson,
   type ParticipantAddDetail,
   type ParticipantBulkAddDetail,
   type ParticipantChanges,
@@ -611,7 +612,7 @@ function renderEventParticipants(container: HTMLElement, eventId: string): void 
       try {
         const users = await api.listUsers();
         for (const username of detail.usernames) {
-          let user = users.find((candidate) => candidate.username.localeCompare(username, undefined, { sensitivity: "accent" }) === 0);
+          let user = findPerson(users, username);
           if (!user) {
             user = await api.createUser({ username });
             users.push(user);

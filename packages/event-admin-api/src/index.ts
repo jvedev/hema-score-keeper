@@ -43,6 +43,8 @@ export interface ApiRuleset {
 
 export interface ApiUser {
   id: string;
+  /** What people are called; `username` is only for signing in. */
+  name: string;
   username: string;
   judgeVolunteer: boolean;
   juryVolunteer: boolean;
@@ -696,7 +698,7 @@ export interface ApiClient {
   updateUser(
     id: string,
     body: {
-      username?: string;
+      name?: string;
       judgeVolunteer?: boolean;
       juryVolunteer?: boolean;
       tableVolunteer?: boolean;
@@ -910,8 +912,8 @@ export interface ApiClient {
     id: string,
     body: {
       status?: RegistrationStatus;
-      /** Renames the person (trimmed, not empty; 409 when another person has the name). */
-      username?: string;
+      /** Renames the person (trimmed, not empty). Somebody with an account keeps their username. */
+      name?: string;
       isVolunteer?: boolean;
       preferences?: Partial<Record<ParticipantPreferenceRole, boolean>>;
       assessedSkills?: ApiSkillLevelChange[];

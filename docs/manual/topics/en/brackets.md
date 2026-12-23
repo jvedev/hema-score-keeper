@@ -13,6 +13,8 @@ On an **Elimination** stage you fill the bracket from the pool results.
 
 ![The Feder Cup bracket: quarter-finals and semi-finals fought, the final and bronze match planned.](screenshots/ea-feder-elimination.png){wide}
 
+![A finished bracket: both semi-finals, the final and the bronze final with their scores.](screenshots/ea-day-bracket.png){wide}
+
 The rounds are named **Last 16**, **Quarter-finals**, **Semi-finals** and **Final**. After filling, the button becomes **Fill bracket again**: it asks for confirmation because it replaces the current bracket and its schedule.
 
 When the elimination stage is done, the Overview's **Next step** says so ("Elimination is done. Move on to Bronze final.").

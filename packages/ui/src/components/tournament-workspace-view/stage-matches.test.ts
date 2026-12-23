@@ -19,7 +19,7 @@ const match = (id: string, overrides: Partial<ApiMatch> = {}): ApiMatch => ({
 const round = (id: string, roundNumber: number, matches: ApiMatch[]): ApiRound => ({ id, stageId: "s1", roundNumber, matches });
 
 const entry = (id: string, username: string) =>
-  ({ id, tournamentId: "t1", userId: id, kind: "FIGHTER", seed: null, user: { id, username, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }) as never;
+  ({ id, tournamentId: "t1", userId: id, kind: "FIGHTER", seed: null, user: { id, name: username, username: `login-${id}`, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }) as never;
 
 function world(rounds: ApiRound[]): { event: ApiEvent; tournament: ApiTournament; stage: ApiStage } {
   const stage = { id: "s1", tournamentId: "t1", type: "POOL", name: "Pools", rounds, arenas: [], officials: [] } as unknown as ApiStage;

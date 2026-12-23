@@ -200,8 +200,7 @@ try {
   await shot(page, "pa-public-results", { element: ".tournament-results" });
   await page.goto(`${EVENT_ADMIN}/events`);
   await signIn(page, "admin");
-  // Not the Longsword bracket: Event-admin shows the user name of a fighter with an account ("iris") instead of their name.
-  for (const [tournament, stage, name] of [[BUCKLER, "Final", "ea-final-stage"]]) {
+  for (const [tournament, stage, name] of [[BUCKLER, "Final", "ea-final-stage"], [LONGSWORD, "Elimination Phase", "ea-day-bracket"]]) {
     await page.goto(`${EVENT_ADMIN}/events/${eventId}/tournaments/${event.tournaments.find((candidate) => candidate.name === tournament).id}`);
     await page.getByRole("button", { name: "Stages", exact: true }).or(page.getByRole("tab", { name: "Stages" })).first().click();
     await page.locator(".stage-path-item").filter({ has: page.getByText(stage, { exact: true }) }).last().click();

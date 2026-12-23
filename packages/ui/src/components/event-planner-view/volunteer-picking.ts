@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import type { ApiEventParticipant, ApiParticipantSkill, ParticipantPreferenceRole } from "@hema/event-admin-api";
 
 /** The official roles the planner fills with volunteers. */
@@ -6,7 +7,7 @@ export type VolunteerRole = "JUDGE" | "JURY" | "TABLE" | "FACILITATOR";
 /** A volunteer as auto-assign weighs them: their wishes, their judge and jury levels and the tournaments they fight in. */
 export interface VolunteerCandidate {
   userId: string;
-  username: string;
+  name: string;
   preferences: ApiEventParticipant["preferences"];
   judgeLevel: number;
   juryLevel: number;
@@ -31,7 +32,7 @@ export function volunteerCandidates(participants: readonly ApiEventParticipant[]
     .filter((participant) => participant.isVolunteer && participant.status !== "WITHDRAWN")
     .map((participant) => ({
       userId: participant.userId,
-      username: participant.user.username,
+      name: personName(participant.user),
       preferences: participant.preferences,
       judgeLevel: participantSkillLevel(participant.skills.JUDGE),
       juryLevel: participantSkillLevel(participant.skills.JURY),
@@ -46,7 +47,7 @@ function score(candidate: VolunteerCandidate, role: VolunteerRole): number {
 }
 
 /**
- * The best free volunteer for a role: a wish for the role (+100) plus the level for it, then by username.
+ * The best free volunteer for a role: a wish for the role (+100) plus the level for it, then by name.
  * `blocked` leaves out whoever cannot take the place (already on this phase, busy in this time slot, …).
  */
 export function pickVolunteer(
@@ -56,5 +57,5 @@ export function pickVolunteer(
 ): VolunteerCandidate | undefined {
   return candidates
     .filter((candidate) => !blocked(candidate.userId))
-    .sort((left, right) => score(right, role) - score(left, role) || left.username.localeCompare(right.username))[0];
+    .sort((left, right) => score(right, role) - score(left, role) || left.name.localeCompare(right.name))[0];
 }

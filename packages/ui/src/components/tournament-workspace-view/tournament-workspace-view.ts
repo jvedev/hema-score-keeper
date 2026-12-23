@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import css from "./tournament-workspace-view.css?raw";
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
@@ -99,8 +100,8 @@ export class TournamentWorkspaceView extends BaseComponent {
     eventParticipantId: string;
     tournamentId: string;
     /** The name as stored, to rename only when it changed. */
-    originalUsername: string;
-    username: string;
+    originalName: string;
+    name: string;
     seed: string;
   } | null = null;
   #savingEntry = false;
@@ -259,7 +260,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       const input = e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
       if (this.#editEntry && input.name === "seed") this.#editEntry.seed = input.value;
       if (this.#editEntry && input.name === "tournamentId") this.#editEntry.tournamentId = input.value;
-      if (this.#editEntry && input.name === "username") this.#editEntry.username = input.value;
+      if (this.#editEntry && input.name === "name") this.#editEntry.name = input.value;
       if (this.#stageForm && input.closest("form.stage-form")) this.updateStageFormField(input);
       if (this.#planForm && input.name === "order" && input.closest("form[data-form='plan-match']")) this.#planForm.order = input.value;
       const tournamentForm = input.closest<HTMLFormElement>("form[data-form='edit-tournament']");
@@ -382,14 +383,14 @@ export class TournamentWorkspaceView extends BaseComponent {
             id: entry.id,
             eventParticipantId: entry.eventParticipantId,
             tournamentId: entry.tournamentId,
-            originalUsername: entry.user?.username ?? "",
-            username: entry.user?.username ?? "",
+            originalName: entry.user ? personName(entry.user) : "",
+            name: entry.user ? personName(entry.user) : "",
             seed: entry.seed?.toString() ?? "",
           };
           this.#entryError = null;
           this.renderView();
           // The form opens above the list; focusing its first field also scrolls it into view.
-          this.root.querySelector<HTMLInputElement>("form[data-form='edit-entry'] input[name='username']")?.focus();
+          this.root.querySelector<HTMLInputElement>("form[data-form='edit-entry'] input[name='name']")?.focus();
         }
       } else if (action === "cancel-edit-entry" && !this.#savingEntry) {
         this.#editEntry = null;
@@ -582,13 +583,13 @@ export class TournamentWorkspaceView extends BaseComponent {
     if (!event || !tournamentId || !editing || this.#savingEntry || !form.reportValidity()) return;
     const data = new FormData(form);
     const destinationTournamentId = String(data.get("tournamentId") ?? "");
-    const username = String(data.get("username") ?? "").trim();
-    if (!destinationTournamentId || !username) return;
+    const name = String(data.get("name") ?? "").trim();
+    if (!destinationTournamentId || !name) return;
     const seed = String(data.get("seed") ?? "");
     const seedValue = seed === "" ? null : Number(seed);
     editing.seed = seed;
     editing.tournamentId = destinationTournamentId;
-    editing.username = String(data.get("username") ?? "");
+    editing.name = String(data.get("name") ?? "");
     this.#savingEntry = true;
     this.#entryError = null;
     this.renderView();
@@ -596,9 +597,9 @@ export class TournamentWorkspaceView extends BaseComponent {
     try {
       const api = createApiClient();
       // The name belongs to the person: renamed through their event participant (same rights as this workspace).
-      if (username !== editing.originalUsername) {
-        await api.updateEventParticipant(editing.eventParticipantId, { username });
-        editing.originalUsername = username;
+      if (name !== editing.originalName) {
+        await api.updateEventParticipant(editing.eventParticipantId, { name });
+        editing.originalName = name;
       }
       await api.updateEntry(editing.id, { tournamentId: destinationTournamentId, seed: seedValue });
       const [refreshed, participants] = await Promise.all([api.getEvent(event.id), api.listEventParticipants(event.id)]);
@@ -1843,7 +1844,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       .map((item) => `<option value="${escapeHtml(item.id)}" ${editing.tournamentId === item.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`)
       .join("");
     return `<form data-form="edit-entry">
-      <label>${t("tournament.entryName")} <input name="username" value="${escapeHtml(editing.username)}" required ${disabled} /></label>
+      <label>${t("tournament.entryName")} <input name="name" value="${escapeHtml(editing.name)}" required ${disabled} /></label>
       <label>${t("tournament.entryTournament")} <select name="tournamentId" ${disabled}>${tournamentOptions}</select></label>
       <label>${t("tournament.entrySeed")} <input name="seed" type="number" min="0" step="1" value="${escapeHtml(editing.seed)}" ${disabled} /></label>
       <p class="person-editor-scope-note" data-scope-note>${t("tournament.personSharedScope")}
@@ -1907,8 +1908,8 @@ export class TournamentWorkspaceView extends BaseComponent {
     const participants = [...this.#eventParticipants]
       .filter((participant) => !this.#participantsOnly || participant.entries.some((entry) => entry.tournamentId === tournament.id))
       .sort((left, right) => {
-        const leftName = left.user.name || left.user.username;
-        const rightName = right.user.name || right.user.username;
+        const leftName = personName(left.user);
+        const rightName = personName(right.user);
         if (this.#participantSort === "ranking") {
           const leftSeed = left.entries.find((entry) => entry.tournamentId === tournament.id)?.seed ?? Number.POSITIVE_INFINITY;
           const rightSeed = right.entries.find((entry) => entry.tournamentId === tournament.id)?.seed ?? Number.POSITIVE_INFINITY;
@@ -1961,7 +1962,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                   (participant) => {
                     const membership = participant.entries.find((item) => item.tournamentId === tournament.id);
                     const entry = tournament.entries.find((item) => item.id === membership?.id);
-                    const name = participant.user.name || participant.user.username;
+                    const name = personName(participant.user);
                     const participating = membership !== undefined;
                     const cannotAddWithdrawn = !participating && participant.status === "WITHDRAWN";
                     return `
@@ -2310,7 +2311,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                 ? `<ul>${stage.officials
                     .map((official) => {
                       const entry = tournament.entries?.find((item) => item.id === official.entryId);
-                      const name = entry?.user?.username ?? t("tournament.unknownPerson");
+                      const name = entry?.user ? personName(entry.user) : t("tournament.unknownPerson");
                       return `<li>${escapeHtml(name)} · ${t(`tournament.role.${official.role}` as never)}</li>`;
                     })
                     .join("")}</ul>`
@@ -2374,7 +2375,7 @@ export class TournamentWorkspaceView extends BaseComponent {
     const availableEntries = volunteerEntries.filter((e) => !assignedEntryIds.has(e.id));
 
     const entryOptions = availableEntries.length > 0
-      ? availableEntries.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.user?.username ?? e.id)}</option>`).join("")
+      ? availableEntries.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.user ? personName(e.user) : e.id)}</option>`).join("")
       : `<option value="">${t("tournament.noAvailableOfficials")}</option>`;
 
     return `
@@ -2415,7 +2416,7 @@ export class TournamentWorkspaceView extends BaseComponent {
                 const entry = volunteerEntryMap.get(official.entryId);
                 return `
                   <li class="official-item">
-                    <span class="official-name">${escapeHtml(entry?.user?.username ?? official.entryId)}</span>
+                    <span class="official-name">${escapeHtml(entry?.user ? personName(entry.user) : official.entryId)}</span>
                     <span class="official-role">${t(`tournament.role.${official.role}`)}</span>
                     <button type="button" class="btn-secondary" data-action="delete-official" data-official-id="${escapeHtml(official.id)}" ${this.#deletingOfficialId === official.id ? "disabled" : ""}>
                       ${t("tournament.deleteOfficial")}

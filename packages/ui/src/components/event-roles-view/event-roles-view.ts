@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import css from "./event-roles-view.css?raw";
 import {
   ApiError,
@@ -72,7 +73,7 @@ export function eventRoleCandidates(
     const { id, name, username } = admin.user;
     byId.set(id, { id, name, username, isEventAdmin: true });
   }
-  return [...byId.values()].sort((a, b) => (a.name || a.username).localeCompare(b.name || b.username));
+  return [...byId.values()].sort((a, b) => personName(a).localeCompare(personName(b)));
 }
 
 interface AddDraft {
@@ -82,10 +83,6 @@ interface AddDraft {
 }
 
 const EMPTY_DRAFT: AddDraft = { userId: "", role: "HEAD_REFEREE", tournamentId: "" };
-
-function personName(person: { name: string; username: string }): string {
-  return person.name || person.username;
-}
 
 /**
  * The Event's roles on the day, grouped by role with a one-line description each, with an add form (person, role and,

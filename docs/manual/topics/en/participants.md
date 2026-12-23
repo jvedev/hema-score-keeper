@@ -16,7 +16,7 @@ A participant has a **status**: **Registered**, **Confirmed** or **Withdrawn**. 
 - **Bulk import**: paste several names (one per line) and choose the tournaments, **Volunteer**, the volunteer roles they want to do and an assessed Judge or Jury level for this Event once; those defaults apply to everyone in the list. Only ticked roles are set; unticked roles keep the person's own preferences. A name that is not known yet creates a new person, and someone who already takes part is skipped, so trying again after an error is safe.
 - **Volunteer**: the checkbox decides whether the planner may use this person as an official.
 - **Role preferences**: Judge, Jury, Table and Other volunteer work. They start as a copy of the person's own default and can be changed per Event without changing the account.
-- **Rename**: changes the person's name.
+- **Rename**: changes the person's name on every screen. Somebody who already has an account keeps the username they sign in with.
 - **Remove** takes the person out of the Event (use **Withdraw** instead when they have already fought).
 
 ## Linking link and CSV export

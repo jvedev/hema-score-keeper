@@ -989,7 +989,7 @@ function installEventViewMock() {
 
       if (request.method === "PATCH") {
         const body = (await request.json()) as Partial<ApiUser>;
-        if (typeof body.username === "string") user.username = body.username;
+        if (typeof body.name === "string") user.name = body.name;
         if (typeof body.judgeVolunteer === "boolean") user.judgeVolunteer = body.judgeVolunteer;
         if (typeof body.juryVolunteer === "boolean") user.juryVolunteer = body.juryVolunteer;
         if (typeof body.tableVolunteer === "boolean") user.tableVolunteer = body.tableVolunteer;
@@ -1047,6 +1047,7 @@ function installEventViewMock() {
       const body = (await request.json()) as { username: string };
       const user: ApiUser = {
         id: `user-${users.length + 1}`,
+        name: body.username,
         username: body.username,
         judgeVolunteer: false,
         juryVolunteer: false,
@@ -1243,6 +1244,7 @@ function buildVolunteerEntry(id: string, userId: string, username: string, skill
     seed: null,
     user: {
       id: userId,
+      name: username,
       username,
       judgeVolunteer: false,
       juryVolunteer: false,

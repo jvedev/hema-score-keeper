@@ -55,4 +55,5 @@ export * from "./components/displays-view/displays-view.js";
 export * from "./routing/event-admin-router.js";
 export * from "./components/event-participants-view/event-participants-view.js";
 export * from "./components/event-participants-view/participants-csv.js";
+export { findPerson, personName } from "./person-name.js";
 export * from "./components/event-roles-view/event-roles-view.js";

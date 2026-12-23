@@ -22,7 +22,7 @@ const match = (id: string, round: number, position: number, kind: "MAIN" | "BRON
 
 const tournament = (stages: ApiMatch[][]): ApiTournament =>
   ({
-    entries: ["a", "b", "c", "d"].map((id) => ({ id, user: { username: id.toUpperCase() } })),
+    entries: ["a", "b", "c", "d"].map((id) => ({ id, user: { name: id.toUpperCase(), username: `login-${id}` } })),
     stages: stages.map((matches, index) => ({ id: `s${index}`, rounds: [{ id: `r${index}`, matches }] })),
   }) as unknown as ApiTournament;
 

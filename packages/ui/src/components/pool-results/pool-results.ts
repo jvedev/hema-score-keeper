@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import css from "./pool-results.css?raw";
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t, type MessageKey } from "../../i18n/i18n.js";
@@ -7,7 +8,7 @@ import { poolMatchFinished, poolStandings } from "@hema/ranking";
 export interface PoolStandingRow {
   rank: number;
   entryId: string;
-  username: string;
+  name: string;
   seed: number | null;
   matchesPlayed: number;
   wins: number;
@@ -242,12 +243,16 @@ export class PoolResults extends BaseComponent {
     matches: ApiMatch[],
     entryById: Map<string, ApiEntry>,
   ): PoolData {
+    const nameOf = (entryId: string | null) => {
+      const entry = entryId ? entryById.get(entryId) : undefined;
+      return entry ? personName(entry.user) : t("poolResults.unknownFighter");
+    };
     const formattedMatches: PoolMatchResult[] = matches.map((m) => ({
       id: m.id,
       entryAId: m.entryAId,
       entryBId: m.entryBId,
-      entryAName: (m.entryAId ? entryById.get(m.entryAId)?.user.username : undefined) ?? t("poolResults.unknownFighter"),
-      entryBName: (m.entryBId ? entryById.get(m.entryBId)?.user.username : undefined) ?? t("poolResults.unknownFighter"),
+      entryAName: nameOf(m.entryAId),
+      entryBName: nameOf(m.entryBId),
       scoreA: m.scoreA,
       scoreB: m.scoreB,
       winnerEntryId: m.winnerEntryId,
@@ -265,7 +270,7 @@ export class PoolResults extends BaseComponent {
     ).map((row) => ({
       rank: row.rank,
       entryId: row.entryId,
-      username: entryById.get(row.entryId)?.user.username ?? t("poolResults.unknownFighter"),
+      name: nameOf(row.entryId),
       seed: row.seed,
       matchesPlayed: row.matchesPlayed,
       wins: row.wins,
@@ -396,7 +401,7 @@ export class PoolResults extends BaseComponent {
     return `
       <tr class="${isWinner ? "winner-row" : ""}">
         <td class="rank-cell rank-${row.rank}">${row.rank}</td>
-        <td><strong>${escapeHtml(row.username)}</strong> ${isWinner ? "👑" : ""}</td>
+        <td><strong>${escapeHtml(row.name)}</strong> ${isWinner ? "👑" : ""}</td>
         <td>${row.matchesPlayed}</td>
         <td>${row.wins}</td>
         <td>${row.losses}</td>

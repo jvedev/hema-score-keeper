@@ -1,3 +1,4 @@
+import { findPerson, personName } from "../../person-name.js";
 import {
   createApiClient,
   type ApiArena,
@@ -733,7 +734,7 @@ function renderStageOfficialCreateForm(tournament: ApiTournament, stage: ApiStag
               ? availableOfficials
                   .map(
                     (entry) => `
-                      <option value="${escapeHtml(entry.id)}">${escapeHtml(entry.user.username)}</option>
+                      <option value="${escapeHtml(entry.id)}">${escapeHtml(personName(entry.user))}</option>
                     `,
                   )
                   .join("")
@@ -1071,7 +1072,7 @@ function renderEditorFields(
         `;
       }
       return `
-        ${renderTextFields([["username", "Name", item.user.username, "For example, Jane Doe", true]])}
+        ${renderTextFields([["username", "Name", personName(item.user), "For example, Jane Doe", true]])}
         ${renderVolunteerPreferences(item.user, item.user.skills ?? [], `entry-${item.id}`)}
         ${renderTournamentSelect(event, item.tournamentId ?? selectedTournamentId)}
         <label class="field">
@@ -1117,7 +1118,7 @@ function renderEditorFields(
       const assignedEntryIds = new Set(stage?.officials.map((official) => official.entryId));
       const availableOfficials = tournament?.entries.filter((entry) => entryKindOf(entry) !== "FIGHTER" && !assignedEntryIds.has(entry.id)) ?? [];
       return `
-        ${renderSelect("entryId", "Vrijwilliger", availableOfficials.map((entry) => [entry.id, entry.user.username]), "Geen vrije vrijwilligers")}
+        ${renderSelect("entryId", "Vrijwilliger", availableOfficials.map((entry) => [entry.id, personName(entry.user)]), "Geen vrije vrijwilligers")}
         ${renderSelect("role", "Rol", [["JUDGE", "Scheids"], ["JURY", "Jury"], ["TABLE", "Tafel"]])}
       `;
     }
@@ -1370,7 +1371,7 @@ function renderEventOfficials(event: ApiEvent): string {
       ${officials
         .map(({ entry, assignments }) => `
           <div class="info-card">
-            <div class="info-card-title">${escapeHtml(entry.user.username)}</div>
+            <div class="info-card-title">${escapeHtml(personName(entry.user))}</div>
             <div class="info-card-subtitle">${escapeHtml(roleLabel(entryKindOf(entry)))}</div>
             <div class="badge-row">
               ${assignments.length > 0
@@ -1400,7 +1401,7 @@ function renderEntryList(entries: ApiEntry[]): string {
 function renderEntryCard(entry: ApiEntry): string {
   return `
     <div class="info-card">
-      <div class="info-card-title">${escapeHtml(entry.user.username)}</div>
+      <div class="info-card-title">${escapeHtml(personName(entry.user))}</div>
       <div class="info-card-subtitle">Seed ${entry.seed ?? "n.v.t."}</div>
       <div class="badge-row">
         <span class="badge badge-muted">${escapeHtml(roleLabel(entryKindOf(entry)))}</span>
@@ -1411,7 +1412,7 @@ function renderEntryCard(entry: ApiEntry): string {
 }
 
 function renderEntryActions(entry: ApiEntry): string {
-  const name = escapeHtml(entry.user.username);
+  const name = escapeHtml(personName(entry.user));
   return `
     <div class="card-actions">
       <button type="button" class="button secondary icon-button" data-action="open-editor" data-editor="entry" data-id="${escapeHtml(entry.id)}" title="Bewerk ${name}" aria-label="Bewerk ${name}">&#9998;</button>
@@ -1443,7 +1444,7 @@ function renderTournamentOfficials(tournament: ApiTournament): string {
           const assignments = collectEntryAssignments(tournament, entry.id);
           return `
             <div class="info-card">
-              <div class="info-card-title">${escapeHtml(entry.user.username)}</div>
+              <div class="info-card-title">${escapeHtml(personName(entry.user))}</div>
               <div class="info-card-subtitle">${escapeHtml(roleLabel(entryKindOf(entry)))}</div>
               <div class="badge-row">
                 ${assignments.length > 0
@@ -1471,9 +1472,9 @@ function renderTournamentAdmins(): string {
       <div class="info-card list-item">
         <div>
           <div class="info-card-title">${escapeHtml(admin.user.name)}</div>
-          <div class="info-card-subtitle">${escapeHtml(admin.user.username)}</div>
+          <div class="info-card-subtitle">${escapeHtml(personName(admin.user))}</div>
         </div>
-        <button type="button" class="button secondary danger-button" data-action="remove-tournament-admin" data-user-id="${escapeHtml(admin.userId)}" aria-label="Verwijder ${escapeHtml(admin.user.username)} als toernooi-admin">Verwijderen</button>
+        <button type="button" class="button secondary danger-button" data-action="remove-tournament-admin" data-user-id="${escapeHtml(admin.userId)}" aria-label="Verwijder ${escapeHtml(personName(admin.user))} als toernooi-admin">Verwijderen</button>
       </div>
     `)
     .join("");
@@ -1488,7 +1489,7 @@ function renderTournamentAdmins(): string {
         <span>Admin toevoegen</span>
         <select class="text-input" name="userId" required ${candidates.length === 0 ? "disabled" : ""}>
           <option value="">Selecteer een account</option>
-          ${candidates.map((candidate) => `<option value="${escapeHtml(candidate.id)}">${escapeHtml(candidate.username)}</option>`).join("")}
+          ${candidates.map((candidate) => `<option value="${escapeHtml(candidate.id)}">${escapeHtml(personName(candidate))}</option>`).join("")}
         </select>
       </label>
       <div class="field-actions">
@@ -1619,7 +1620,7 @@ function renderStageOfficials(tournament: ApiTournament, stage: ApiStage): strin
           const entry = findEntry(tournament, official.entryId);
           return `
             <div class="info-card">
-              <div class="info-card-title">${escapeHtml(entry?.user.username ?? official.entryId)}</div>
+              <div class="info-card-title">${escapeHtml(entry ? personName(entry.user) : official.entryId)}</div>
               <div class="info-card-subtitle">${escapeHtml(roleName(official.role))}</div>
             </div>
           `;
@@ -1918,7 +1919,7 @@ async function deleteEntry(id?: string): Promise<void> {
     return;
   }
 
-  if (!window.confirm(`Weet je zeker dat je ${entry.user.username} wilt verwijderen?`)) {
+  if (!window.confirm(`Weet je zeker dat je ${personName(entry.user)} wilt verwijderen?`)) {
     return;
   }
 
@@ -2730,7 +2731,7 @@ async function saveEditor(
         const seed = optionalFormNumber(formData.get("seed"), "Seed");
         const entry = findEntryInEvent(event, id);
         if (!entry) throw new Error("Inschrijving niet gevonden.");
-        await api.updateUser(entry.userId, { username });
+        await api.updateUser(entry.userId, { name: username });
         await api.updateEntry(id, { tournamentId, seed: seed ?? null });
         await saveVolunteerPreferences(entry.userId, formData);
         await saveVolunteerSkills(entry.userId, formData, entry.user.skills ?? []);
@@ -2740,7 +2741,7 @@ async function saveEditor(
           const usernames = parseBulkUsernames(requireFormString(formData.get("usernames"), "Namen"));
           const users = await api.listUsers();
           for (const username of usernames) {
-            let user = findUserByUsername(users, username);
+            let user = findPerson(users, username);
             const isNewUser = !user;
             if (!user) {
               user = await api.createUser({ username });
@@ -3088,7 +3089,7 @@ function collectVolunteerCards(event: ApiEvent, tournament: ApiTournament | unde
     }
   }
 
-  return [...cards.values()].sort((left, right) => left.user.username.localeCompare(right.user.username));
+  return [...cards.values()].sort((left, right) => personName(left.user).localeCompare(personName(right.user)));
 }
 
 function renderVolunteerCard(entry: ApiEntry): string {
@@ -3096,7 +3097,7 @@ function renderVolunteerCard(entry: ApiEntry): string {
     <article class="editor-card volunteer-card">
       <header class="editor-card-header">
         <div>
-          <div class="volunteer-name">${escapeHtml(entry.user.username)}</div>
+          <div class="volunteer-name">${escapeHtml(personName(entry.user))}</div>
           <p class="editor-note">${escapeHtml(roleLabel(entryKindOf(entry)))}</p>
         </div>
         ${renderVolunteerSummary(entry.user, entry.user.skills ?? [])}
@@ -3134,10 +3135,6 @@ function optionalFormNumber(value: FormDataEntryValue | null, label: string): nu
 
 function parseBulkUsernames(value: string): string[] {
   return [...new Set(value.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0))];
-}
-
-function findUserByUsername(users: ApiUser[], username: string): ApiUser | undefined {
-  return users.find((candidate) => candidate.username.localeCompare(username, undefined, { sensitivity: "accent" }) === 0);
 }
 
 function currentEvent(): ApiEvent | undefined {
@@ -3248,7 +3245,7 @@ function collectEventOfficials(event: ApiEvent): Array<{ entry: ApiEntry; assign
         .filter((entry) => entryKindOf(entry) !== "FIGHTER")
         .map((entry) => ({ entry, assignments: collectEntryAssignments(tournament, entry.id) })),
     )
-    .sort((left, right) => left.entry.user.username.localeCompare(right.entry.user.username));
+    .sort((left, right) => personName(left.entry.user).localeCompare(personName(right.entry.user)));
 }
 
 function collectEntryAssignments(tournament: ApiTournament, entryId: string): string[] {
@@ -3285,7 +3282,7 @@ function findArena(stage: ApiStage, arenaId: string | null): ApiArena | undefine
 }
 
 function entryName(entry: ApiEntry | undefined): string | undefined {
-  return entry?.user.username;
+  return entry ? personName(entry.user) : undefined;
 }
 
 function rulesetLabel(value: ApiRuleset | null | undefined): string {

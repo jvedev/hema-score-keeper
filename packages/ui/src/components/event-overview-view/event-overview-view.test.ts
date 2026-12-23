@@ -54,7 +54,7 @@ const mockEvent: ApiEvent = {
           isVolunteer: false,
           checkedIn: false,
           seed: 1,
-          user: { id: "u1", username: "Fighter 1", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
+          user: { id: "u1", name: "Fighter 1", username: "Fighter 1", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
         },
         {
           id: "e2",
@@ -65,7 +65,7 @@ const mockEvent: ApiEvent = {
           isVolunteer: false,
           checkedIn: false,
           seed: 2,
-          user: { id: "u2", username: "Fighter 2", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
+          user: { id: "u2", name: "Fighter 2", username: "Fighter 2", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
         },
       ],
     },

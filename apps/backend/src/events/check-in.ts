@@ -21,6 +21,7 @@ import { loadDeskRights, mayRecordCheck, mayWithdraw, requireEventAdmin, type De
 import { tileKey, tilesFor, type TileTournament } from "./check-tiles.js";
 import { matchIdsOfStage, matchIdsOfTournament } from "./event-guards.js";
 import { ensureEventParticipant } from "./event-participants.js";
+import { uniqueUsername } from "./usernames.js";
 import { startedMatchIds } from "./withdrawal.js";
 
 /**
@@ -252,15 +253,6 @@ function requireTile(participant: ApiDeskParticipant, key: ApiCheckTileKey): Api
 function requireNotWithdrawn(status: string): void {
   if (status === "WITHDRAWN") {
     throw new HttpError(409, "This person has withdrawn from the event.", undefined, { reason: "PARTICIPANT_WITHDRAWN" });
-  }
-}
-
-/** A username from the name, made unique with a number ("Ann Smith", "Ann Smith 2", ...). */
-async function uniqueUsername(executor: DbExecutor, name: string): Promise<string> {
-  for (let number = 1; ; number += 1) {
-    const candidate = number === 1 ? name : `${name} ${number}`;
-    const holder = await executor.selectFrom("User").select("id").where("username", "=", candidate).executeTakeFirst();
-    if (!holder) return candidate;
   }
 }
 

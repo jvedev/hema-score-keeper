@@ -6,6 +6,7 @@ import { requireUser } from "../bouts/bout-routes.js";
 import { toSqliteBoolean, type BackendDatabase, type DbExecutor } from "../db.js";
 import { ensureObject, HttpError, requireBoolean, requireString } from "../http.js";
 import { generateId } from "../read-model.js";
+import { uniqueUsername } from "./usernames.js";
 import { newLinkCode } from "./link-codes.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { isEventAdmin, requireEventAdmin } from "./access.js";
@@ -297,15 +298,13 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
       }
     }
     const assessedSkills = body.assessedSkills === undefined ? [] : parseSkillLevelChanges(body.assessedSkills, "Assessed skills");
-    // The person's name (User.username), with the same rights as preferences: Event admin or one of their tournaments' admins.
-    let username: string | null = null;
-    if (body.username !== undefined) {
-      username = requireString(body.username, "Username").trim();
-      if (username === "") throw new HttpError(400, "Username must not be empty.");
-      const holder = await database.selectFrom("User").select("id").where("username", "=", username).executeTakeFirst();
-      if (holder && holder.id !== participant.userId) throw new HttpError(409, `Username "${username}" is already taken.`);
+    // The person's name, with the same rights as preferences: Event admin or one of their tournaments' admins.
+    let name: string | null = null;
+    if (body.name !== undefined) {
+      name = requireString(body.name, "Name").trim();
+      if (name === "") throw new HttpError(400, "Name must not be empty.");
     }
-    if (Object.keys(changes).length > 0 || assessedSkills.length > 0 || transition !== null || username !== null) {
+    if (Object.keys(changes).length > 0 || assessedSkills.length > 0 || transition !== null || name !== null) {
       await database.transaction().execute(async (trx) => {
         const now = app.now().toISOString();
         if (transition === "withdraw") await withdrawParticipant(trx, id, user.id, now);
@@ -314,8 +313,11 @@ export function registerEventParticipantRoutes(app: FastifyInstance, database: K
           await trx.updateTable("EventParticipant").set(changes).where("id", "=", id).execute();
         }
         await applyAssessedSkills(trx, id, assessedSkills, user.id, now);
-        if (username !== null) {
-          await trx.updateTable("User").set({ username }).where("id", "=", participant.userId).execute();
+        if (name !== null) {
+          // Somebody with an account keeps the username they sign in with; without one it follows the name.
+          const person = await trx.selectFrom("User").select("passwordHash").where("id", "=", participant.userId).executeTakeFirstOrThrow();
+          const username = person.passwordHash === null ? { username: await uniqueUsername(trx, name, participant.userId) } : {};
+          await trx.updateTable("User").set({ name, ...username }).where("id", "=", participant.userId).execute();
         }
       });
       if (transition !== null) {

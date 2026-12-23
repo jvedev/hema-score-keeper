@@ -55,7 +55,7 @@ const mockEvent: ApiEvent = {
           seed: 1,
           user: {
             id: "u1",
-            username: "Fighter 1",
+            name: "Fighter 1", username: "Fighter 1",
             judgeVolunteer: false,
             juryVolunteer: false,
             tableVolunteer: false,
@@ -73,7 +73,7 @@ const mockEvent: ApiEvent = {
           seed: 2,
           user: {
             id: "u2",
-            username: "Fighter 2",
+            name: "Fighter 2", username: "Fighter 2",
             judgeVolunteer: false,
             juryVolunteer: false,
             tableVolunteer: false,
@@ -96,7 +96,7 @@ function participantsFor(event: ApiEvent): ApiEventParticipant[] {
     id: entry.eventParticipantId,
     eventId: event.id,
     userId: entry.userId,
-    user: { id: entry.userId, name: entry.user.username, username: entry.user.username, clubId: null },
+    user: { id: entry.userId, name: entry.user.name, username: entry.user.username, clubId: null },
     status: entry.participantStatus,
     isVolunteer: entry.isVolunteer,
     preferences: { JUDGE: false, JURY: false, TABLE: false, OTHER: false },
@@ -196,13 +196,13 @@ describe("tournament-workspace-view", () => {
     expect(rows[0]?.textContent).toContain("Fighter 1");
     expect(rows[1]?.textContent).toContain("Fighter 2");
     expect($$(".participation-toggle").map((button) => button.textContent?.trim())).toEqual(["Participating", "Participating"]);
-    expect($("[name='username']")).toBeNull();
+    expect($("[name='name']")).toBeNull();
   });
 
   it("puts the focus in the first field of the entry form when editing starts", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='username']"));
+    expect(view.shadowRoot!.activeElement).toBe($("form[data-form='edit-entry'] [name='name']"));
   });
 
   it("filters to participating entries and sorts by name or ranking", () => {
@@ -337,7 +337,7 @@ describe("tournament-workspace-view", () => {
       eventParticipantId: "p3",
       userId: "u3",
       seed: null,
-      user: { ...updated.tournaments[0]!.entries[0]!.user, id: "u3", username: "new-fighter" },
+      user: { ...updated.tournaments[0]!.entries[0]!.user, id: "u3", name: "New Fighter", username: "new-fighter" },
     };
     updated.tournaments[0]!.entries.push(newEntry);
     const updatedParticipants = [...participants, { ...candidate, entries: [{ id: "e3", tournamentId: "trn-1", seed: null }] }];
@@ -446,8 +446,8 @@ describe("tournament-workspace-view", () => {
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
     const form = $("form[data-form='edit-entry']")!;
-    expect(form.querySelector<HTMLInputElement>("[name='username']")!.value).toBe("Fighter 1");
-    expect(form.querySelector<HTMLInputElement>("[name='username']")!.required).toBe(true);
+    expect(form.querySelector<HTMLInputElement>("[name='name']")!.value).toBe("Fighter 1");
+    expect(form.querySelector<HTMLInputElement>("[name='name']")!.required).toBe(true);
     expect(form.querySelector("[name='kind']")).toBeNull();
     for (const name of ["judgeVolunteer", "juryVolunteer", "tableVolunteer", "otherVolunteer", "judgeSkill", "jurySkill"]) {
       expect(form.querySelector(`[name='${name}']`)).toBeNull();
@@ -458,7 +458,7 @@ describe("tournament-workspace-view", () => {
 
   it("renames the person through their event participant, then saves the entry", async () => {
     const renamed = structuredClone(mockEvent);
-    renamed.tournaments[0]!.entries[0]!.user = { ...renamed.tournaments[0]!.entries[0]!.user, username: "Ruler Renamed" };
+    renamed.tournaments[0]!.entries[0]!.user = { ...renamed.tournaments[0]!.entries[0]!.user, name: "Ruler Renamed" };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: "p1" }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(renamed.tournaments[0]!.entries[0]), { status: 200 }))
@@ -467,14 +467,14 @@ describe("tournament-workspace-view", () => {
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!;
+    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='name']")!;
     name.value = "  Ruler Renamed ";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
     await vi.waitFor(() => expect($("form[data-form='edit-entry']")).toBeNull());
     expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/event-participants\/p1$/);
     expect(fetchMock.mock.calls[0]![1]!.method).toBe("PATCH");
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ username: "Ruler Renamed" });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ name: "Ruler Renamed" });
     expect(String(fetchMock.mock.calls[1]![0])).toMatch(/\/entries\/e1$/);
     expect($(".entry-row[data-participant-id='p1']")!.textContent).toContain("Ruler Renamed");
   });
@@ -484,12 +484,12 @@ describe("tournament-workspace-view", () => {
     vi.stubGlobal("fetch", fetchMock);
     view.activeTab = "participants";
     $("[data-action='edit-entry'][data-id='e1']")!.click();
-    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!;
+    const name = view.shadowRoot!.querySelector<HTMLInputElement>("input[name='name']")!;
     name.value = "Fighter 2";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     view.shadowRoot!.querySelector<HTMLFormElement>("form[data-form='edit-entry']")!.requestSubmit();
     await vi.waitFor(() => expect($("[role='alert']")?.textContent).toContain("Username taken"));
-    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='username']")!.value).toBe("Fighter 2");
+    expect(view.shadowRoot!.querySelector<HTMLInputElement>("input[name='name']")!.value).toBe("Fighter 2");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

@@ -5,7 +5,7 @@ import "./pool-results.js";
 import type { PoolResults } from "./pool-results.js";
 
 function poolEvent(): ApiEvent {
-  const user = (id: string, username: string) => ({ id, username, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false });
+  const user = (id: string, username: string) => ({ id, name: username, username: `login-${id}`, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false });
   const entry = (id: string, username: string) => ({ id, tournamentId: "t1", userId: id, kind: "FIGHTER" as const, seed: null, user: user(id, username) });
   const arena = { id: "a1", eventId: "ev", name: "Arena Red", order: 1 };
   return {
@@ -124,7 +124,7 @@ describe("pool-results", () => {
     setLocale("en");
     const event = poolEvent();
     const tournament = event.tournaments[0]!;
-    tournament.entries.push({ ...tournament.entries[0]!, id: "e3", userId: "e3", user: { ...tournament.entries[0]!.user, id: "e3", username: "Drew" } });
+    tournament.entries.push({ ...tournament.entries[0]!, id: "e3", userId: "e3", user: { ...tournament.entries[0]!.user, id: "e3", name: "Drew", username: "drew" } });
     const round = tournament.stages[0]!.rounds![0]!;
     round.matches = [
       { ...round.matches![0]!, withdrawnEntryId: null, awaitsBronzeWinner: false },

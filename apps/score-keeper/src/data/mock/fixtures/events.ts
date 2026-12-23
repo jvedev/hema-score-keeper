@@ -295,6 +295,7 @@ function fighterEntry(id: string, userId: string, username: string) {
     seed: null,
     user: {
       id: userId,
+      name: username,
       username,
       judgeVolunteer: false,
       juryVolunteer: false,

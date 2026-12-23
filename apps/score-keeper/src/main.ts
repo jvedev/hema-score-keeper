@@ -432,8 +432,8 @@ async function beginFightMode(
 
   fightView.configureArena({
     name: `${selection.arena.name} · ${timeSlotSelection.timeSlot.label}`,
-    fighterAName: fighterA.user.username,
-    fighterBName: fighterB.user.username,
+    fighterAName: (fighterA.user.name || fighterA.user.username),
+    fighterBName: (fighterB.user.name || fighterB.user.username),
     leftFighterStyle: createFighterStyle(selection.arena.leftColor ?? defaultArenaLeftColor),
     rightFighterStyle: createFighterStyle(selection.arena.rightColor ?? defaultArenaRightColor),
   });
@@ -446,23 +446,23 @@ async function beginFightMode(
   scoreView.configure({
     scores: ruleSet.matchParameters.scores,
     fighterA: {
-      name: fighterA.user.username,
+      name: (fighterA.user.name || fighterA.user.username),
       score: match.scoreA ?? 0,
       ...createFighterStyle(selection.arena.leftColor ?? defaultArenaLeftColor),
     },
     fighterB: {
-      name: fighterB.user.username,
+      name: (fighterB.user.name || fighterB.user.username),
       score: match.scoreB ?? 0,
       ...createFighterStyle(selection.arena.rightColor ?? defaultArenaRightColor),
     },
   });
   warningView.configure({
     fighterA: {
-      name: fighterA.user.username,
+      name: (fighterA.user.name || fighterA.user.username),
       ...createFighterStyle(selection.arena.leftColor ?? defaultArenaLeftColor),
     },
     fighterB: {
-      name: fighterB.user.username,
+      name: (fighterB.user.name || fighterB.user.username),
       ...createFighterStyle(selection.arena.rightColor ?? defaultArenaRightColor),
     },
     penalties: ruleSet.matchParameters.penalties,
@@ -828,8 +828,8 @@ function buildFightCards(
     cards.push({
       id: match.id,
       roundLabel: timeSlotSelection.timeSlot.label,
-      fighterAName: fighterA.user.username,
-      fighterBName: fighterB.user.username,
+      fighterAName: (fighterA.user.name || fighterA.user.username),
+      fighterBName: (fighterB.user.name || fighterB.user.username),
       statusLabel: matchStatusLabel(match),
       disabled: isMatchCompleted(match),
     });

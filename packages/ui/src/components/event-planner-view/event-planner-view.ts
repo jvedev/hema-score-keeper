@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import css from "./event-planner-view.css?raw";
 import { BaseComponent } from "../base-component/base-component.js";
 import { t } from "../../i18n/i18n.js";
@@ -413,12 +414,12 @@ export class EventPlannerView extends BaseComponent {
         .find((item) => item.userId === userId);
       const participant = userId ? this.participantOf(userId) : undefined;
       const participantId = participant?.id ?? entry?.eventParticipantId;
-      const currentName = participant?.user.username ?? entry?.user.username;
+      const currentName = participant ? personName(participant.user) : entry ? personName(entry.user) : undefined;
       if (!userId || !participantId || currentName === undefined || !this.#eventId) return;
       const nextName = window.prompt("Participant name", currentName)?.trim();
       if (!nextName || nextName === currentName) return;
       try {
-        await this.#api.updateEventParticipant(participantId, { username: nextName });
+        await this.#api.updateEventParticipant(participantId, { name: nextName });
         await this.load();
       } catch (error) {
         this.#error = error instanceof Error ? error.message : "The participant could not be updated.";
@@ -934,7 +935,7 @@ export class EventPlannerView extends BaseComponent {
     // Volunteering is Event-level: the Event's participants who volunteer and have not withdrawn.
     const volunteers = this.#participants
       .filter((participant) => participant.isVolunteer && participant.status !== "WITHDRAWN")
-      .sort((left, right) => left.user.username.localeCompare(right.user.username));
+      .sort((left, right) => personName(left.user).localeCompare(personName(right.user)));
 
     const blockedIds = this.#selectedTimeSlotId ? this.getAssignedParticipantIdsForTimeSlot(this.#selectedTimeSlotId) : undefined;
     const filtered = volunteers.filter((volunteer) => {
@@ -959,10 +960,10 @@ export class EventPlannerView extends BaseComponent {
     const list = filtered.map((volunteer) => {
       const userId = volunteer.userId;
       const skills = renderVolunteerSkills(volunteer);
-      const tooltip = renderVolunteerTooltip(volunteer.user.username, volunteer);
+      const tooltip = renderVolunteerTooltip(personName(volunteer.user), volunteer);
       return `
       <button class="volunteer-source" type="button" draggable="true" data-user-id="${escapeHtml(userId)}" data-participant-kind="volunteer" data-tournament-id="" data-volunteer-hover-key="source:${escapeHtml(userId)}">
-        <strong>${escapeHtml(volunteer.user.username)}</strong>
+        <strong>${escapeHtml(personName(volunteer.user))}</strong>
         ${skills ? `<div class="volunteer-skills">${skills}</div>` : ""}
         ${tooltip}
       </button>
@@ -981,20 +982,20 @@ export class EventPlannerView extends BaseComponent {
       const sorted = [...fighters];
       switch (this.#fighterSort) {
         case "name":
-          sorted.sort((left, right) => left.user.username.localeCompare(right.user.username));
+          sorted.sort((left, right) => personName(left.user).localeCompare(personName(right.user)));
           break;
         case "judge":
-          sorted.sort((left, right) => (level(left, "JUDGE") - level(right, "JUDGE")) || left.user.username.localeCompare(right.user.username));
+          sorted.sort((left, right) => (level(left, "JUDGE") - level(right, "JUDGE")) || personName(left.user).localeCompare(personName(right.user)));
           break;
         case "jury":
-          sorted.sort((left, right) => (level(left, "JURY") - level(right, "JURY")) || left.user.username.localeCompare(right.user.username));
+          sorted.sort((left, right) => (level(left, "JURY") - level(right, "JURY")) || personName(left.user).localeCompare(personName(right.user)));
           break;
         default:
           sorted.sort((left, right) => {
             const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
             const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;
             if (leftSeed !== rightSeed) return leftSeed - rightSeed;
-            return left.user.username.localeCompare(right.user.username);
+            return personName(left.user).localeCompare(personName(right.user));
           });
           break;
       }
@@ -1069,9 +1070,9 @@ export class EventPlannerView extends BaseComponent {
       <button class="fighter-source" type="button" draggable="true" data-user-id="${escapeHtml(entry.userId)}" data-participant-kind="fighter" data-tournament-id="${escapeHtml(entry.tournamentId)}" style="--tournament-color: ${escapeHtml(tournamentColor)}">
         <span class="fighter-source-dot" aria-hidden="true"></span>
         <span class="fighter-source-text">
-          <strong>${escapeHtml(entry.user.username)}</strong>
+          <strong>${escapeHtml(personName(entry.user))}</strong>
           <span>${escapeHtml(tournamentName)}${seedLabel ? ` · ${escapeHtml(seedLabel)}` : ""}</span>
-          ${this.renderNotCheckedInMarker(entry.userId, entry.user.username)}
+          ${this.renderNotCheckedInMarker(entry.userId, personName(entry.user))}
         </span>
       </button>
     `;
@@ -1094,9 +1095,9 @@ export class EventPlannerView extends BaseComponent {
           ${mode === "fighters"
             ? this.renderFighterAssignmentSlots(assignments, limit)
             : assignments.map((assignment) => `
-            <span class="assignment-volunteer" data-volunteer-hover-key="assignment:${escapeHtml(assignment.id)}">${escapeHtml(assignment.user.username)}
-              <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(assignment.user.username)}" title="Remove ${escapeHtml(assignment.user.username)}">×</button>
-              ${this.renderParticipantTooltip(assignment.userId, assignment.user.username)}
+            <span class="assignment-volunteer" data-volunteer-hover-key="assignment:${escapeHtml(assignment.id)}">${escapeHtml(personName(assignment.user))}
+              <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(personName(assignment.user))}" title="Remove ${escapeHtml(personName(assignment.user))}">×</button>
+              ${this.renderParticipantTooltip(assignment.userId, personName(assignment.user))}
             </span>
           `).join("") || `<em>${emptyLabel}</em>`}
         </div>
@@ -1291,10 +1292,10 @@ export class EventPlannerView extends BaseComponent {
 
       return `
         <span class="fighter-assignment-slot fighter-assignment-slot-filled" data-volunteer-hover-key="assignment:${escapeHtml(assignment.id)}">
-          <span class="fighter-assignment-slot-name">${escapeHtml(assignment.user.username)}</span>
-          ${this.renderNotCheckedInMarker(assignment.userId, assignment.user.username)}
-          <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(assignment.user.username)}" title="Remove ${escapeHtml(assignment.user.username)}">×</button>
-          ${this.renderParticipantTooltip(assignment.userId, assignment.user.username)}
+          <span class="fighter-assignment-slot-name">${escapeHtml(personName(assignment.user))}</span>
+          ${this.renderNotCheckedInMarker(assignment.userId, personName(assignment.user))}
+          <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(personName(assignment.user))}" title="Remove ${escapeHtml(personName(assignment.user))}">×</button>
+          ${this.renderParticipantTooltip(assignment.userId, personName(assignment.user))}
         </span>
       `;
     }).join("");
@@ -1377,7 +1378,7 @@ export class EventPlannerView extends BaseComponent {
             const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
             const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;
             if (leftSeed !== rightSeed) return leftSeed - rightSeed;
-            return left.user.username.localeCompare(right.user.username);
+            return personName(left.user).localeCompare(personName(right.user));
           });
 
         const phases = tournamentPoolStates.get(tournament.id) ?? [];

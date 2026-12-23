@@ -1,3 +1,4 @@
+import { personName } from "../../person-name.js";
 import type { ApiEventParticipant } from "@hema/event-admin-api";
 import { csvFileName, csvText } from "../../csv.js";
 
@@ -30,7 +31,7 @@ export function participantsCsv(
   const lines = [[labels.name, labels.username, labels.club, labels.status, labels.link]];
   for (const participant of participants) {
     lines.push([
-      participant.user.name || participant.user.username,
+      personName(participant.user),
       participant.user.username,
       participant.user.clubId ? clubs.get(participant.user.clubId) ?? "" : "",
       labels.statusLabel(participant.status),

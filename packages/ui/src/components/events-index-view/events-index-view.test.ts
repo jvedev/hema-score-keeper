@@ -22,7 +22,7 @@ const mockEvents: ApiEvent[] = [
         weapons: [],
         ruleset: null,
         stages: [],
-        entries: [{ id: "e1", tournamentId: "trn-1", userId: "u1", eventParticipantId: "p1", participantStatus: "CONFIRMED", isVolunteer: false, checkedIn: false, seed: 1, user: { id: "u1", username: "Fighter 1", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }],
+        entries: [{ id: "e1", tournamentId: "trn-1", userId: "u1", eventParticipantId: "p1", participantStatus: "CONFIRMED", isVolunteer: false, checkedIn: false, seed: 1, user: { id: "u1", name: "Fighter 1", username: "Fighter 1", judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false } }],
       },
     ],
     arenas: [{ id: "a1", eventId: "evt-1", name: "Ring 1", order: 1 }],
