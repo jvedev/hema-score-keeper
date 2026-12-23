@@ -89,4 +89,12 @@ describe("pool groups", () => {
       [null, 3, 1],
     ]);
   });
+
+  it("keeps pools after each other on one arena apart, unless they share a fighter", () => {
+    const at = (roundNumber: number, entryA: string, entryB: string) => ({ ...match(entryA, entryB, null, null), arenaId: "red", roundNumber });
+    const sizes = (...matches: ReturnType<typeof at>[]) => groupPools(matches, new Map([["red", 1]])).map((group) => group.matches.length);
+    expect(sizes(at(2, "c", "d"), at(1, "a", "b"), at(1, "x", "y"), at(2, "d", "e"))).toEqual([2, 2]);
+    expect(sizes(at(1, "a", "b"), at(2, "b", "c"))).toEqual([2]);
+    expect(sizes(at(1, "a", "b"), at(2, "c", "d"), at(3, "a", "c"))).toEqual([3]);
+  });
 });

@@ -224,6 +224,7 @@ async function bracketSeeds(
       .selectFrom("Match")
       .innerJoin("Round", "Round.id", "Match.roundId")
       .selectAll("Match")
+      .select("Round.roundNumber as roundNumber")
       .where("Round.stageId", "=", poolStage.id)
       .execute()
   ).map((match) => ({ ...match, withdrawn: match.withdrawnEntryId !== null }));

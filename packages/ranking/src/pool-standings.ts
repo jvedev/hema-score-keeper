@@ -1,6 +1,6 @@
 /**
  * Pool standings: the one ranking used by the pool results screen and by bracket seeding, so both always
- * agree. A pool is the set of matches fought on one arena in a pool stage.
+ * agree. A pool is the set of matches fought on one arena in one time slot of a pool stage.
  *
  * A withdrawn match (a fighter left the Event before it was fought) is void: it is skipped as if it did not exist.
  *
@@ -124,7 +124,13 @@ export function poolStandings(fighters: readonly PoolFighterInput[], matches: re
   return rows.map(({ direct: _direct, ...row }, index) => ({ ...row, rank: index + 1 }));
 }
 
-export interface PoolGroup<M extends PoolMatchInput & { arenaId: string | null }> {
+/** What tells pools apart: the arena, and the round (the time slot's position) for pools after each other on it. */
+export interface PoolPlace {
+  arenaId: string | null;
+  roundNumber?: number;
+}
+
+export interface PoolGroup<M extends PoolMatchInput & PoolPlace> {
   /** The arena the pool is fought on, or null for matches without an arena. */
   arenaId: string | null;
   /** 1-based, in arena order. */
@@ -133,21 +139,35 @@ export interface PoolGroup<M extends PoolMatchInput & { arenaId: string | null }
 }
 
 /**
- * Splits a pool stage's matches into pools, one per arena, numbered in arena order (`arenaOrder` gives each
- * arena's position; unknown arenas and matches without an arena come last).
+ * Splits a pool stage's matches into pools: one per arena and round, numbered in arena order and then by round
+ * (`arenaOrder` gives each arena's position; unknown arenas and matches without an arena come last). Rounds on one
+ * arena that share a fighter are one pool, fought in parts.
  */
-export function groupPools<M extends PoolMatchInput & { arenaId: string | null }>(
+export function groupPools<M extends PoolMatchInput & PoolPlace>(
   matches: readonly M[],
   arenaOrder: ReadonlyMap<string, number>,
 ): PoolGroup<M>[] {
-  const groups = new Map<string | null, M[]>();
+  const pools: Array<{ arenaId: string | null; round: number; fighters: Set<string>; matches: M[] }> = [];
   for (const match of matches) {
-    const list = groups.get(match.arenaId) ?? [];
-    list.push(match);
-    groups.set(match.arenaId, list);
+    const round = match.roundNumber ?? 0;
+    const fighters = [match.entryAId, match.entryBId].filter((id): id is string => id !== null);
+    const same = pools.filter(
+      (pool) => pool.arenaId === match.arenaId && (pool.round === round || fighters.some((id) => pool.fighters.has(id))),
+    );
+    const pool = same[0] ?? { arenaId: match.arenaId, round, fighters: new Set<string>(), matches: [] };
+    if (same.length === 0) pools.push(pool);
+    // This match ties together what looked like separate pools.
+    for (const other of same.slice(1)) {
+      pools.splice(pools.indexOf(other), 1);
+      pool.matches.push(...other.matches);
+      for (const id of other.fighters) pool.fighters.add(id);
+      pool.round = Math.min(pool.round, other.round);
+    }
+    pool.matches.push(match);
+    for (const id of fighters) pool.fighters.add(id);
   }
   const rank = (arenaId: string | null) => (arenaId === null ? Number.MAX_SAFE_INTEGER : (arenaOrder.get(arenaId) ?? Number.MAX_SAFE_INTEGER - 1));
-  return [...groups.entries()]
-    .sort(([left], [right]) => rank(left) - rank(right) || String(left).localeCompare(String(right)))
-    .map(([arenaId, list], index) => ({ arenaId, number: index + 1, matches: list }));
+  return pools
+    .sort((left, right) => rank(left.arenaId) - rank(right.arenaId) || String(left.arenaId).localeCompare(String(right.arenaId)) || left.round - right.round)
+    .map((pool, index) => ({ arenaId: pool.arenaId, number: index + 1, matches: pool.matches }));
 }
