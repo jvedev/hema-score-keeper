@@ -6,6 +6,7 @@
 //   npm run backend:db:reset                                               # optional
 //   node .claude/skills/dev-services/scripts/manage.mjs start backend     # only when resetting first
 //   node docs/manual/demo-event-day.mjs        # API_URL=http://localhost:3001 by default
+//   node docs/manual/demo-event-day.mjs --check-in   # stop at CHECK_IN (for the desk); run again without it to go live
 //
 // Run it on the machine that runs the backend: the Event's date and start time are set from this machine's clock.
 //
@@ -22,6 +23,10 @@
 //   5. Plays the first 3 matches of the Arena A pool through the live ring API (the admin claims the ring with its
 //      keeper token; start, a few exchanges, finish) with short real waits so a measured pace exists, and leaves the
 //      4th match running with one exchange. Arena B stays unplayed.
+//   6. Check-in and checks (before going live): adding at the door on, one protection check for the Event, weapon
+//      Longsword on "Open Steel Longsword"; a second tournament "Sword and Buckler" (open at the door, weapons Sword and
+//      Buckler) with a pool on Arena B in "Ronde 3 - Elimination"; "olaf" at the check-in desk and "petra" as gear
+//      checker (password "zwaard"); four fighters checked in, two of them checked.
 // Each part is skipped when it has been done already (a second run only prints the summary).
 // Plain Node >= 22 (global fetch), no packages, no direct database access.
 
@@ -31,6 +36,8 @@ const EVENT_NAME = "HEMA Championship 2026";
 const TOURNAMENT_NAME = "Open Steel Longsword";
 const POOL_SLOT = { label: "Ronde 2 - Pools", durationMinutes: 60 };
 const ELIMINATION_SLOT = { label: "Ronde 3 - Elimination", durationMinutes: 45 };
+const BUCKLER_NAME = "Sword and Buckler";
+const STOP_AT_CHECK_IN = process.argv.includes("--check-in");
 const DEVICE_ID = "demo-event-day-script";
 
 // ---------------------------------------------------------------------------------------------- helpers
@@ -122,6 +129,59 @@ async function ensureAccount(person, wantedUsername) {
   }
   log(`${person.user.name} already has an account that does not use password "${PASSWORD}"; not signed in.`);
   return { username: person.user.username, token: null };
+}
+
+// ---------------------------------------------------------------------------------------------- 6. check-in and checks
+
+/** Settings, weapons, the second tournament and the desk roles. Needs an Event that is not live yet. */
+async function ensureDeskSetup(adminToken, eventId, longsword, arenaB, person) {
+  await api("PATCH", `/events/${eventId}`, { doorAddsAllowed: true, protectionCheckMode: "EVENT" }, adminToken);
+  const ensureWeapons = async (tournament, names) => {
+    for (const name of names) {
+      if (!tournament.weapons.some((weapon) => weapon.name === name)) await api("POST", `/tournaments/${tournament.id}/weapons`, { name }, adminToken);
+    }
+  };
+  await ensureWeapons(longsword, ["Longsword"]);
+
+  const findBuckler = async () => (await api("GET", `/events/${eventId}`, undefined, adminToken)).tournaments.find((item) => item.name === BUCKLER_NAME);
+  let buckler = await findBuckler();
+  if (!buckler) {
+    await api("POST", "/tournaments", { eventId, name: BUCKLER_NAME }, adminToken);
+    buckler = await findBuckler();
+    for (const name of ["Jan Klaassen", "Koen Bakker", "Hanna Meijer", "Beatrix de Ruiter"]) {
+      await api("POST", "/entries", { tournamentId: buckler.id, userId: person(name).userId }, adminToken);
+    }
+    const slotId = await ensureSlot(adminToken, eventId, ELIMINATION_SLOT);
+    const phaseId = await ensurePhase(adminToken, eventId, buckler.stages.find((stage) => stage.type === "POOL").id, arenaB.id, slotId);
+    // Beatrix is left out of the pool on purpose: once checked in she shows up in the "not in a pool yet" notice.
+    await ensureAssignments(adminToken, eventId, phaseId, ["Jan Klaassen", "Koen Bakker", "Hanna Meijer"].map((name) => ({ person: person(name), role: "FIGHTER" })));
+    summary.push(`added tournament "${BUCKLER_NAME}" with 4 fighters, 3 of them in a pool`);
+  }
+  await api("PATCH", `/tournaments/${buckler.id}`, { doorAddsAllowed: true }, adminToken);
+  await ensureWeapons(buckler, ["Sword", "Buckler"]);
+
+  const { roles } = await api("GET", `/events/${eventId}/roles`, undefined, adminToken);
+  for (const [name, role] of [["Olaf Hendriks", "CHECK_IN_DESK"], ["Petra Mulder", "GEAR_CHECKER"]]) {
+    const userId = person(name).userId;
+    if (roles.some((item) => item.user.id === userId && item.role === role)) continue;
+    await api("POST", `/events/${eventId}/roles`, { userId, role }, adminToken);
+    summary.push(`${name} is ${role}`);
+  }
+}
+
+/** Checks four fighters in and records a few checks; only for people who have none yet. */
+async function checkSomePeopleIn(adminToken, eventId, person) {
+  const desk = await api("GET", `/events/${eventId}/desk`, undefined, adminToken);
+  for (const name of ["Iris de Vries", "Jan Klaassen", "Koen Bakker", "Beatrix de Ruiter"]) {
+    const row = desk.participants.find((item) => item.id === person(name).id);
+    if (!row.checkedInAt) await api("POST", `/event-participants/${row.id}/check-in`, undefined, adminToken);
+    const result = { "Iris de Vries": "PASSED", "Jan Klaassen": "FAILED" }[name];
+    const gear = row.tiles.find((tile) => tile.kind === "PROTECTION");
+    if (result && gear?.state === "NONE") {
+      await api("PUT", `/event-participants/${row.id}/checks`, { kind: "PROTECTION", result, note: result === "FAILED" ? "Gorget missing" : null }, adminToken);
+    }
+  }
+  summary.push("Iris, Jan, Koen and Beatrix are checked in; Iris' gear passed, Jan's failed");
 }
 
 // ---------------------------------------------------------------------------------------------- 5. live scoring
@@ -281,6 +341,11 @@ async function main() {
   const iris = await ensureAccount(person("Iris de Vries"), "iris");
   const olaf = await ensureAccount(person("Olaf Hendriks"), "olaf");
 
+  const petra = await ensureAccount(person("Petra Mulder"), "petra");
+
+  // 6. Desk setup, before the Event opens.
+  if (editable) await ensureDeskSetup(adminToken, eventId, tournament, arenaB, person);
+
   // 4b. Lifecycle.
   event = await api("GET", `/events/${eventId}`, undefined, adminToken);
   if (event.status === "PLANNED") {
@@ -288,7 +353,8 @@ async function main() {
     summary.push("Event PLANNED -> CHECK_IN");
     event.status = "CHECK_IN";
   }
-  if (event.status === "CHECK_IN") {
+  if (event.status === "CHECK_IN") await checkSomePeopleIn(adminToken, eventId, person);
+  if (event.status === "CHECK_IN" && !STOP_AT_CHECK_IN) {
     const checklist = await api("GET", `/events/${eventId}/go-live-checklist`, undefined, adminToken);
     log("Go-live pre-flight:", JSON.stringify(checklist));
     await api("POST", `/events/${eventId}/transitions`, { action: "GO_LIVE" }, adminToken);
@@ -312,7 +378,8 @@ async function main() {
   if (summary.length === 0) log("  - nothing to do; everything existed already");
   log(`  Event: ${EVENT_NAME} (${eventId}), status ${event.status}`);
   log(`  Fighter account: "${iris.username}" / "${PASSWORD}" (Iris de Vries: Arena A pool in "${POOL_SLOT.label}", ringmaster of the elimination)`);
-  log(`  Volunteer account: "${olaf.username}" / "${PASSWORD}" (Olaf Hendriks: JUDGE on Arena A)`);
+  log(`  Volunteer account: "${olaf.username}" / "${PASSWORD}" (Olaf Hendriks: JUDGE on Arena A, check-in desk)`);
+  log(`  Gear checker account: "${petra.username}" / "${PASSWORD}" (Petra Mulder)`);
   log(`  Admin: "admin" / "${PASSWORD}". Overviews: GET /api/v1/events/${eventId}/day/arenas, /day/timeline, /day/me`);
 }
 

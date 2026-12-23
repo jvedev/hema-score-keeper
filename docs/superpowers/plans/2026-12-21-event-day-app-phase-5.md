@@ -95,3 +95,11 @@
   - Choices: `DoorParticipantInput.isVolunteer` is optional in the app's types; the form sends `isVolunteer: true` only when ticked, otherwise the Event's default for fighters applies (the hint says so). For an existing person the club is not sent (they keep theirs).
   - Tests: competition 241 pass (new `mappers/desk.test.ts`, `screens/desk.test.ts`, router and section cases); typecheck clean; `@hema/ui` i18n tests pass.
   - Open: browser check on a phone (camera scan only works in Chromium/Android and needs HTTPS or localhost); manual topic for the desk (Task 5).
+- 2026-12-23: **Task 5 done; phase 5 complete.** Tasks 1–2 are commit `d24cb89`, Tasks 3–4 `c88e16e`.
+  - Dev database reset to schema 13 with the user's approval (backup `dev.db.bak-2026-12-23T08-17-59-818Z`).
+  - `docs/manual/demo-event-day.mjs` now also sets up the desk: settings, weapons, second tournament "Sword and Buckler", `olaf` at the desk, `petra` as gear checker. `--check-in` stops at CHECK_IN; without it the script goes live and plays bouts.
+  - Browser-checked at CHECK_IN: desk list and quick check-in, door add (only the open tournament offered), tiles green/red kept after a refresh, participants column and filter, planner checkbox, markers and notice, Event settings, go-live checklist, tournament edit form.
+  - Found and fixed: the planner treated someone placed in one tournament as placed in every tournament, so their other tournament's fighter list and random assignment skipped them (existing bug, now tracked per tournament, with a test). The "Not checked in" marker has its own line in a slot and a readable colour.
+  - Manual: new topic `check-in-and-checks`, links from `event-overview` and `participants`. The generated `docs/manual/site` was not committed (it would include unrelated uncommitted topic changes).
+  - Not tried: scanning with a real phone camera; checking in and gear checks in the browser while LIVE (tests cover the status rules).
+  - Next: phase 6 (ring mode), after the user agrees; it needs its own plan.

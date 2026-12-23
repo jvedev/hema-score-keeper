@@ -371,7 +371,9 @@ Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); 
    browser-checked 2026-12-21 (plan `plans/2026-12-21-event-day-app-phase-4.md`).*
 5. **Check-in and checks**: check-in, adding at the door with its switches, protection and weapon
    check tiles and settings, checked-in-only auto-assignment, not-checked-in indicators in the
-   planner, re-assign-pools notice, "everyone checked in" in the go-live checklist.
+   planner, re-assign-pools notice, "everyone checked in" in the go-live checklist. *Built and
+   browser-checked 2026-12-23 (plan `plans/2026-12-21-event-day-app-phase-5.md`, from `d24cb89`); scanning a
+   QR code with a real phone camera is still to be tried.*
 6. **Ring mode**: score-keeper as a module, opened from the assignment, redirect from the old URL.
 7. **Match control**: drill-down and editing of score/warning events, disqualification, recompute
    within a phase and warn across phases, small interventions, Event status actions, next/shifted

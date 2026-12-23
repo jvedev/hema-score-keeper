@@ -269,6 +269,17 @@ describe("event-planner-view", () => {
     await expect.poll(() => element.shadowRoot!.querySelectorAll(".fighter-assignment-slot-filled .not-checked-in-marker").length).toBeGreaterThan(0);
   });
 
+  it("still offers someone who is placed in one tournament for their other tournament", async () => {
+    installPlannerFetchMock(false, { alsoInSecondTournament: ["fighter-1-1"] });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="fighters"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await waitForElement(element.shadowRoot as ShadowRoot, '.fighter-source[data-user-id="fighter-1-1"][data-tournament-id="tournament-2"]');
+    expect(element.shadowRoot!.querySelector('.fighter-source[data-user-id="fighter-1-1"][data-tournament-id="tournament-1"]')).toBeNull();
+  });
+
   it("leaves the checked-in filter off and shows no markers before check-in, and shows the pool notice", async () => {
     installPlannerFetchMock(false, {
       poolNotices: { tournaments: [{ tournamentId: "tournament-1", tournamentName: "Open", fighters: [{ participantId: "p", userId: "u", name: "Late Fighter" }] }] },
@@ -415,6 +426,8 @@ interface PlannerMockOptions {
   eventStatus?: string;
   /** Fighters who have checked in at the desk. */
   checkedInUserIds?: string[];
+  /** People who are entered in the second tournament too. */
+  alsoInSecondTournament?: string[];
   poolNotices?: ApiPoolNotices;
 }
 
@@ -723,6 +736,17 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
             },
           ],
           entries: [
+            ...(options.alsoInSecondTournament ?? []).map((userId) => ({
+              id: `participant-2-${userId}`,
+              tournamentId: "tournament-2",
+              userId,
+              eventParticipantId: `event-participant-${userId}`,
+              participantStatus: "CONFIRMED",
+              checkedIn: options.checkedInUserIds?.includes(userId) ?? false,
+              isVolunteer: false,
+              seed: null,
+              user: { id: userId, username: userId, judgeVolunteer: false, juryVolunteer: false, tableVolunteer: false, otherVolunteer: false },
+            })),
             ...Array.from({ length: 12 }, (_, index) => ({
               id: `participant-2-${index + 1}`,
               tournamentId: "tournament-2",

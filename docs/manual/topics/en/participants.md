@@ -10,7 +10,8 @@ A participant has a **status**: **Registered**, **Confirmed** or **Withdrawn**. 
 
 ## The Participants page
 
-- **Filters**: **All**, **Fighters**, **Volunteers** and **Withdrawn**.
+- **Filters**: **All**, **Fighters**, **Volunteers**, **Not checked in** and **Withdrawn**.
+- **Checked in**: when the person was checked in; Event admins can **Check in** or **Undo** here during check-in and live. See [Check-in, gear and weapon checks](topic:check-in-and-checks).
 - **Add participant**: choose an existing person or enter a new name, tick the tournaments they fight in, and tick **Volunteer** if they also help. The person's own volunteer preferences are copied to this Event.
 - **Bulk import**: paste several names (one per line) and choose the tournaments, **Volunteer**, the volunteer roles they want to do and an assessed Judge or Jury level for this Event once; those defaults apply to everyone in the list. Only ticked roles are set; unticked roles keep the person's own preferences. A name that is not known yet creates a new person, and someone who already takes part is skipped, so trying again after an error is safe.
 - **Volunteer**: the checkbox decides whether the planner may use this person as an official.

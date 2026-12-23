@@ -29,7 +29,7 @@ An Event has a status, shown next to its name. The buttons next to the status ar
 | **Finished** | Read-only: nothing can change or be scored. | **Reopen** (with a reason), **Archive**. |
 | **Archived** | Kept for the record, hidden from the list. | **Restore**. |
 
-**Go live** first shows a checklist: tournaments without fighters, stages that are not in the planning, a planning that runs past the end time, and phases with fewer officials than the minimum. These are warnings; you can still go live. Only an Event without any planned phase cannot go live.
+**Go live** first shows a checklist: tournaments without fighters, stages that are not in the planning, a planning that runs past the end time, phases with fewer officials than the minimum, and people who have not [checked in](topic:check-in-and-checks). These are warnings; you can still go live. Only an Event without any planned phase cannot go live.
 
 While the Event is live, what was already fought stays fixed: you cannot delete a fighter who has fought, move or delete a phase in which a bout was fought, or reschedule a fought match.
 

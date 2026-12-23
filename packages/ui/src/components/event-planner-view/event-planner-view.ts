@@ -19,6 +19,10 @@ import {
 import { poolNoticeFighters } from "../event-overview-view/pool-notice.js";
 import { participantSkillLevel, pickVolunteer, volunteerCandidates, type VolunteerCandidate, type VolunteerRole } from "./volunteer-picking.js";
 
+function fighterKey(tournamentId: string, userId: string): string {
+  return `${tournamentId}:${userId}`;
+}
+
 export class EventPlannerView extends BaseComponent {
   readonly #api = createApiClient();
   #events: ApiEvent[] = [];
@@ -967,7 +971,7 @@ export class EventPlannerView extends BaseComponent {
   }
 
   private renderFighterList(event: ApiEvent): string {
-    const assignedParticipantIds = this.getAssignedFighterParticipantIds();
+    const assignedFighterKeys = this.getAssignedFighterKeys();
     const blockedIds = this.#selectedTimeSlotId ? this.getAssignedParticipantIdsForTimeSlot(this.#selectedTimeSlotId) : undefined;
     const level = (entry: ApiEntry, skillName: "JUDGE" | "JURY"): number => participantSkillLevel(this.participantOf(entry.userId)?.skills[skillName]);
 
@@ -1011,7 +1015,7 @@ export class EventPlannerView extends BaseComponent {
       .map((tournament) => {
         const fighters = sortFighters(tournament.entries.filter((entry) =>
           entry.participantStatus !== "WITHDRAWN"
-          && !assignedParticipantIds.has(entry.userId)
+          && !assignedFighterKeys.has(fighterKey(entry.tournamentId, entry.userId))
           && !(blockedIds?.has(entry.userId) ?? false),
         ));
         if (fighters.length === 0) {
@@ -1318,18 +1322,19 @@ export class EventPlannerView extends BaseComponent {
     return ids;
   }
 
-  private getAssignedFighterParticipantIds(): Set<string> {
-    const assignedParticipantIds = new Set<string>();
+  /** Who is placed as a fighter, per tournament: someone may fight in several tournaments of the Event. */
+  private getAssignedFighterKeys(): Set<string> {
+    const keys = new Set<string>();
     for (const timeSlot of this.#scheduleData?.schedule.timeSlots ?? []) {
       for (const scheduledPhase of timeSlot.scheduledPhases) {
         for (const assignment of scheduledPhase.assignments ?? []) {
           if (assignment.role === "FIGHTER") {
-            assignedParticipantIds.add(assignment.userId);
+            keys.add(fighterKey(scheduledPhase.stage.tournament.id, assignment.userId));
           }
         }
       }
     }
-    return assignedParticipantIds;
+    return keys;
   }
 
   private async handleRandomAssignFighters(): Promise<void> {
@@ -1343,7 +1348,7 @@ export class EventPlannerView extends BaseComponent {
     this.renderPlanner();
 
     try {
-      const usedFighterIds = this.getAssignedFighterParticipantIds();
+      const usedFighterKeys = this.getAssignedFighterKeys();
       const checkedInOnly = this.checkedInOnly();
       const blockedTimeSlotsByUserId = this.buildBlockedTimeSlotsByUserId(scheduleData.schedule.timeSlots);
       const poolStates = this.buildPoolStates(scheduleData.schedule.timeSlots);
@@ -1365,7 +1370,7 @@ export class EventPlannerView extends BaseComponent {
 
       for (const tournament of scheduleData.event.tournaments) {
         const fighters = tournament.entries
-          .filter((entry) => entry.participantStatus !== "WITHDRAWN" && !usedFighterIds.has(entry.userId) && (!checkedInOnly || entry.checkedIn))
+          .filter((entry) => entry.participantStatus !== "WITHDRAWN" && !usedFighterKeys.has(fighterKey(tournament.id, entry.userId)) && (!checkedInOnly || entry.checkedIn))
           .sort((left, right) => {
             const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
             const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;
@@ -1399,7 +1404,7 @@ export class EventPlannerView extends BaseComponent {
           });
           this.addAssignmentToSchedule(target.scheduledPhaseId, assignment);
           target.assignedCount += 1;
-          usedFighterIds.add(fighter.userId);
+          usedFighterKeys.add(fighterKey(tournament.id, fighter.userId));
           const timeSlotsForUser = blockedTimeSlotsByUserId.get(fighter.userId) ?? new Set<string>();
           timeSlotsForUser.add(target.timeSlotId);
           blockedTimeSlotsByUserId.set(fighter.userId, timeSlotsForUser);

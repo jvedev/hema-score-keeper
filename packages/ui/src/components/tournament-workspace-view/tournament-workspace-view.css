@@ -581,6 +581,20 @@ form[data-form].tournament-form label {
   font-size: 0.875rem;
 }
 
+form[data-form].tournament-form label.checkbox-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+form[data-form].tournament-form label.checkbox-row input {
+  width: auto;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+}
+
 form[data-form].tournament-form .form-actions {
   display: flex;
   gap: 0.5rem;
