@@ -6722,6 +6722,197 @@
         }
       }
     },
+    "/api/v1/events/{id}/screens": {
+      "get": {
+        "operationId": "getScreenControl",
+        "tags": [
+          "Displays"
+        ],
+        "summary": "What every screen shows now",
+        "description": "The Director role and Event admins.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Event id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenControl"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_SCREEN_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/screens/show": {
+      "post": {
+        "operationId": "showOnScreens",
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Put something on one, several or all screens",
+        "description": "The Director role and Event admins. AUTOMATIC goes back to the state rules; LIVE and OVERVIEW are the built-in views for the kind of screen; VIEW needs a viewId. On an overlay the choice stays until it is changed; on a hall screen the start of a match ends it, and nothing can be put up while one runs. Screens that cannot take the choice are skipped and listed. Open screens hear of the change at once over /ws/display/{token}.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Event id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "screenIds",
+                  "mode"
+                ],
+                "properties": {
+                  "screenIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "AUTOMATIC",
+                      "LIVE",
+                      "OVERVIEW",
+                      "VIEW"
+                    ]
+                  },
+                  "viewId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenShowResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid choice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_SCREEN_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event, screen or layout not found (reason SCREEN_GONE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Event is finished or archived (reason EVENT_READ_ONLY).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{id}/display-screens": {
       "post": {
         "operationId": "createDisplayScreen",
@@ -24029,7 +24220,8 @@
           "current",
           "onCall",
           "lastResult",
-          "schedule"
+          "schedule",
+          "overview"
         ],
         "properties": {
           "event": {
@@ -24140,6 +24332,17 @@
               }
             ],
             "description": "Null when no block on the screen shows the schedule."
+          },
+          "overview": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DisplayOverview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no block on the screen shows it, or the ring has no matches."
           }
         }
       },
@@ -27612,6 +27815,425 @@
                     "recordedBy": {
                       "type": "string",
                       "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "DisplayOverview": {
+        "description": "How the ring's tournament stands: the standings of the pool being fought, or the matches of the current elimination round and the next one.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "title",
+              "rows"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "STANDINGS"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "rank",
+                    "name",
+                    "wins",
+                    "ties",
+                    "losses",
+                    "netPoints",
+                    "matchPoints"
+                  ],
+                  "properties": {
+                    "rank": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "wins": {
+                      "type": "integer"
+                    },
+                    "ties": {
+                      "type": "integer"
+                    },
+                    "losses": {
+                      "type": "integer"
+                    },
+                    "netPoints": {
+                      "type": "integer"
+                    },
+                    "matchPoints": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "title",
+              "groups"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "MATCHES"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "phaseKind",
+                    "label",
+                    "matches"
+                  ],
+                  "properties": {
+                    "phaseKind": {
+                      "type": "string",
+                      "enum": [
+                        "POOL",
+                        "BRACKET",
+                        "QUARTER_FINAL",
+                        "SEMI_FINAL",
+                        "FINAL",
+                        "BRONZE_FINAL"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "matches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "fighterLeft",
+                          "fighterRight",
+                          "score",
+                          "winner",
+                          "running"
+                        ],
+                        "properties": {
+                          "fighterLeft": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fighterRight": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "score": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "left",
+                                  "right"
+                                ],
+                                "properties": {
+                                  "left": {
+                                    "type": "integer"
+                                  },
+                                  "right": {
+                                    "type": "integer"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "winner": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "left",
+                              "right",
+                              null
+                            ]
+                          },
+                          "running": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ControlScreen": {
+        "type": "object",
+        "description": "A display screen as the director sees it, without its secret link. canChoose is false on a hall screen while a match runs.",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "arena",
+          "connected",
+          "lastSeenAt",
+          "state",
+          "current",
+          "mode",
+          "showing",
+          "chosen",
+          "canChoose"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "HALL",
+              "OVERLAY"
+            ]
+          },
+          "arena": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "TIMEOUT",
+              "ENDED",
+              "BETWEEN",
+              "IDLE"
+            ]
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "fighterLeft",
+                  "fighterRight"
+                ],
+                "properties": {
+                  "fighterLeft": {
+                    "type": "string"
+                  },
+                  "fighterRight": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "AUTOMATIC",
+              "LIVE",
+              "OVERVIEW",
+              "VIEW"
+            ]
+          },
+          "showing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "name",
+                  "templateKey"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "templateKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chosen": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "at",
+                  "byName"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "byName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canChoose": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ScreenControl": {
+        "type": "object",
+        "description": "The Event's screens, those of an arena first, and the other layouts to choose from.",
+        "required": [
+          "screens",
+          "views"
+        ],
+        "properties": {
+          "screens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControlScreen"
+            }
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "templateKey",
+                "kind"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "templateKey": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "HALL",
+                    "OVERLAY"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "ScreenShowResult": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ScreenControl"
+          },
+          {
+            "type": "object",
+            "required": [
+              "skipped"
+            ],
+            "properties": {
+              "skipped": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "reason"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "BOUT_RUNNING",
+                        "OTHER_KIND"
+                      ]
                     }
                   }
                 }

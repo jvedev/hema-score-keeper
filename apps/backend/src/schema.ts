@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -832,6 +832,7 @@ CREATE TABLE "DisplayCollection" (
 CREATE UNIQUE INDEX "DisplayCollection_eventId_templateKey_key" ON "DisplayCollection" ("eventId", "templateKey") WHERE "templateKey" IS NOT NULL;
 
 -- A display device. Tied to an Arena (follows its rings) or free (arenaId null). The token is its secret link.
+-- overrideViewId is what somebody put up by hand; NULL = automatic (the state rules).
 CREATE TABLE "DisplayScreen" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE,
@@ -842,6 +843,9 @@ CREATE TABLE "DisplayScreen" (
   "settingsJson" TEXT NOT NULL DEFAULT '{}',
   "lastSeenAt" TEXT,
   "createdAt" TEXT NOT NULL,
+  "overrideViewId" TEXT REFERENCES "DisplayView" ("id") ON DELETE SET NULL,
+  "overrideAt" TEXT,
+  "overrideByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
   UNIQUE ("eventId", "name")
 );
 

@@ -36,6 +36,30 @@ export interface ScheduleItem {
   arenaName: string;
 }
 
+export interface OverviewStanding {
+  rank: number;
+  name: string;
+  wins: number;
+  ties: number;
+  losses: number;
+  netPoints: number;
+  matchPoints: number;
+}
+
+export interface OverviewMatch {
+  /** Null while it is not known who gets here. */
+  fighterLeft: string | null;
+  fighterRight: string | null;
+  score: SideScore | null;
+  winner: "left" | "right" | null;
+  running: boolean;
+}
+
+/** How the ring's tournament stands: the pool being fought, or the rounds around the current elimination match. */
+export type Overview =
+  | { type: "STANDINGS"; title: string; rows: OverviewStanding[] }
+  | { type: "MATCHES"; title: string; groups: { phaseKind: PhaseKind; label: string; matches: OverviewMatch[] }[] };
+
 export interface DisplayValues {
   event: { name: string; logos: { id: string; url: string }[] };
   ring: { leftColor: string; rightColor: string } | null;
@@ -45,6 +69,8 @@ export interface DisplayValues {
   lastResult: { fighterLeft: string; fighterRight: string; score: SideScore } | null;
   /** Null when no block on the screen shows the schedule. */
   schedule: ScheduleItem[] | null;
+  /** Null when no block on the screen shows it, or the ring has no matches. */
+  overview: Overview | null;
 }
 
 /** What `GET /api/v1/display/:token` answers. The screen draws it and works nothing out itself. */
@@ -59,9 +85,9 @@ export interface DisplayData {
 }
 
 /** The data providers a value needs; the backend runs a provider only when a block on the screen needs it. */
-export type DataNeed = "event" | "ring" | "current" | "onCall" | "lastResult" | "schedule";
+export type DataNeed = "event" | "ring" | "current" | "onCall" | "lastResult" | "schedule" | "overview";
 
-/** What each phase 1 block reads. Unknown blocks need nothing. */
+/** What each block reads. Unknown blocks need nothing. */
 export const BLOCK_NEEDS: Readonly<Record<BlockId, readonly DataNeed[]>> = {
   banner: ["event"],
   "nameplate-left": ["current", "ring"],
@@ -73,6 +99,7 @@ export const BLOCK_NEEDS: Readonly<Record<BlockId, readonly DataNeed[]>> = {
   "on-call": ["onCall"],
   result: ["lastResult", "ring"],
   schedule: ["schedule"],
+  overview: ["overview"],
 };
 
 export function needsOf(blocks: readonly BlockId[]): Set<DataNeed> {

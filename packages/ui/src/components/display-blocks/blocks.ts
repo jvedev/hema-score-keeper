@@ -1,8 +1,8 @@
-import { clockFace, textColorFor, type BlockPlacement, type CurrentBout, type DataNeed, type DisplayValues, type PhaseKind } from "@hema/display-domain";
+import { clockFace, textColorFor, type BlockPlacement, type CurrentBout, type DataNeed, type DisplayValues, type OverviewMatch, type PhaseKind } from "@hema/display-domain";
 import { escapeHtml } from "../../utils/escape-html.js";
 import { registerBlock, type Translate } from "./registry.js";
 
-/** The phase 1 blocks (spec 5.1), each in a `hall` and an `overlay` style. Importing this module registers them. */
+/** The built-in blocks (spec 5.1), each in a `hall` and an `overlay` style. Importing this module registers them. */
 
 const BOTH = ["hall", "overlay"] as const;
 const DEFAULT_COLORS = { leftColor: "#d62828", rightColor: "#2f7dfa" };
@@ -164,4 +164,43 @@ register("schedule", ["schedule"], (values, placement, t) => {
     .map((item) => `<li class="schedule-row"><span class="schedule-time">${escapeHtml(item.time ?? "")}</span><span class="schedule-label">${escapeHtml(item.label)}</span><span class="schedule-arena">${escapeHtml(item.arenaName)}</span></li>`)
     .join("");
   return wrap("schedule", placement, `<h2 class="schedule-title">${escapeHtml(t("display.schedule"))}</h2><ul class="schedule-list">${rows}</ul>`);
+});
+
+function signed(value: number): string {
+  return value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0";
+}
+
+function overviewMatchHtml(match: OverviewMatch, t: Translate): string {
+  const side = (s: Side) => {
+    const fighter = s === "left" ? match.fighterLeft : match.fighterRight;
+    return `<span class="overview-fighter overview-${s}${match.winner === s ? " overview-winner" : ""}">${escapeHtml(fighter ?? "–")}</span>`;
+  };
+  const middle = match.score ? `${match.score.left} – ${match.score.right}` : t("display.vs");
+  return `<li class="overview-match${match.running ? " overview-running" : ""}">${side("left")}<span class="overview-score">${escapeHtml(middle)}</span>${side("right")}</li>`;
+}
+
+/** The pool's standings, or the matches of the elimination rounds around the ring's match. */
+register("overview", ["overview"], (values, placement, t) => {
+  const overview = values.overview;
+  if (!overview) return "";
+  const title = `<h2 class="overview-title">${escapeHtml(overview.title)}</h2>`;
+  if (overview.type === "MATCHES") {
+    const groups = overview.groups
+      .map((group) => {
+        const key = PHASE_KEYS[group.phaseKind];
+        return `<section class="overview-group"><h3 class="overview-round">${escapeHtml(key ? t(key) : group.label)}</h3><ul class="overview-matches">${group.matches.map((match) => overviewMatchHtml(match, t)).join("")}</ul></section>`;
+      })
+      .join("");
+    return wrap("overview", placement, title + groups);
+  }
+  const columns = ["wins", "ties", "losses", "net", "points"] as const;
+  const head = `<tr><th></th><th></th>${columns.map((column) => `<th>${escapeHtml(t(`display.standings.${column}`))}</th>`).join("")}</tr>`;
+  const rows = overview.rows
+    .map(
+      (row) =>
+        `<tr><td class="overview-rank">${row.rank}</td><td class="overview-name">${escapeHtml(row.name)}</td><td>${row.wins}</td><td>${row.ties}</td><td>${row.losses}</td><td>${signed(row.netPoints)}</td><td class="overview-points">${row.matchPoints}</td></tr>`,
+    )
+    .join("");
+  // A large pool gets smaller rows, so it still fits.
+  return wrap("overview", placement, `${title}<table class="overview-table${overview.rows.length > 9 ? " overview-long" : ""}"><thead>${head}</thead><tbody>${rows}</tbody></table>`);
 });

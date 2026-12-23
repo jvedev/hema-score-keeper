@@ -8,6 +8,7 @@ import { requireUser } from "../bouts/bout-routes.js";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { requireEventAdmin } from "../events/access.js";
 import { ensureObject, HttpError, requireString } from "../http.js";
+import { closeScreenSockets } from "./display-sockets.js";
 import {
   defaultRules,
   listDisplays,
@@ -125,6 +126,7 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
       await requireEventWritable(trx, screen.eventId);
       await trx.deleteFrom("DisplayScreen").where("id", "=", screen.id).execute();
     });
+    closeScreenSockets(screenId);
     reply.code(204).send();
   });
 
@@ -132,13 +134,15 @@ export function registerDisplayRoutes(app: FastifyInstance, database: Kysely<Bac
   app.post("/api/v1/display-screens/:id/rotate-token", async (request) => {
     const user = await requireUser(request, database);
     const screenId = requirePathParam(request, "id");
-    return database.transaction().execute(async (trx) => {
+    const rotated = await database.transaction().execute(async (trx) => {
       const screen = await getScreen(trx, screenId);
       await requireEventAdmin(trx, screen.eventId, user);
       await requireEventWritable(trx, screen.eventId);
       await trx.updateTable("DisplayScreen").set({ token: newScreenToken(), lastSeenAt: null }).where("id", "=", screen.id).execute();
       return screenJson(trx, await getScreen(trx, screen.id));
     });
+    closeScreenSockets(screenId);
+    return rotated;
   });
 
   app.post("/api/v1/events/:id/logos", async (request, reply) => {

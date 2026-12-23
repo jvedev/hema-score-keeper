@@ -10,6 +10,7 @@ const values: DisplayValues = {
   onCall: [{ label: "1", fighterLeft: "Anna", fighterRight: "Bram" }],
   lastResult: null,
   schedule: [],
+  overview: null,
 };
 
 const full: ViewLayout = {

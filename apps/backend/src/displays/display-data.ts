@@ -19,6 +19,7 @@ import type { BackendDatabase, DbExecutor } from "../db.js";
 import { slotStartMinutes } from "../events/slot-times.js";
 import { displayOf, rulesOf, type RoundExchange } from "../live/bout-display.js";
 import { poolNameIn, poolNamesOf } from "../live/bout-pools.js";
+import { bracketPhaseKind, overviewOf } from "./display-overview.js";
 import { itemsOf, layoutOf, logoUrl, screenRules, seedTemplates, settingsOf, type ScreenRule } from "./display-store.js";
 
 type ScreenRow = Selectable<BackendDatabase["DisplayScreen"]>;
@@ -138,8 +139,7 @@ async function phaseOf(db: DbExecutor, bout: LiveBoutRow): Promise<{ phaseKind: 
     .where("Round.stageId", "=", match.stageId)
     .where((eb) => eb.or([eb("Match.bracketKind", "is", null), eb("Match.bracketKind", "=", "MAIN")]))
     .executeTakeFirst();
-  const fromEnd = (last?.last ?? match.bracketRound) - match.bracketRound;
-  const phaseKind: PhaseKind = fromEnd === 0 ? "FINAL" : fromEnd === 1 ? "SEMI_FINAL" : fromEnd === 2 ? "QUARTER_FINAL" : "BRACKET";
+  const phaseKind = bracketPhaseKind((last?.last ?? match.bracketRound) - match.bracketRound);
   return { phaseKind, phaseLabel: `${match.stageName ?? match.stageType} · ${match.bracketRound + 1}` };
 }
 
@@ -194,8 +194,32 @@ function viewData(row: ViewRow): DisplayViewData {
   return { id: row.id, name: row.name, layout: layoutOf(row) };
 }
 
+/** What somebody put on the screen by hand. */
+export interface ActiveOverride {
+  viewId: string;
+  at: string;
+  byUserId: string | null;
+}
+
+/**
+ * The manual choice that still counts. On a hall screen a match always wins: the start of one ends the choice for
+ * good. On an overlay it stays until somebody changes it (display-screens spec 5.1).
+ */
+async function activeOverride(db: DbExecutor, screen: ScreenRow, arena: ArenaBouts): Promise<ActiveOverride | null> {
+  if (screen.overrideViewId === null || screen.overrideAt === null) return null;
+  const since = Date.parse(screen.overrideAt);
+  const ended =
+    screen.kind === "HALL" && screen.arenaId !== null && (currentBoutOf(arena.bouts) !== null || arena.bouts.some((bout) => bout.startedAt !== null && startedAtOf(bout) >= since));
+  if (!ended) return { viewId: screen.overrideViewId, at: screen.overrideAt, byUserId: screen.overrideByUserId };
+  await db.updateTable("DisplayScreen").set(AUTOMATIC).where("id", "=", screen.id).execute();
+  return null;
+}
+
+/** Back to the state rules. */
+export const AUTOMATIC = { overrideViewId: null, overrideAt: null, overrideByUserId: null } as const;
+
 /** Rule content as stored ids; a rule whose view or collection is gone falls back to the default for its state. */
-async function resolveContent(db: DbExecutor, screen: ScreenRow, rules: Record<string, ScreenRule>, state: RingState): Promise<{ content: DisplayContent; ready: ViewRow[] }> {
+async function resolveContent(db: DbExecutor, screen: ScreenRow, rules: Record<string, ScreenRule>, state: RingState, overrideViewId: string | null): Promise<{ content: DisplayContent; ready: ViewRow[] }> {
   const templates = await seedTemplates(db, screen.eventId);
   const views = new Map((await db.selectFrom("DisplayView").selectAll().where("eventId", "=", screen.eventId).execute()).map((row) => [row.id, row] as const));
   const collections = new Map((await db.selectFrom("DisplayCollection").selectAll().where("eventId", "=", screen.eventId).execute()).map((row) => [row.id, row] as const));
@@ -218,7 +242,9 @@ async function resolveContent(db: DbExecutor, screen: ScreenRow, rules: Record<s
     const rule = ruleFor(forState);
     if (exists(rule)) for (const row of viewsOf(rule)) ready.set(row.id, row);
   }
-  const rule = ruleFor(state);
+  const chosen = overrideViewId === null ? undefined : views.get(overrideViewId);
+  if (chosen) ready.set(chosen.id, chosen);
+  const rule: ScreenRule = chosen ? { type: "VIEW", id: chosen.id } : ruleFor(state);
   let content: DisplayContent;
   if (rule.type === "COLLECTION" && collections.has(rule.id)) {
     const items = itemsOf(collections.get(rule.id)!).flatMap((item) => {
@@ -233,15 +259,27 @@ async function resolveContent(db: DbExecutor, screen: ScreenRow, rules: Record<s
   return { content, ready: [...ready.values()] };
 }
 
+/** Which view a screen shows now and why, without the values. */
+export async function screenContent(db: DbExecutor, screen: ScreenRow, now: Date) {
+  const bouts = await arenaBouts(db, screen.eventId, screen.arenaId);
+  // A free screen (no arena) follows the whole Event, but never shows a bout of one ring as "current".
+  const state: RingState = screen.arenaId ? ringStateOf(bouts, now) : bouts.bouts.some((bout) => bout.status === "PENDING") ? "BETWEEN" : "IDLE";
+  const override = await activeOverride(db, screen, bouts);
+  const rules = (await screenRules(db, [screen.id])).get(screen.id) ?? {};
+  const { content, ready } = await resolveContent(db, screen, rules, state, override?.viewId ?? null);
+  return { bouts, current: screen.arenaId ? currentBoutOf(bouts.bouts) : null, state, override, content, ready };
+}
+
+/** The match the overview is about: the one being fought, else the next one, else the last one fought. */
+function overviewBout(arena: ArenaBouts): LiveBoutRow | null {
+  return currentBoutOf(arena.bouts) ?? pendingInOrder(arena)[0] ?? lastFinishedOf(arena.bouts);
+}
+
 /** What a screen shows now. */
 export async function displayData(db: DbExecutor, screen: ScreenRow, now: Date): Promise<DisplayData> {
   const event = await db.selectFrom("Event").select("eventName").where("id", "=", screen.eventId).executeTakeFirstOrThrow();
   const arena = screen.arenaId ? await db.selectFrom("Arena").select(["name", "leftColor", "rightColor"]).where("id", "=", screen.arenaId).executeTakeFirst() : undefined;
-  const bouts = await arenaBouts(db, screen.eventId, screen.arenaId);
-  // A free screen (no arena) follows the whole Event, but never shows a bout of one ring as "current".
-  const state = screen.arenaId ? ringStateOf(bouts, now) : bouts.bouts.some((bout) => bout.status === "PENDING") ? "BETWEEN" : "IDLE";
-  const rules = (await screenRules(db, [screen.id])).get(screen.id) ?? {};
-  const { content, ready } = await resolveContent(db, screen, rules, state);
+  const { bouts, state, content, ready } = await screenContent(db, screen, now);
   const needs = needsOf(ready.flatMap((row) => blocksOf(layoutOf(row))));
 
   const values: DisplayValues = {
@@ -251,6 +289,7 @@ export async function displayData(db: DbExecutor, screen: ScreenRow, now: Date):
     onCall: [],
     lastResult: null,
     schedule: null,
+    overview: null,
   };
   if (needs.has("event")) {
     const logos = await db.selectFrom("EventLogo").select("id").where("eventId", "=", screen.eventId).orderBy("createdAt").execute();
@@ -278,6 +317,10 @@ export async function displayData(db: DbExecutor, screen: ScreenRow, now: Date):
     }
   }
   if (needs.has("onCall")) values.onCall = pendingInOrder(bouts).slice(0, ON_CALL_COUNT).map(names);
+  if (needs.has("overview")) {
+    const bout = overviewBout(bouts);
+    if (bout) values.overview = await overviewOf(db, bout);
+  }
   if (needs.has("schedule")) values.schedule = await displayProviders.schedule(db, screen.eventId);
 
   return {

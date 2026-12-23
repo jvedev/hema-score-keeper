@@ -41,6 +41,7 @@ export function sampleData(state: RingState = "BETWEEN", patch: Partial<DisplayD
       onCall: [{ label: "2", fighterLeft: "Carla", fighterRight: "Dirk" }],
       lastResult: null,
       schedule: null,
+      overview: null,
     },
     ...patch,
   };

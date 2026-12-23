@@ -1,5 +1,5 @@
 import type { DisplayContent, DisplayValues, ScreenKind, ViewLayout } from "@hema/display-domain";
-import { DisplayClient, LOST_AFTER_MS, type ClientSnapshot } from "./display-client";
+import { DisplayClient, LOST_AFTER_MS, openDisplaySocket, type ClientSnapshot } from "./display-client";
 
 /**
  * The screen itself: what to show for the latest data (pure, testable in Node) and the page that shows it. Kept free
@@ -96,7 +96,7 @@ export class DisplayScreen {
 
   constructor(baseUrl: string, token: string, t: Translate) {
     this.#t = t;
-    this.#client = new DisplayClient({ baseUrl, token, onChange: () => this.render() });
+    this.#client = new DisplayClient({ baseUrl, token, onChange: () => this.render(), openSocket: (onData) => openDisplaySocket(baseUrl, token, onData) });
     this.#canvas = document.createElement("div");
     this.#canvas.className = "display-canvas";
     this.#view = document.createElement("display-view") as DisplayViewElement;

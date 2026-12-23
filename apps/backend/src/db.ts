@@ -716,6 +716,10 @@ interface DisplayScreenTable {
   settingsJson: Generated<string>;
   lastSeenAt: string | null;
   createdAt: string;
+  /** The view somebody put up by hand; null = automatic. */
+  overrideViewId: Generated<string | null>;
+  overrideAt: Generated<string | null>;
+  overrideByUserId: Generated<string | null>;
 }
 
 interface DisplayScreenRuleTable {

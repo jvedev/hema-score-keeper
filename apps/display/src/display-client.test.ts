@@ -1,6 +1,6 @@
 import type { DisplayData } from "@hema/display-domain";
 import { describe, expect, it } from "vitest";
-import { DisplayClient, INVALID_POLL_MS, LOST_AFTER_MS, POLL_MS, type PollTimers } from "./display-client";
+import { DisplayClient, INVALID_POLL_MS, LOST_AFTER_MS, POLL_MS, RECONNECT_MS, type PollTimers } from "./display-client";
 import { sampleData } from "./test-data";
 
 class FakeTimers implements PollTimers {
@@ -88,6 +88,59 @@ describe("DisplayClient", () => {
     await client.idle();
     expect(client.snapshot.invalid).toBe(false);
     expect(timers.active().map((interval) => interval.ms)).toEqual([POLL_MS]);
+  });
+
+  it("takes pushed data at once and ignores a poll that was already under way", async () => {
+    const before = sampleData("BETWEEN");
+    const after = sampleData("RUNNING");
+    let push: (data: DisplayData) => void = () => undefined;
+    let answer: (response: Response) => void = () => undefined;
+    let closed = false;
+    let opened = 0;
+    let now = 1000;
+    const timers = new FakeTimers();
+    const client = new DisplayClient({
+      baseUrl: "/api/v1",
+      token: "t",
+      timers,
+      now: () => now,
+      fetcher: (() => new Promise<Response>((resolve) => (answer = resolve))) as unknown as typeof fetch,
+      openSocket: (onData) => {
+        opened += 1;
+        closed = false;
+        push = onData;
+        return { isClosed: () => closed, close: () => (closed = true) };
+      },
+    });
+    const poll = async (data: DisplayData) => {
+      timers.active()[0]!.run();
+      answer(response(200, data));
+      await client.idle();
+    };
+    client.start();
+    answer(response(200, before));
+    await client.idle();
+    expect(opened).toBe(1);
+
+    timers.active()[0]!.run();
+    push(after);
+    expect(client.snapshot.data?.state).toBe("RUNNING");
+    answer(response(200, before));
+    await client.idle();
+    expect(client.snapshot.data?.state).toBe("RUNNING");
+    await poll(before);
+    expect(client.snapshot.data?.state).toBe("BETWEEN");
+    expect(opened).toBe(1);
+
+    // A lost socket comes back with the next poll, but not more often than every few seconds.
+    closed = true;
+    await poll(before);
+    expect(opened).toBe(1);
+    now += RECONNECT_MS;
+    await poll(before);
+    expect(opened).toBe(2);
+    client.stop();
+    expect(closed).toBe(true);
   });
 
   it("stop cancels polling", async () => {

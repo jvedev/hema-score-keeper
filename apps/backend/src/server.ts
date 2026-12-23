@@ -54,6 +54,8 @@ import { registerParticipantRoutes } from "./competitions/participant-routes.js"
 import { appDataDir } from "./app-root.js";
 import { registerDisplayDataRoutes } from "./displays/display-data-routes.js";
 import { registerDisplayRoutes } from "./displays/display-routes.js";
+import { registerDisplaySocket } from "./displays/display-sockets.js";
+import { registerScreenControlRoutes } from "./displays/screen-control-routes.js";
 import { LogoFiles } from "./displays/logo-files.js";
 import { withInviteCodeForAdmins } from "./competitions/signup-routes.js";
 import { requireEventTournamentAdmin } from "./tournaments/access.js";
@@ -361,6 +363,8 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
   registerDisplayDataRoutes(app, database);
+  registerDisplaySocket(app, database);
+  registerScreenControlRoutes(app, database);
 registerWebSocket(app, database);
 
   app.post("/api/v1/auth/enrollment-tokens", async (request) => {

@@ -416,3 +416,100 @@
   margin: 0;
   color: var(--hema-muted, #8a97a1);
 }
+
+/* --- overview: pool standings or elimination matches ---------------------------------------------------------- */
+
+.blk-overview {
+  width: 100%;
+  max-width: 150cqh;
+}
+.blk-overview.style-hall {
+  font-size: calc(3.8cqh * var(--k));
+}
+.blk-overview.style-overlay {
+  max-width: 110cqh;
+  padding: 2cqh 3cqh;
+}
+.overview-title {
+  margin: 0 0 0.5em;
+  font-family: var(--hema-font-score, "Big Shoulders Display", system-ui, sans-serif);
+  font-size: 1.2em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hema-brass, #d4af5e);
+  overflow-wrap: anywhere;
+}
+.overview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.overview-table.overview-long {
+  font-size: 0.8em;
+}
+.overview-table th {
+  padding: 0 0.4em 0.2em;
+  font-size: 0.7em;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--hema-muted, #8a97a1);
+}
+.overview-table td {
+  padding: 0.18em 0.4em;
+  border-top: 1px solid var(--hema-rule, #2a3640);
+  text-align: right;
+  white-space: nowrap;
+}
+.overview-table .overview-name {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.overview-rank {
+  color: var(--hema-muted, #8a97a1);
+}
+.overview-points {
+  font-weight: 700;
+}
+.overview-round {
+  margin: 0.6em 0 0.3em;
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--hema-muted, #8a97a1);
+}
+.overview-matches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.overview-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5em minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.25em 0.4em;
+  border-top: 1px solid var(--hema-rule, #2a3640);
+}
+.overview-running {
+  background: rgb(212 175 94 / 0.18);
+}
+.overview-fighter {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-left {
+  text-align: right;
+}
+.overview-winner {
+  font-weight: 700;
+  color: var(--hema-brass, #d4af5e);
+}
+.overview-score {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

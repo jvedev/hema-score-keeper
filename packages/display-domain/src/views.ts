@@ -25,7 +25,7 @@ const ALL_REGIONS: readonly RegionName[] = REGIONS.FULL;
 /** An open list: a stored view may name a block this build does not know; it is then left out. */
 export type BlockId = string;
 
-export const PHASE1_BLOCKS: readonly BlockId[] = [
+export const BLOCKS: readonly BlockId[] = [
   "banner",
   "nameplate-left",
   "nameplate-right",
@@ -36,6 +36,7 @@ export const PHASE1_BLOCKS: readonly BlockId[] = [
   "on-call",
   "result",
   "schedule",
+  "overview",
 ];
 
 /** Blocks that show live video; refused on hall screens (network load). */

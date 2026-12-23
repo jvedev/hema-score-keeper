@@ -103,3 +103,7 @@
 .kind-overlay {
   background: transparent;
 }
+/* No line across the camera image. */
+.type-full.kind-overlay .region-top {
+  border-bottom: 0;
+}

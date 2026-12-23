@@ -1,5 +1,5 @@
 import type { BoutDisplay } from "@hema/competition-domain";
-import { PHASE1_BLOCKS, type BlockPlacement, type DisplayValues } from "@hema/display-domain";
+import { BLOCKS, type BlockPlacement, type DisplayValues } from "@hema/display-domain";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLocale, t } from "../../i18n/i18n.js";
 import "./blocks.js";
@@ -35,6 +35,7 @@ function values(patch: Partial<DisplayValues> = {}, current: Partial<NonNullable
     onCall: [{ label: "Bout 4", fighterLeft: "Carla", fighterRight: "Dirk" }],
     lastResult: { fighterLeft: "Anna", fighterRight: "Bram", score: { left: 5, right: 2 } },
     schedule: [{ time: "09:00", label: "Longsword · Pools", arenaName: "Ring 1" }],
+    overview: null,
     ...patch,
   };
 }
@@ -50,12 +51,41 @@ function rendered(html: string): HTMLElement {
 describe("display blocks", () => {
   beforeEach(() => setLocale("en"));
 
-  it("every phase 1 block is registered with both styles", () => {
-    for (const id of PHASE1_BLOCKS) {
+  it("every built-in block is registered with both styles", () => {
+    for (const id of BLOCKS) {
       const block = blockFor(id);
       expect(block, id).toBeDefined();
       expect(block!.styles).toEqual(expect.arrayContaining(["hall", "overlay"]));
     }
+  });
+
+  it("overview shows the pool's standings, or the elimination matches with the winner and the running one", () => {
+    expect(renderPlacement(hall("overview"), values(), translate)).toBe("");
+    const standings = rendered(
+      renderPlacement(hall("overview"), values({ overview: { type: "STANDINGS", title: "Sabre · Pool <A>", rows: [{ rank: 1, name: "Anna", wins: 2, ties: 0, losses: 1, netPoints: -3, matchPoints: 6 }] } }), translate),
+    );
+    expect(standings.querySelector("h2")!.textContent).toBe("Sabre · Pool <A>");
+    expect([...standings.querySelectorAll("tbody td")].map((cell) => cell.textContent)).toEqual(["1", "Anna", "2", "0", "1", "−3", "6"]);
+    const matches = rendered(
+      renderPlacement(
+        { block: "overview", style: "overlay" },
+        values({
+          overview: {
+            type: "MATCHES",
+            title: "Sabre · Bracket",
+            groups: [
+              { phaseKind: "SEMI_FINAL", label: "x", matches: [{ fighterLeft: "Anna", fighterRight: "Bram", score: { left: 5, right: 2 }, winner: "left", running: false }, { fighterLeft: "Carla", fighterRight: "Dirk", score: null, winner: null, running: true }] },
+              { phaseKind: "FINAL", label: "y", matches: [{ fighterLeft: "Anna", fighterRight: null, score: null, winner: null, running: false }] },
+            ],
+          },
+        }),
+        translate,
+      ),
+    );
+    expect([...matches.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual(["Semi-final", "Final"]);
+    expect(matches.querySelector(".overview-winner")!.textContent).toBe("Anna");
+    expect(matches.querySelector(".overview-running")!.textContent).toBe("CarlavsDirk");
+    expect(matches.querySelectorAll(".overview-match")[2]!.textContent).toBe("Annavs–");
   });
 
   it("renders nothing for an unregistered block", () => {

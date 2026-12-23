@@ -49,6 +49,11 @@ export const DEFAULTS: DefaultTemplates = {
       kind: "HALL",
       layout: { version: VIEW_VERSION, type: "FULL", regions: { top: [hall("banner", "L")], centre: [hall("schedule")] } },
     },
+    overview: {
+      name: "Overview",
+      kind: "HALL",
+      layout: { version: VIEW_VERSION, type: "FULL", regions: { top: [hall("banner")], centre: [hall("overview")], bottom: [hall("on-call")] } },
+    },
     "live-bars": {
       name: "Live bars",
       kind: "OVERLAY",
@@ -65,6 +70,20 @@ export const DEFAULTS: DefaultTemplates = {
       name: "Result bar",
       kind: "OVERLAY",
       layout: { version: VIEW_VERSION, type: "BARS", regions: { top: [overlay("banner")], bottom: [overlay("result")] } },
+    },
+    "overlay-overview": {
+      name: "Overlay overview",
+      kind: "OVERLAY",
+      layout: {
+        version: VIEW_VERSION,
+        type: "FULL",
+        regions: { top: [overlay("banner"), overlay("phase"), overlay("clock")], centre: [overlay("overview")] },
+      },
+    },
+    "overlay-next": {
+      name: "Next match and overview",
+      kind: "OVERLAY",
+      layout: { version: VIEW_VERSION, type: "FULL", regions: { top: [overlay("banner")], centre: [overlay("overview")], bottom: [overlay("on-call")] } },
     },
     "banner-only": {
       name: "Banner only",
@@ -86,11 +105,15 @@ export const DEFAULTS: DefaultTemplates = {
     },
     OVERLAY: {
       RUNNING: view("live-bars"),
-      // Overview views for timeouts and between matches arrive in phases 2–3.
-      TIMEOUT: view("live-bars"),
+      TIMEOUT: view("overlay-overview"),
       ENDED: view("result-bar"),
-      BETWEEN: view("live-bars"),
+      BETWEEN: view("overlay-next"),
       IDLE: view("banner-only"),
     },
   },
 };
+
+/** The template behind the director's "Live" button; hall screens go back to automatic instead. */
+export const LIVE_VIEW_KEY = "live-bars";
+/** The template behind the "Overview" button, per kind of screen. */
+export const OVERVIEW_VIEW_KEYS: Record<ScreenKind, string> = { HALL: "overview", OVERLAY: "overlay-overview" };
