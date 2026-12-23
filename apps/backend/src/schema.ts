@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -68,6 +68,8 @@ export const BACKEND_TABLES = [
   "DisplayScreen",
   "DisplayScreenRule",
   "EventDayChange",
+  "EventMessage",
+  "EventMessageRecipient",
 ] as const;
 
 export type BackendTableName = (typeof BACKEND_TABLES)[number];
@@ -867,6 +869,42 @@ CREATE TABLE "EventDayChange" (
 );
 CREATE INDEX "EventDayChange_eventId_at_idx" ON "EventDayChange" ("eventId", "at");
 CREATE INDEX "EventDayChange_matchId_idx" ON "EventDayChange" ("matchId");
+
+-- Messages on the day (plan 2026-12-23 phase 8): written ones (MESSAGE, QUESTION), requests to confirm a duty and
+-- automatic notices. A notice and a duty request hold parameters; their text is made in the reader's language.
+CREATE TABLE "EventMessage" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('MESSAGE', 'QUESTION', 'DUTY_REQUEST', 'NOTICE')),
+  "notice" TEXT,
+  "body" TEXT,
+  "paramsJson" TEXT,
+  -- An automatic notice is sent once per key.
+  "dedupeKey" TEXT,
+  "audienceType" TEXT,
+  "audienceId" TEXT,
+  "audienceName" TEXT,
+  "scheduledAssignmentId" TEXT REFERENCES "ScheduledAssignment" ("id") ON DELETE CASCADE,
+  "byUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "createdAt" TEXT NOT NULL
+);
+CREATE UNIQUE INDEX "EventMessage_eventId_dedupeKey_key" ON "EventMessage" ("eventId", "dedupeKey") WHERE "dedupeKey" IS NOT NULL;
+CREATE INDEX "EventMessage_eventId_createdAt_idx" ON "EventMessage" ("eventId", "createdAt");
+CREATE INDEX "EventMessage_scheduledAssignmentId_idx" ON "EventMessage" ("scheduledAssignmentId");
+
+-- Who a message is for. Not unique per person: linking a placeholder to an account may bring two together.
+CREATE TABLE "EventMessageRecipient" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "messageId" TEXT NOT NULL REFERENCES "EventMessage" ("id") ON DELETE CASCADE,
+  "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE,
+  "seenAt" TEXT,
+  "answer" TEXT CHECK ("answer" IN ('YES', 'NO')),
+  "answeredAt" TEXT,
+  -- Somebody else when the coordinator recorded it for a person without a phone at hand.
+  "answeredByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL
+);
+CREATE INDEX "EventMessageRecipient_messageId_idx" ON "EventMessageRecipient" ("messageId");
+CREATE INDEX "EventMessageRecipient_userId_idx" ON "EventMessageRecipient" ("userId");
 `;
 
 /** The database holds data from another schema than this backend's baseline; it must be recreated. */

@@ -71,7 +71,7 @@ describe("baseline schema on a fresh database", () => {
 
   it("stamps the schema version", () => {
     expect(native.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(14);
+    expect(SCHEMA_VERSION).toBe(15);
   });
 
   it("has check-in, door switches, weapons and one check per tile", () => {

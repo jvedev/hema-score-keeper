@@ -8,6 +8,10 @@ import { registerParticipantLinkRoutes } from "./events/participant-links.js";
 import { registerEventDayRoutes } from "./events/event-day-routes.js";
 import { registerDayOverviewRoutes } from "./events/day-overview-routes.js";
 import { registerMatchControlRoutes } from "./events/match-control-routes.js";
+import { registerVolunteerRoutes } from "./events/volunteer-routes.js";
+import { registerMessageRoutes } from "./events/message-routes.js";
+import { startDayNotifier } from "./events/day-notifier.js";
+import { registerUserSocket } from "./events/user-sockets.js";
 import Fastify from "fastify";
 import type { Insertable, Kysely, Updateable } from "kysely";
 import { PROTECTION_CHECK_MODES, type ApiRulesetDefinition, type ProtectionCheckMode, type ScheduleRole, type StageOfficialRole, type StageType } from "./api-types.js";
@@ -350,6 +354,9 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerEventDayRoutes(app, database);
   registerDayOverviewRoutes(app, database);
   registerMatchControlRoutes(app, database);
+  registerVolunteerRoutes(app, database);
+  registerMessageRoutes(app, database);
+  registerUserSocket(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
@@ -2700,7 +2707,11 @@ async function start(): Promise<void> {
   const port = Number(process.env.PORT ?? 3001);
   if (process.env.NODE_ENV !== "test") {
     const stopPush = startPushWorker(db);
-    app.addHook("onClose", async () => stopPush());
+    const stopNotices = startDayNotifier(db);
+    app.addHook("onClose", async () => {
+      stopPush();
+      stopNotices();
+    });
   }
   await app.listen({ port, host });
   console.log(`HEMA backend listening on http://${host}:${port}`);

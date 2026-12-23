@@ -322,6 +322,7 @@ export type EventDayChangeKind =
   | "MATCH_MOVED"
   | "POOL_MOVED"
   | "OFFICIAL_REPLACED"
+  | "OFFICIAL_ASSIGNED"
   | "NEXT_SLOT"
   | "SLOT_SHIFTED";
 
@@ -335,6 +336,36 @@ interface EventDayChangeTable {
   detailsJson: string | null;
   byUserId: string | null;
   at: string;
+}
+
+export type EventMessageKind = "MESSAGE" | "QUESTION" | "DUTY_REQUEST" | "NOTICE";
+export type EventNoticeKind = "PHASE_SOON" | "DUTY_SOON" | "MATCH_NEXT" | "START_MOVED" | "SLOT_SHIFTED" | "DUTY_RELEASED" | "DUTY_REFUSED";
+export type MessageAnswer = "YES" | "NO";
+
+interface EventMessageTable {
+  id: string;
+  eventId: string;
+  kind: EventMessageKind;
+  notice: EventNoticeKind | null;
+  body: string | null;
+  paramsJson: string | null;
+  dedupeKey: string | null;
+  audienceType: string | null;
+  audienceId: string | null;
+  audienceName: string | null;
+  scheduledAssignmentId: string | null;
+  byUserId: string | null;
+  createdAt: string;
+}
+
+interface EventMessageRecipientTable {
+  id: string;
+  messageId: string;
+  userId: string;
+  seenAt: string | null;
+  answer: MessageAnswer | null;
+  answeredAt: string | null;
+  answeredByUserId: string | null;
 }
 
 interface ScheduledMatchTable {
@@ -630,7 +661,10 @@ export type NotificationKind =
   | "BOUT_UPDATE"
   | "SIGNUP_APPROVED"
   | "SIGNUP_DECLINED"
-  | "BOARD_POST";
+  | "BOARD_POST"
+  | "EVENT_MESSAGE"
+  | "DUTY_REQUEST"
+  | "EVENT_NOTICE";
 
 interface NotificationJobTable {
   id: string;
@@ -712,6 +746,8 @@ export interface BackendDatabase {
   EventRole: EventRoleTable;
   EventSkillAssessment: EventSkillAssessmentTable;
   EventDayChange: EventDayChangeTable;
+  EventMessage: EventMessageTable;
+  EventMessageRecipient: EventMessageRecipientTable;
   ParticipantCheck: ParticipantCheckTable;
   Entry: EntryTable;
   Arena: ArenaTable;

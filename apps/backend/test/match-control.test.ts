@@ -364,11 +364,11 @@ describe("match control", () => {
     it("replaces an official with a volunteer who is free, also while the phase runs", async () => {
       await fight("p1", 1, 0);
       expect((await ok("GET", "/day/arenas/ring-1", people.anna)).phases[0].officials).toBeNull();
-      expect((await ok("GET", "/day/arenas/ring-1", coordinator)).phases[0].officials).toEqual([{ id: "duty", role: "JUDGE", userId: "judge", name: "Judge" }]);
+      expect((await ok("GET", "/day/arenas/ring-1", coordinator)).phases[0].officials).toMatchObject([{ id: "duty", role: "JUDGE", userId: "judge", name: "Judge" }]);
       expect((await inject("GET", "/day/duties/duty/candidates", referee)).statusCode).toBe(403);
-      expect((await ok("GET", "/day/duties/duty/candidates", coordinator)).candidates).toEqual([{ userId: "spare", name: "Spare", checkedIn: false, prefers: false }]);
+      expect((await ok("GET", "/day/duties/duty/candidates", coordinator)).candidates).toEqual([{ userId: "spare", name: "Spare", checkedIn: false, prefers: false, duties: 0 }]);
       await refused("/day/duties/duty/replace", coordinator, { userId: "anna" }, 409, "NOT_AVAILABLE");
-      expect(await ok("POST", "/day/duties/duty/replace", coordinator, { userId: "spare" })).toEqual({ id: "duty", role: "JUDGE", userId: "spare", name: "Spare" });
+      expect(await ok("POST", "/day/duties/duty/replace", coordinator, { userId: "spare" })).toMatchObject({ id: "duty", role: "JUDGE", userId: "spare", name: "Spare" });
       expect((await ok("GET", "/day/arenas/ring-1", admin)).phases[0].officials[0].name).toBe("Spare");
     });
   });

@@ -17015,7 +17015,8 @@
                           "userId",
                           "name",
                           "checkedIn",
-                          "prefers"
+                          "prefers",
+                          "duties"
                         ],
                         "properties": {
                           "userId": {
@@ -17029,6 +17030,10 @@
                           },
                           "prefers": {
                             "type": "boolean"
+                          },
+                          "duties": {
+                            "type": "integer",
+                            "description": "Their duties in this Event so far."
                           }
                         }
                       }
@@ -17088,7 +17093,7 @@
           "Events"
         ],
         "summary": "Replace an official",
-        "description": "Also while the phase runs. Event admins and the volunteer coordinator.",
+        "description": "Also while the phase runs. The new person is asked to confirm, or has agreed in person (`agreed`). Event admins and the volunteer coordinator.",
         "security": [
           {
             "bearerAuth": []
@@ -17128,6 +17133,9 @@
                   "reason": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "agreed": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -17186,7 +17194,7 @@
             }
           },
           "409": {
-            "description": "NOT_AVAILABLE or EVENT_READ_ONLY.",
+            "description": "NOT_AVAILABLE, PHASE_DONE or EVENT_READ_ONLY.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17381,6 +17389,1331 @@
           },
           "409": {
             "description": "WITHDRAWAL_APPLIED or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/volunteers": {
+      "get": {
+        "operationId": "getDayVolunteers",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Confirmations of the officials",
+        "description": "The phases that are not done, with who confirmed, who is missing and a replacement proposal. Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayVolunteers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/phases/{phaseId}/ask": {
+      "post": {
+        "operationId": "askPhaseOfficials",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Ask a phase's officials",
+        "description": "Asks everybody of the phase who was not asked yet. Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asked"
+                  ],
+                  "properties": {
+                    "asked": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHASE_DONE or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/phases/{phaseId}/candidates": {
+      "get": {
+        "operationId": "listPhaseCandidates",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Volunteers free for a phase",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "JUDGE",
+                "JURY",
+                "TABLE",
+                "FACILITATOR"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "candidates"
+                  ],
+                  "properties": {
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "userId",
+                          "name",
+                          "checkedIn",
+                          "prefers",
+                          "duties"
+                        ],
+                        "properties": {
+                          "userId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "checkedIn": {
+                            "type": "boolean"
+                          },
+                          "prefers": {
+                            "type": "boolean"
+                          },
+                          "duties": {
+                            "type": "integer",
+                            "description": "Their duties in this Event so far."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/phases/{phaseId}/duties": {
+      "post": {
+        "operationId": "assignDayOfficial",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Put a volunteer on a phase",
+        "description": "They are asked to confirm, or have agreed in person (`agreed`). Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "userId",
+                  "role"
+                ],
+                "properties": {
+                  "userId": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "JUDGE",
+                      "JURY",
+                      "TABLE",
+                      "FACILITATOR"
+                    ]
+                  },
+                  "agreed": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayOfficial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_AVAILABLE, PHASE_DONE or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/duties/{dutyId}/ask": {
+      "post": {
+        "operationId": "askOfficial",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Ask one official, also again",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dutyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayOfficial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHASE_DONE or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/duties/{dutyId}/answer": {
+      "post": {
+        "operationId": "recordOfficialAnswer",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Record an answer given in person",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dutyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "YES",
+                      "NO"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayOfficial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHASE_DONE or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/audiences": {
+      "get": {
+        "operationId": "listMessageAudiences",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Who a message can go to",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "audiences"
+                  ],
+                  "properties": {
+                    "audiences": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MessageAudience"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/messages": {
+      "get": {
+        "operationId": "listSentMessages",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Messages sent on the day",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "messages"
+                  ],
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SentMessage"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "sendEventMessage",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Send a message or a yes/no question",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "audience",
+                  "body"
+                ],
+                "properties": {
+                  "audience": {
+                    "type": "object",
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "EVERYONE",
+                          "VOLUNTEERS",
+                          "ROLE",
+                          "ARENA",
+                          "TOURNAMENT",
+                          "PERSON"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "question": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessageDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason BODY_REQUIRED without a text).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NO_RECIPIENTS, EVENT_DRAFT or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/messages/{messageId}": {
+      "get": {
+        "operationId": "getSentMessage",
+        "tags": [
+          "Events"
+        ],
+        "summary": "One message with everybody it went to",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessageDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/messages/{messageId}/recipients/{recipientId}/answer": {
+      "post": {
+        "operationId": "recordMessageAnswer",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Record an answer given in person to a question",
+        "description": "Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recipientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "YES",
+                      "NO"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentMessageDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/event-messages": {
+      "get": {
+        "operationId": "getInbox",
+        "tags": [
+          "Events"
+        ],
+        "summary": "My messages",
+        "description": "Of Events coming up or running, newest first, at most 100.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/event-messages/seen": {
+      "post": {
+        "operationId": "markMessagesSeen",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Mark messages as seen",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/event-messages/{id}/answer": {
+      "post": {
+        "operationId": "answerMessage",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Answer a question or duty request",
+        "description": "Can be changed until the phase is done.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "YES",
+                      "NO"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DUTY_CHANGED, PHASE_DONE or EVENT_READ_ONLY.",
             "content": {
               "application/json": {
                 "schema": {
@@ -24515,7 +25848,8 @@
                 "name",
                 "phase",
                 "running",
-                "next"
+                "next",
+                "officials"
               ],
               "properties": {
                 "id": {
@@ -24547,6 +25881,27 @@
                     "$ref": "#/components/schemas/DayMatch"
                   },
                   "description": "The next two matches not fought yet."
+                },
+                "officials": {
+                  "type": "object",
+                  "required": [
+                    "slot",
+                    "confirmed",
+                    "total"
+                  ],
+                  "properties": {
+                    "slot": {
+                      "type": "string"
+                    },
+                    "confirmed": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "nullable": true,
+                  "description": "Who confirmed for the first phase there that has not started; only for people who may replace them."
                 }
               }
             }
@@ -24899,7 +26254,8 @@
               "required": [
                 "id",
                 "role",
-                "phase"
+                "phase",
+                "confirmation"
               ],
               "properties": {
                 "id": {
@@ -24917,6 +26273,29 @@
                 },
                 "phase": {
                   "$ref": "#/components/schemas/DayPhase"
+                },
+                "confirmation": {
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "NOT_ASKED",
+                        "ASKED",
+                        "YES",
+                        "NO"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "description": "The inbox message to answer; null while not asked.",
+                      "nullable": true
+                    }
+                  }
                 }
               }
             }
@@ -25665,7 +27044,12 @@
           "id",
           "role",
           "userId",
-          "name"
+          "name",
+          "checkedIn",
+          "hasAccount",
+          "confirmation",
+          "problem",
+          "proposal"
         ],
         "properties": {
           "id": {
@@ -25685,6 +27069,78 @@
           },
           "name": {
             "type": "string"
+          },
+          "checkedIn": {
+            "type": "boolean"
+          },
+          "hasAccount": {
+            "type": "boolean",
+            "description": "Without an account they can only be asked in person."
+          },
+          "confirmation": {
+            "type": "object",
+            "required": [
+              "state",
+              "openMinutes",
+              "seen",
+              "answeredTime",
+              "recordedBy"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "NOT_ASKED",
+                  "ASKED",
+                  "YES",
+                  "NO"
+                ]
+              },
+              "openMinutes": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Minutes since they were asked, while there is no answer."
+              },
+              "seen": {
+                "type": "boolean"
+              },
+              "answeredTime": {
+                "type": "string",
+                "description": "HH:MM",
+                "nullable": true
+              },
+              "recordedBy": {
+                "type": "string",
+                "description": "Who recorded the answer for them.",
+                "nullable": true
+              }
+            }
+          },
+          "problem": {
+            "type": "string",
+            "enum": [
+              "DECLINED",
+              "NOT_HERE"
+            ],
+            "nullable": true,
+            "description": "Said no, or not checked in while the phase starts soon or runs."
+          },
+          "proposal": {
+            "type": "object",
+            "required": [
+              "userId",
+              "name"
+            ],
+            "properties": {
+              "userId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "nullable": true,
+            "description": "Who could take over, when there is a problem."
           }
         }
       },
@@ -25846,6 +27302,323 @@
             "description": "Rounds a match has by the tournament's rules."
           }
         }
+      },
+      "DayVolunteers": {
+        "type": "object",
+        "required": [
+          "now",
+          "phases"
+        ],
+        "properties": {
+          "now": {
+            "type": "string"
+          },
+          "phases": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/DayPhase"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "officials"
+                  ],
+                  "properties": {
+                    "officials": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DayOfficial"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "InboxMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "eventId",
+          "eventName",
+          "kind",
+          "notice",
+          "title",
+          "body",
+          "at",
+          "time",
+          "seen",
+          "answer",
+          "canAnswer",
+          "recordedBy",
+          "arenaId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The person's own copy of the message."
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "MESSAGE",
+              "QUESTION",
+              "DUTY_REQUEST",
+              "NOTICE"
+            ]
+          },
+          "notice": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PHASE_SOON",
+              "DUTY_SOON",
+              "MATCH_NEXT",
+              "START_MOVED",
+              "SLOT_SHIFTED",
+              "DUTY_RELEASED",
+              "DUTY_REFUSED"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "In the person's language."
+          },
+          "body": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "seen": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NO"
+            ],
+            "nullable": true
+          },
+          "canAnswer": {
+            "type": "boolean"
+          },
+          "recordedBy": {
+            "type": "string",
+            "description": "Who answered for them, when somebody else recorded it.",
+            "nullable": true
+          },
+          "arenaId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Inbox": {
+        "type": "object",
+        "required": [
+          "active",
+          "unseen",
+          "messages"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "The person has an Event coming up or running."
+          },
+          "unseen": {
+            "type": "integer"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxMessage"
+            }
+          }
+        }
+      },
+      "MessageAudience": {
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "EVERYONE",
+              "VOLUNTEERS",
+              "ROLE",
+              "ARENA",
+              "TOURNAMENT",
+              "PERSON"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The role, arena, tournament or person.",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "SentMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "body",
+          "audience",
+          "byName",
+          "at",
+          "time",
+          "total",
+          "seen",
+          "yes",
+          "no"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "object",
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "EVERYONE",
+                  "VOLUNTEERS",
+                  "ROLE",
+                  "ARENA",
+                  "TOURNAMENT",
+                  "PERSON"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "seen": {
+            "type": "integer"
+          },
+          "yes": {
+            "type": "integer"
+          },
+          "no": {
+            "type": "integer"
+          }
+        }
+      },
+      "SentMessageDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SentMessage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "recipients"
+            ],
+            "properties": {
+              "recipients": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "hasAccount",
+                    "seen",
+                    "answer",
+                    "recordedBy"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "hasAccount": {
+                      "type": "boolean"
+                    },
+                    "seen": {
+                      "type": "boolean"
+                    },
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "YES",
+                        "NO"
+                      ],
+                      "nullable": true
+                    },
+                    "recordedBy": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

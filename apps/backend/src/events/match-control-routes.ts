@@ -1,13 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { requirePathParam, type AccessUser } from "../access-user.js";
-import type { ScheduleRole } from "../api-types.js";
 import { requireUser } from "../bouts/bout-routes.js";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { ensureObject, HttpError, requireString } from "../http.js";
 import { parseExchangeInput } from "../live/bout-routes.js";
 import { syncLiveTournaments } from "../live/live-sync.js";
 import { loadDeskRights, mayWithdraw, requireEventAdmin } from "./access.js";
+import { announceShift } from "./day-notifier.js";
 import { optionalReason, recordDayChange, requireReason } from "./day-changes.js";
 import { matchDetailView, type ApiDayMatchDetail } from "./day-overview-routes.js";
 import { loadDayModel, localTime } from "./day-overview.js";
@@ -15,8 +15,8 @@ import { requireEventWritable } from "./event-guards.js";
 import {
   correctMatch, disqualify, moveMatch, replaceFighter, requireControl, requireEventLive, resetMatch, undoDisqualification, type Actor,
 } from "./match-control.js";
-import { mayReplaceOfficials } from "./officials.js";
 import { slotStartMinutes } from "./slot-times.js";
+import { nudgeUsers } from "./user-sockets.js";
 import { undoWithdrawal, withdrawParticipant } from "./withdrawal.js";
 
 /** Changes made on the day from the event-day app (plan 2026-12-23 phase 7). Every match change answers with the match's detail. */
@@ -30,14 +30,6 @@ function wholeNumber(value: unknown, label: string, min: number, max: number): n
     throw new HttpError(400, `${label} must be a whole number from ${min} to ${max}.`);
   }
   return value;
-}
-
-export interface ApiOfficialCandidate {
-  userId: string;
-  name: string;
-  checkedIn: boolean;
-  /** Said to be available for this kind of duty. */
-  prefers: boolean;
 }
 
 export function registerMatchControlRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
@@ -126,7 +118,8 @@ export function registerMatchControlRoutes(app: FastifyInstance, database: Kysel
     const startIn = body.startInMinutes === null ? null : wholeNumber(body.startInMinutes, "startInMinutes", 0, MAX_START_IN);
     const reason = optionalReason(body);
     const now = app.now();
-    return database.transaction().execute(async (trx) => {
+    let told: string[] = [];
+    const result = await database.transaction().execute(async (trx) => {
       await requireEventLive(trx, eventId);
       const { schedule, slots, slot } = await slotOf(trx, eventId, requirePathParam(request, "slotId"));
       const current = slots.find((candidate) => candidate.id === schedule.currentTimeSlotId);
@@ -155,86 +148,11 @@ export function registerMatchControlRoutes(app: FastifyInstance, database: Kysel
         eventId, kind: "SLOT_SHIFTED", reason, byUserId: user.id, at: now.toISOString(),
         details: { slot: slot.label, oldShiftMinutes: slot.shiftMinutes, shiftMinutes },
       });
+      if (shiftMinutes !== slot.shiftMinutes) told = await announceShift(trx, await loadDayModel(trx, eventId, now), slot.order, user.id, now);
       return { slotId: slot.id, shiftMinutes };
     });
-  });
-
-  // ---------- officials ----------
-
-  async function requireOfficialDuty(executor: DbExecutor, eventId: string, assignmentId: string, user: AccessUser) {
-    const duty = await executor
-      .selectFrom("ScheduledAssignment")
-      .innerJoin("ScheduledPhase", "ScheduledPhase.id", "ScheduledAssignment.scheduledPhaseId")
-      .innerJoin("Stage", "Stage.id", "ScheduledPhase.stageId")
-      .innerJoin("Tournament", "Tournament.id", "Stage.tournamentId")
-      .innerJoin("Arena", "Arena.id", "ScheduledPhase.arenaId")
-      .innerJoin("User", "User.id", "ScheduledAssignment.userId")
-      .select([
-        "ScheduledAssignment.id as id", "ScheduledAssignment.role as role", "ScheduledAssignment.userId as userId", "User.name as name",
-        "ScheduledPhase.timeSlotId as timeSlotId", "Tournament.eventId as eventId", "Tournament.id as tournamentId", "Arena.name as arenaName",
-      ])
-      .where("ScheduledAssignment.id", "=", assignmentId)
-      .where("ScheduledAssignment.role", "!=", "FIGHTER")
-      .executeTakeFirst();
-    if (!duty || duty.eventId !== eventId) throw new HttpError(404, "Duty not found.");
-    if (!(await mayReplaceOfficials(executor, eventId, user))) {
-      throw new HttpError(403, "Only the volunteer coordinator and Event admins can replace an official.", undefined, { reason: "NO_OFFICIAL_CONTROL" });
-    }
-    await requireEventWritable(executor, eventId);
-    return duty;
-  }
-
-  const PREFERENCE = { JUDGE: "judgeVolunteer", JURY: "juryVolunteer", TABLE: "tableVolunteer", FACILITATOR: "otherVolunteer" } as const satisfies Partial<Record<ScheduleRole, string>>;
-
-  /** The Event's volunteers without a duty or pool in that time slot: those who prefer the duty and are here first. */
-  async function candidatesFor(executor: DbExecutor, eventId: string, duty: { timeSlotId: string; role: ScheduleRole }): Promise<ApiOfficialCandidate[]> {
-    const rows = await executor
-      .selectFrom("EventParticipant")
-      .innerJoin("User", "User.id", "EventParticipant.userId")
-      .selectAll("EventParticipant")
-      .select("User.name as name")
-      .where("EventParticipant.eventId", "=", eventId)
-      .where("EventParticipant.isVolunteer", "=", 1)
-      .where("EventParticipant.status", "!=", "WITHDRAWN")
-      .where("EventParticipant.userId", "not in", (eb) =>
-        eb
-          .selectFrom("ScheduledAssignment")
-          .innerJoin("ScheduledPhase", "ScheduledPhase.id", "ScheduledAssignment.scheduledPhaseId")
-          .select("ScheduledAssignment.userId")
-          .where("ScheduledPhase.timeSlotId", "=", duty.timeSlotId))
-      .execute();
-    const column = PREFERENCE[duty.role as keyof typeof PREFERENCE];
-    return rows
-      .map((row) => ({ userId: row.userId, name: row.name, checkedIn: row.checkedInAt !== null, prefers: row[column] === 1 }))
-      .sort((a, b) => Number(b.checkedIn) - Number(a.checkedIn) || Number(b.prefers) - Number(a.prefers) || a.name.localeCompare(b.name));
-  }
-
-  app.get("/api/v1/events/:id/day/duties/:dutyId/candidates", async (request): Promise<{ candidates: ApiOfficialCandidate[] }> => {
-    const user = await requireUser(request, database);
-    const eventId = requirePathParam(request, "id");
-    const duty = await requireOfficialDuty(database, eventId, requirePathParam(request, "dutyId"), user);
-    return { candidates: await candidatesFor(database, eventId, duty) };
-  });
-
-  app.post("/api/v1/events/:id/day/duties/:dutyId/replace", async (request) => {
-    const user = await requireUser(request, database);
-    const eventId = requirePathParam(request, "id");
-    const body = ensureObject(request.body, "Replacement");
-    const userId = requireString(body.userId, "User ID");
-    const reason = optionalReason(body);
-    return database.transaction().execute(async (trx) => {
-      const duty = await requireOfficialDuty(trx, eventId, requirePathParam(request, "dutyId"), user);
-      const candidate = (await candidatesFor(trx, eventId, duty)).find((option) => option.userId === userId);
-      if (!candidate) {
-        throw new HttpError(409, "This person is not a volunteer who is free in this time slot.", undefined, { reason: "NOT_AVAILABLE" });
-      }
-      await trx.updateTable("ScheduledAssignment").set({ userId }).where("id", "=", duty.id).execute();
-      await recordDayChange(trx, {
-        eventId, tournamentId: duty.tournamentId, kind: "OFFICIAL_REPLACED", reason, byUserId: user.id, at: app.now().toISOString(),
-        details: { role: duty.role, arena: duty.arenaName, oldName: duty.name, name: candidate.name },
-      });
-      return { id: duty.id, role: duty.role, userId, name: candidate.name };
-    });
+    nudgeUsers(told);
+    return result;
   });
 
   // ---------- no-shows ----------

@@ -99,6 +99,22 @@ export interface DayModel {
   progress: DayProgress;
 }
 
+/** `HH:MM` (or `HH:MM:SS`) in the server's local time. */
+export function clockTime(ms: number, seconds = false): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const date = new Date(ms);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}${seconds ? `:${pad(date.getSeconds())}` : ""}`;
+}
+
+/** The phase an arena is on: the running one, else the next not started, else its last. */
+export function currentPhaseOf(model: DayModel, phases: readonly DayPhase[]): DayPhase | null {
+  const status = (phase: DayPhase) => model.progress.phases.get(phase.id)!.status;
+  return phases.find((phase) => status(phase) === "RUNNING")
+    ?? phases.find((phase) => status(phase) === "NOT_STARTED")
+    ?? phases.at(-1)
+    ?? null;
+}
+
 /** Midnight + `minutes` on the Event's date (today when it has none), in the server's local time. */
 export function localTime(date: string | null, minutes: number, now: number): number {
   const match = date ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;

@@ -12,11 +12,12 @@ import { activeKeeperOf, type ActiveKeeper } from "../live/ring-keeper.js";
 import { SCORING_ROLES } from "../live/ring-access.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { requireEventDayAccess } from "./access.js";
-import { currentSlotOf, loadDayModel, type DayMatch, type DayModel, type DayPhase } from "./day-overview.js";
+import { clockTime, currentPhaseOf, currentSlotOf, loadDayModel, type DayMatch, type DayModel, type DayPhase } from "./day-overview.js";
 import type { PhaseStatus } from "./day-progress.js";
 import { hasEventRole } from "./event-roles.js";
 import { loadMatchControl, mayControlMatch, type ApiDayMatchControl } from "./match-control.js";
-import { mayReplaceOfficials } from "./officials.js";
+import { loadDutyAnswers, type ConfirmationState } from "./event-messages.js";
+import { loadOfficials, mayReplaceOfficials, type ApiDayOfficial } from "./officials.js";
 
 /**
  * Event-day overviews (plan 2026-12-21 phase 4, task 2): arenas side by side, the timeline, one arena in detail, a
@@ -107,20 +108,21 @@ export interface ApiDaySlot {
 export interface ApiDayArenas {
   now: string;
   currentSlot: ApiDaySlot | null;
-  arenas: Array<{ id: string; name: string; phase: ApiDayPhase | null; running: ApiDayMatch | null; next: ApiDayMatch[] }>;
+  arenas: Array<{
+    id: string;
+    name: string;
+    phase: ApiDayPhase | null;
+    running: ApiDayMatch | null;
+    next: ApiDayMatch[];
+    /** Who confirmed for the phase the arena is on, or the one after it once that runs; only for people who may replace them. */
+    officials: { slot: string; confirmed: number; total: number } | null;
+  }>;
 }
 
 export interface ApiDayTimeline {
   now: string;
   currentSlotId: string | null;
   slots: Array<ApiDaySlot & { durationMinutes: number; shiftMinutes: number; isBreak: boolean; isCheckIn: boolean; phases: ApiDayPhase[] }>;
-}
-
-export interface ApiDayOfficial {
-  id: string;
-  role: Exclude<ScheduleRole, "FIGHTER">;
-  userId: string;
-  name: string;
 }
 
 export interface ApiDayArena {
@@ -159,7 +161,13 @@ export interface ApiDayMe {
   phases: ApiDayPhase[];
   matches: ApiDayMyMatch[];
   /** Official duties (not FIGHTER); FACILITATOR is shown as Ringmaster. */
-  duties: Array<{ id: string; role: Exclude<ScheduleRole, "FIGHTER">; phase: ApiDayPhase }>;
+  duties: Array<{
+    id: string;
+    role: Exclude<ScheduleRole, "FIGHTER">;
+    phase: ApiDayPhase;
+    /** `requestId`: the inbox message to answer; null while not asked. */
+    confirmation: { state: ConfirmationState; requestId: string | null };
+  }>;
   /** Arena of the current or next ringmaster (FACILITATOR) duty, for the read-only arena view. */
   ringmasterArenaId: string | null;
 }
@@ -237,15 +245,6 @@ export interface ApiDayRing {
   activeKeeper: ActiveKeeper | null;
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-export function clockTime(ms: number, seconds = false): string {
-  const date = new Date(ms);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}${seconds ? `:${pad(date.getSeconds())}` : ""}`;
-}
-
 const iso = (ms: number) => new Date(ms).toISOString();
 
 function fighterOf(entry: DayMatch["entryA"]): ApiDayFighter | null {
@@ -277,7 +276,7 @@ function apiMatch(model: DayModel, match: DayMatch, userId: string): ApiDayMatch
   };
 }
 
-function apiPhase(model: DayModel, phase: DayPhase): ApiDayPhase {
+export function apiPhase(model: DayModel, phase: DayPhase): ApiDayPhase {
   const progress = model.progress.phases.get(phase.id)!;
   return {
     id: phase.id,
@@ -333,16 +332,13 @@ function standingsOf(phase: DayPhase): ApiDayStanding[] | null {
   return standings.map(({ seed: _seed, ...row }) => ({ ...row, name: names.get(row.entryId) ?? "" }));
 }
 
-/** The phase an arena is on: the running one, else the next not started, else its last. */
-function currentPhaseOf(model: DayModel, phases: readonly DayPhase[]): DayPhase | null {
-  const status = (phase: DayPhase) => model.progress.phases.get(phase.id)!.status;
-  return phases.find((phase) => status(phase) === "RUNNING")
-    ?? phases.find((phase) => status(phase) === "NOT_STARTED")
-    ?? phases.at(-1)
-    ?? null;
-}
-
-function arenasView(model: DayModel, userId: string): ApiDayArenas {
+async function arenasView(db: DbExecutor, model: DayModel, user: AccessUser): Promise<ApiDayArenas> {
+  const userId = user.id;
+  // The first phase of each arena that has not started: there the confirmations still matter.
+  const coming = (await mayReplaceOfficials(db, model.eventId, user))
+    ? model.arenas.flatMap((arena) => model.phases.find((phase) => phase.arena.id === arena.id && model.progress.phases.get(phase.id)!.status === "NOT_STARTED") ?? [])
+    : [];
+  const officials = await loadOfficials(db, model, coming);
   const current = currentSlotOf(model);
   return {
     now: iso(model.now),
@@ -350,6 +346,8 @@ function arenasView(model: DayModel, userId: string): ApiDayArenas {
     arenas: model.arenas.map((arena) => {
       const phases = model.phases.filter((phase) => phase.arena.id === arena.id);
       const phase = currentPhaseOf(model, phases);
+      const comingPhase = coming.find((candidate) => candidate.arena.id === arena.id);
+      const comingOfficials = comingPhase && officials.get(comingPhase.id);
       const matches = phases.flatMap((candidate) => candidate.matches);
       // With two bouts running at once, the most recently started.
       const running = matches
@@ -367,6 +365,9 @@ function arenasView(model: DayModel, userId: string): ApiDayArenas {
         phase: phase ? apiPhase(model, phase) : null,
         running: running ? apiMatch(model, running, userId) : null,
         next: next.map((match) => apiMatch(model, match, userId)),
+        officials: comingOfficials && comingOfficials.length > 0
+          ? { slot: comingPhase!.slot.label, confirmed: comingOfficials.filter((official) => official.confirmation.state === "YES").length, total: comingOfficials.length }
+          : null,
       };
     }),
   };
@@ -390,30 +391,17 @@ function timelineView(model: DayModel): ApiDayTimeline {
 async function arenaView(db: DbExecutor, model: DayModel, arenaId: string, user: AccessUser): Promise<ApiDayArena> {
   const arena = model.arenas.find((candidate) => candidate.id === arenaId);
   if (!arena) throw new HttpError(404, "Arena not found.");
-  const phaseIds = model.phases.filter((phase) => phase.arena.id === arenaId).map((phase) => phase.id);
-  const officials = phaseIds.length > 0 && (await mayReplaceOfficials(db, model.eventId, user))
-    ? await db
-        .selectFrom("ScheduledAssignment")
-        .innerJoin("User", "User.id", "ScheduledAssignment.userId")
-        .select(["ScheduledAssignment.id as id", "ScheduledAssignment.scheduledPhaseId as phaseId", "ScheduledAssignment.role as role", "User.id as userId", "User.name as name"])
-        .where("ScheduledAssignment.scheduledPhaseId", "in", phaseIds)
-        .where("ScheduledAssignment.role", "!=", "FIGHTER")
-        .orderBy("ScheduledAssignment.role")
-        .orderBy("User.name")
-        .execute()
-    : null;
+  const phases = model.phases.filter((phase) => phase.arena.id === arenaId);
+  const officials = (await mayReplaceOfficials(db, model.eventId, user)) ? await loadOfficials(db, model, phases) : null;
   return {
     now: iso(model.now),
     arena: { id: arena.id, name: arena.name },
-    phases: model.phases
-      .filter((phase) => phase.arena.id === arenaId)
-      .map((phase) => ({
-        ...apiPhase(model, phase),
-        matches: phase.matches.map((match) => apiMatch(model, match, user.id)),
-        standings: standingsOf(phase),
-        officials: officials?.filter((row) => row.phaseId === phase.id)
-          .map((row) => ({ id: row.id, role: row.role as ApiDayOfficial["role"], userId: row.userId, name: row.name })) ?? null,
-      })),
+    phases: phases.map((phase) => ({
+      ...apiPhase(model, phase),
+      matches: phase.matches.map((match) => apiMatch(model, match, user.id)),
+      standings: standingsOf(phase),
+      officials: officials?.get(phase.id) ?? null,
+    })),
   };
 }
 
@@ -481,6 +469,8 @@ async function meView(db: DbExecutor, model: DayModel, userId: string): Promise<
         .execute();
   assignments.sort((a, b) => phaseIndex.get(a.scheduledPhaseId)! - phaseIndex.get(b.scheduledPhaseId)! || a.role.localeCompare(b.role));
 
+  const answers = await loadDutyAnswers(db, assignments.map((assignment) => ({ id: assignment.id, userId })));
+
   // Ringmaster (decision 9): the arena of the running FACILITATOR duty, else of the next one to start.
   const ringmasterPhases = assignments
     .filter((assignment) => assignment.role === "FACILITATOR")
@@ -511,6 +501,7 @@ async function meView(db: DbExecutor, model: DayModel, userId: string): Promise<
       id: assignment.id,
       role: assignment.role as Exclude<ScheduleRole, "FIGHTER">,
       phase: apiPhase(model, phaseById.get(assignment.scheduledPhaseId)!),
+      confirmation: { state: answers.get(assignment.id)!.confirmation.state, requestId: answers.get(assignment.id)!.confirmation.requestId },
     })),
     ringmasterArenaId: ringmasterPhase?.arena.id ?? null,
   };
@@ -636,12 +627,15 @@ async function ringsView(db: DbExecutor, model: DayModel, user: AccessUser): Pro
     .execute();
   const assignments = await db
     .selectFrom("ScheduledAssignment")
-    .select("scheduledPhaseId")
+    .select(["id", "scheduledPhaseId"])
     .where("userId", "=", user.id)
     .where("role", "in", [...SCORING_ROLES])
     .where("scheduledPhaseId", "in", model.phases.map((phase) => phase.id))
     .execute();
   const assignedPhases = new Set(assignments.map((row) => row.scheduledPhaseId));
+  // Whoever said no keeps access until replaced, without the large button (plan 2026-12-23 phase 8 decision 4).
+  const answers = await loadDutyAnswers(db, assignments.map((row) => ({ id: row.id, userId: user.id })));
+  const refusedPhases = new Set(assignments.filter((row) => answers.get(row.id)!.confirmation.state === "NO").map((row) => row.scheduledPhaseId));
   const mayOpenAll = new Map<string, boolean>();
   for (const tournamentId of new Set(rows.map((row) => row.sourceTournamentId))) {
     mayOpenAll.set(tournamentId, (await isEventTournamentAdmin(db, tournamentId, user))
@@ -653,14 +647,15 @@ async function ringsView(db: DbExecutor, model: DayModel, user: AccessUser): Pro
     const phases = model.phases.filter((phase) => phase.arena.id === row.sourceArenaId && phase.tournament.id === row.sourceTournamentId);
     const own = phases.filter((phase) => assignedPhases.has(phase.id));
     if (own.length === 0 && !mayOpenAll.get(row.sourceTournamentId)) continue;
-    const phase = currentPhaseOf(model, own.length > 0 ? own : phases);
+    const agreed = own.filter((candidate) => !refusedPhases.has(candidate.id));
+    const phase = currentPhaseOf(model, agreed.length > 0 ? agreed : own.length > 0 ? own : phases);
     if (!phase) continue;
     rings.push({
       id: row.id,
       arena: { id: phase.arena.id, name: phase.arena.name },
       tournament: { id: phase.tournament.id, name: phase.tournament.name },
       keeperToken: row.keeperToken,
-      assigned: own.length > 0,
+      assigned: own.some((candidate) => !refusedPhases.has(candidate.id)),
       phase: apiPhase(model, phase),
       activeKeeper: await activeKeeperOf(db, row),
     });
@@ -683,7 +678,7 @@ export function registerDayOverviewRoutes(app: FastifyInstance, database: Kysely
 
   app.get("/api/v1/events/:id/day/arenas", async (request): Promise<ApiDayArenas> => {
     const { user, model } = await prepare(request);
-    return arenasView(model, user.id);
+    return arenasView(database, model, user);
   });
 
   app.get("/api/v1/events/:id/day/timeline", async (request): Promise<ApiDayTimeline> => {
