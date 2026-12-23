@@ -6,7 +6,7 @@ import { DEFAULT_HOME_BLOCKS } from "./mappers/home";
 import type { InviteState } from "./mappers/join";
 import { ParticipantClient, SessionExpiredError, type Session } from "./participant-client";
 import { registerPwa } from "./pwa";
-import { navigate as navigateTo, navItemFor, parseRoute, type Route } from "./router";
+import { href, navigate as navigateTo, navItemFor, parseRoute, type Route } from "./router";
 import { renderSignInPage } from "./screens/auth";
 import { renderHomeScreen } from "./screens/home";
 import { renderLiveTournamentScreen } from "./screens/live-tournament";
@@ -25,6 +25,7 @@ import {
   renderDayTimelineScreen,
 } from "./screens/day-overview";
 import { renderDeskScreen } from "./screens/desk";
+import { renderRingScreen } from "./screens/ring";
 import { linkAccount, renderLinkLanding, renderLinkScreen } from "./screens/link";
 import { createShell, type Shell } from "./shell";
 import { handleTodoAction } from "./todo-actions";
@@ -39,6 +40,10 @@ const client = new ParticipantClient(import.meta.env.VITE_API_BASE_URL || "/api/
 let shell: Shell | null = null;
 let renderToken = 0;
 let routeCleanup: (() => void) | null = null;
+let leaveGuard: (() => boolean) | null = null;
+/** The page now shown and the one before it: leaving a ring goes back there. */
+let shownRoute: Route | null = null;
+let previousRoute: Route | null = null;
 
 const context: AppContext = {
   client,
@@ -48,6 +53,9 @@ const context: AppContext = {
   todoAction: (action, boutId, feedback) => handleTodoAction(action, boutId, context, feedback),
   relabel: () => shell?.relabel(),
   sessionExpired: () => showSignedOut(parseRoute(window.location.pathname)),
+  guardLeave: (guard) => {
+    leaveGuard = guard;
+  },
   signOut: () => {
     void client.logout().then(() => {
       navigateTo({ name: "home" }, true);
@@ -57,6 +65,11 @@ const context: AppContext = {
 
 registerPwa();
 window.addEventListener("popstate", () => {
+  if (leaveGuard && shownRoute && !leaveGuard()) {
+    // Refused: put the address back, the screen never left.
+    window.history.pushState({}, "", href(shownRoute));
+    return;
+  }
   void showRoute(parseRoute(window.location.pathname));
 });
 
@@ -128,6 +141,8 @@ function startShell(session: Session): void {
 async function showRoute(next: Route): Promise<void> {
   routeCleanup?.();
   routeCleanup = null;
+  if (shownRoute?.name !== "ring") previousRoute = shownRoute;
+  shownRoute = next;
   if (!client.currentSession()) {
     showSignedOut(next);
     return;
@@ -137,6 +152,8 @@ async function showRoute(next: Route): Promise<void> {
   }
   const frame = shell!;
   const token = ++renderToken;
+  // Ring mode can sign in someone else.
+  frame.setUser(client.currentSession()!.user.name);
   frame.setActive(navItemFor(next));
   frame.content.innerHTML = `<p class="loading">${t("app.loading")}</p>`;
   const screen = document.createElement("div");
@@ -173,6 +190,9 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "live-tournament":
         cleanup = await renderLiveTournamentScreen(screen, context, next.tournamentId);
+        break;
+      case "ring":
+        cleanup = await renderRingScreen(context, next.token, previousRoute ?? { name: "home" });
         break;
       case "desk":
         cleanup = await renderDeskScreen(screen, context, next.eventId, next.mode);

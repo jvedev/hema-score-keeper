@@ -15,6 +15,8 @@ export type Route =
   | { name: "join"; code: string }
   /** A participant linking code (`<app>/link/<code>`): choose a password or link an existing account. */
   | { name: "link"; code: string }
+  /** Ring mode (plan phase 6): keep score on the ring with this link token. */
+  | { name: "ring"; token: string }
   /** The Event-day page: a section per role the person has in the Event. */
   | { name: "event-day"; eventId: string }
   /** The person's own QR code for the desk. */
@@ -44,6 +46,7 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   "live-tournament": "home",
   join: "competitions",
   link: "home",
+  ring: "home",
   "event-day": "home",
   "my-code": "home",
   desk: "home",
@@ -84,6 +87,9 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
   }
   if (first === "link" && id && parts.length === 2) {
     return { name: "link", code: id };
+  }
+  if (first === "ring" && id && parts.length === 2) {
+    return { name: "ring", token: id };
   }
   if (first === "events" && id && parts.length === 2) {
     return { name: "event-day", eventId: id };
@@ -154,6 +160,8 @@ function relativePath(route: Route): string {
       return `join/${e(route.code)}`;
     case "link":
       return `link/${e(route.code)}`;
+    case "ring":
+      return `ring/${e(route.token)}`;
     case "event-day":
       return `events/${e(route.eventId)}`;
     case "my-code":

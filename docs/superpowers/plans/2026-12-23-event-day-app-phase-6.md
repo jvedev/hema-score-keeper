@@ -20,11 +20,17 @@
 
 ## Tasks
 
-- [ ] **1. Backend:** head referee ring access; `GET /events/:id/rings`; OpenAPI; tests (rights per role, tournament scope, status, no token for others).
-- [ ] **2. Hosted ring:** shared session in `LiveClient`/`RingMode`; `ring/hosted.ts`; `ring/ring.css` split from `styles.css`; score-keeper redirect, its own ring screen removed.
-- [ ] **3. Participant app:** route, screen with leave guard, *Open ring* section on the Event-day page, i18n en + nl, `/ws` proxy, tests.
-- [ ] **4. Checks and docs:** suites, typecheck, build, browser check (assigned table, head referee, old link, scoring a bout, back button), manual, spec, status.
+- [x] **1. Backend:** head referee ring access; `GET /events/:id/rings`; OpenAPI; tests (rights per role, tournament scope, status, no token for others).
+- [x] **2. Hosted ring:** shared session in `LiveClient`/`RingMode`; `ring/hosted.ts`; `ring/ring.css` split from `styles.css`; score-keeper redirect, its own ring screen removed.
+- [x] **3. Participant app:** route, screen with leave guard, *Open ring* section on the Event-day page, i18n en + nl, `/ws` proxy, tests.
+- [x] **4. Checks and docs:** suites, typecheck, build, browser check (assigned table, head referee, old link, scoring a bout, back button), manual, spec, status.
 
 ## Status / next
 
-- 2026-12-23: plan written. Next: task 1.
+- 2026-12-23: **phase 6 complete.** All four tasks done; no schema change, no new external package.
+- Suites: competition 245, score-keeper 128, UI 583 passed; backend 713 passed with the 4 failures known since before this phase (live-store ×2, live-bouts double, display-data two running bouts). Typecheck and production builds of both apps pass; the ring code is a separate chunk of the participant app.
+- Browser (phone size, Petra = TABLE on Arena A): *Open ring*, takeover, scoring a hit, colour swap, refusing and accepting to leave by button, refusing by back button, redirect of an old ring link.
+- Not tried: full screen, portrait lock and wake lock on a real phone; the sign-in form after an expired session; the head referee and admin list in the browser (covered by backend and markup tests).
+- Fixed on the way: ring mode listened twice to the colour swap, so the server got it twice.
+- Open: ring mode does not reconnect its WebSocket after a lost connection (existing behaviour): the bout list then only refreshes when the ring is opened again. Manual screenshots of ring mode still show the old address and no *Leave ring* button.
+- Next: phase 7 (match control) needs its own plan and the user's agreement.

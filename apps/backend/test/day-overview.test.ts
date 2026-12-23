@@ -162,6 +162,59 @@ describe("event-day overviews", () => {
     expect((await get("/arenas", outsider)).statusCode).toBe(200);
   });
 
+  describe("rings to open", () => {
+    const rings = async (as: TestUser) => {
+      const response = await ctx.app.inject({ method: "GET", url: `/api/v1/events/${EVENT}/rings`, headers: bearer(as) });
+      expect(response.statusCode, response.body).toBe(200);
+      return (response.json() as { rings: any[] }).rings;
+    };
+    const byToken = (token: string, as: TestUser) =>
+      ctx.app.inject({ method: "GET", url: `/api/v1/live-rings/by-token/${token}`, headers: bearer(as) });
+    const headReferee = (user: TestUser, tournamentId: string | null) =>
+      ctx.database.insertInto("EventRole").values({ id: `hr-${user.id}`, eventId: EVENT, userId: user.id, role: "HEAD_REFEREE", tournamentId, addedByUserId: admin.id, createdAt: "2026-12-01T10:00:00.000Z" }).execute();
+
+    it("lists nothing before the Event is live, and refuses people without a place in it", async () => {
+      expect(await rings(admin)).toEqual([]);
+      const refused = await ctx.app.inject({ method: "GET", url: `/api/v1/events/${EVENT}/rings`, headers: bearer(outsider) });
+      expect(refused.statusCode).toBe(403);
+    });
+
+    it("gives assigned officials their own ring, and fighters and ringmasters none", async () => {
+      await playMorning();
+      const [own, ...others] = await rings(vic);
+      expect(others).toEqual([]);
+      // Vic is ringmaster of the pool but judges the bracket: that phase makes the ring theirs.
+      expect(own).toMatchObject({ arena: { id: "ring-1", name: "Ring 1" }, tournament: { id: "t" }, assigned: true, phase: { id: "bracket-1", status: "NOT_STARTED" }, activeKeeper: { userName: "Organizer" } });
+      expect((await byToken(own.keeperToken, vic)).statusCode).toBe(200);
+      expect(await rings(anna)).toEqual([]);
+
+      await ctx.database.deleteFrom("ScheduledAssignment").where("id", "=", "duty-judge").execute();
+      expect(await rings(vic)).toEqual([]);
+    });
+
+    it("gives Event admins and head referees every ring, running ones first", async () => {
+      await playMorning();
+      await headReferee(outsider, null);
+      for (const user of [admin, outsider]) {
+        const list = await rings(user);
+        expect(list.map((ring) => [ring.arena.id, ring.assigned, ring.phase.status])).toEqual([["ring-1", false, "RUNNING"], ["ring-2", false, "NOT_STARTED"]]);
+        expect((await byToken(list[1].keeperToken, user)).statusCode).toBe(200);
+      }
+    });
+
+    it("limits a head referee of one tournament to its rings", async () => {
+      await playMorning();
+      await ctx.database.insertInto("Tournament").values({ id: "other", eventId: EVENT, createdByUserId: admin.id, name: "Sabre", rulesetId: null, currentStageId: null, order: 1, color: "#5B8CFF" }).execute();
+      await headReferee(outsider, "other");
+      expect(await rings(outsider)).toEqual([]);
+      const token = (await rings(admin))[0].keeperToken;
+      expect((await byToken(token, outsider)).statusCode).toBe(403);
+      await ctx.database.updateTable("EventRole").set({ tournamentId: "t" }).where("id", "=", "hr-outsider").execute();
+      expect(await rings(outsider)).toHaveLength(2);
+      expect((await byToken(token, outsider)).statusCode).toBe(200);
+    });
+  });
+
   it("shows the planned day before going live, and a phase that should have started as behind", async () => {
     const before = await ok("/arenas", anna);
     expect(before.currentSlot).toMatchObject({ id: "check-in", plannedStartTime: "09:00" });

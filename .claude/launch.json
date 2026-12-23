@@ -41,7 +41,8 @@
       ],
       "port": 5180,
       "env": {
-        "VITE_USE_MOCK_API": "false"
+        "VITE_USE_MOCK_API": "false",
+        "VITE_PARTICIPANT_APP_URL": "http://localhost:5173/hema-score-keeper/competition"
       }
     },
     {

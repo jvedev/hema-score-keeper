@@ -2,13 +2,15 @@
 title: Keeping a ring
 part: scoring
 manuals: table, score-keeper
-summary: Open the ring link, sign in, take over a ring, the bout list, the sync status and ring settings.
+summary: Open your ring from the event-day app, sign in, take over a ring, the bout list, the sync status and ring settings.
 ---
-At the table you score from a phone or tablet in the **score-keeper**. The tournament desk gives you the **ring link** (or its QR code).
+At the table you score from a phone or tablet in the **participant app**. When you are assigned to a ring (table, judge or jury), the Event page shows a large **Open ring** button once the Event is live. Event admins and tournament admins see their rings there too, and head referees every ring of their tournaments.
+
+The tournament desk can also give you the **ring link** (or its QR code); it opens the same screen.
 
 ![Signing in to keep a ring.](screenshots/sk-ring-signin.png){phone}
 
-1. Open the ring link and sign in with your own account.
+1. Press **Open ring {arena}** on the Event page, or open the ring link and sign in with your own account.
 2. The ring page shows the tournament, the arena and **You keep this ring**.
 3. Press **Open** on the bout to fight. The next bout is marked and named at the top (**Next bout: … vs …**).
 
@@ -21,6 +23,10 @@ Each bout shows **Not started**, **Running** or **Done** with its score. Done bo
 Only one device scores a ring at a time. If somebody else keeps it, you see **Kept by {name}**, the bouts can only be viewed, and the button **Take this ring** appears. Taking over asks for confirmation: the other device turns read-only and the clock pauses. This is how a new table takes over in the middle of a bout without losing anything.
 
 ![Another device keeps this ring: view only, with Take this ring.](screenshots/sk-ring-kept-by-other.png){phone}
+
+## Leaving the ring
+
+Ring mode fills the whole screen (not on an iPhone, where the browser has no full screen). **Leave ring** on the ring page, the back button and closing the tab ask for confirmation while you keep the ring. Scores that are not sent yet stay on this device and are sent when you open the ring on it again.
 
 ## Sync status
 

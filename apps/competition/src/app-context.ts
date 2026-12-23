@@ -15,6 +15,8 @@ export interface AppContext {
   todoAction(action: TodoAction, boutId: string, feedback: ActionFeedback): Promise<void>;
   /** The language changed: relabel the frame around the screens (sidebar, tabs). */
   relabel(): void;
+  /** Asked before the back button leaves the current screen (false = stay); null: always allowed. */
+  guardLeave(guard: (() => boolean) | null): void;
   signOut(): void;
   /** The login ran out outside a screen load: show sign-in for the current address (an invite landing keeps its code). */
   sessionExpired(): void;

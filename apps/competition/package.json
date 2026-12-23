@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hema/api-session": "*",
+    "@hema/score-keeper": "*",
     "@hema/ui": "*"
   },
   "devDependencies": {

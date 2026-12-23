@@ -1,5 +1,5 @@
 import { currentLocale, escapeHtml, qrSvg, t } from "@hema/ui";
-import type { DayTimeline, EventDayEvent } from "../api-types";
+import type { DayRing, DayTimeline, EventDayEvent } from "../api-types";
 import type { AppContext } from "../app-context";
 import { bracketTournaments } from "../mappers/day-overview";
 import { eventDaySections, eventDaySummary, participantQrText, type EventDaySection, type EventDaySummary } from "../mappers/event-day";
@@ -101,6 +101,35 @@ export function sectionActionHtml(section: EventDaySection, eventId: string, bra
   }
 }
 
+/**
+ * "Open ring <arena>": a large button for each ring where the person has a running or coming duty, and a compact list
+ * of the other rings they may open (admins and head referees: all; officials: rings whose phase is done).
+ */
+export function ringsHtml(rings: readonly DayRing[]): string {
+  if (rings.length === 0) return "";
+  const own = rings.filter((ring) => ring.assigned && ring.phase.status !== "DONE");
+  const others = rings.filter((ring) => !own.includes(ring));
+  const details = (ring: DayRing) =>
+    [ring.tournament.name, ring.phase.slot.label, ring.activeKeeper ? t("app.eventDay.rings.keeper", { name: ring.activeKeeper.userName }) : ""].filter(Boolean).join(" · ");
+  const button = (ring: DayRing, large: boolean) =>
+    `<a class="button${large ? " primary ring-open" : ""}" href="${escapeHtml(href({ name: "ring", token: ring.keeperToken }))}" data-nav>${escapeHtml(t("app.eventDay.rings.open", { arena: ring.arena.name }))}</a>`;
+  return `<section class="panel event-rings">
+      <h2>${escapeHtml(t("app.eventDay.rings.title"))}</h2>
+      ${own.map((ring) => `<div class="own-ring">${button(ring, true)}<p class="muted">${escapeHtml(details(ring))}</p></div>`).join("")}
+      ${others.length > 0 ? `<ul class="other-rings">${others.map((ring) => `<li>${button(ring, false)}<span class="muted">${escapeHtml(details(ring))}</span></li>`).join("")}</ul>` : ""}
+    </section>`;
+}
+
+/** The rings are an extra on the page: without them the rest still works. */
+async function loadRings(context: AppContext, eventId: string): Promise<DayRing[]> {
+  try {
+    return await context.client.dayRings(eventId);
+  } catch (error) {
+    if (error instanceof SessionExpiredError) throw error;
+    return [];
+  }
+}
+
 /** The timeline only feeds the bracket links: without it the page still works. */
 async function loadTimeline(context: AppContext, eventId: string): Promise<DayTimeline | null> {
   try {
@@ -113,7 +142,7 @@ async function loadTimeline(context: AppContext, eventId: string): Promise<DayTi
 
 /** `/events/:id`: the Event-day page, a section card per role the person has, plus the overviews. */
 export async function renderEventDayScreen(container: HTMLElement, context: AppContext, eventId: string): Promise<void> {
-  const [event, timeline] = await Promise.all([loadEvent(context, eventId), loadTimeline(context, eventId)]);
+  const [event, timeline, rings] = await Promise.all([loadEvent(context, eventId), loadTimeline(context, eventId), loadRings(context, eventId)]);
   if (!event) {
     notFound(container, context);
     return;
@@ -126,6 +155,7 @@ export async function renderEventDayScreen(container: HTMLElement, context: AppC
       <h1>${escapeHtml(summary.name)}</h1>
     </div>
     ${chipsHtml(summary.chips)}
+    ${ringsHtml(rings)}
     <div class="event-sections">${sections
       .map(
         (section) => `<section class="panel event-section" data-section="${section.kind}">

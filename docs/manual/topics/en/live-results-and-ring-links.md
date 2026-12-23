@@ -18,7 +18,7 @@ A match that already has a result (entered in Event-admin before live scoring st
 
 For every ring:
 
-- **Table keeper link**: the link for the table's phone or tablet. Whoever opens it signs in and keeps the ring; see [Keeping a ring](topic:score-keeper-ring). **Current keeper** shows who scores it now.
+- **Table keeper link**: the link for the table's phone or tablet. It opens ring mode in the participant app; people assigned to the ring find it there without a link. Whoever opens it signs in and keeps the ring; see [Keeping a ring](topic:score-keeper-ring). **Current keeper** shows who scores it now.
 - **Scoreboard link**: a simple read-only scoreboard (no sign-in). For hall screens and OBS use the Event's [Displays](topic:displays-page) instead.
 - **Rotate table keeper** / **Rotate scoreboard** make a new link and stop the old one (after confirmation). Use this when a link got out, or to stop a table.
 - **Colors**: the left and right fighter colour of the ring.

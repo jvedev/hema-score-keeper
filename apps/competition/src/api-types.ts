@@ -383,6 +383,18 @@ export interface DaySlot {
   plannedStartTime: string;
 }
 
+/** A ring the person may open (`GET /events/:id/rings`). */
+export interface DayRing {
+  id: string;
+  arena: { id: string; name: string };
+  tournament: { id: string; name: string };
+  keeperToken: string;
+  /** Table, judge or jury there; false for admins and head referees. */
+  assigned: boolean;
+  phase: DayPhase;
+  activeKeeper: { userName: string; since: string } | null;
+}
+
 export interface DayArenas {
   now: string;
   currentSlot: DaySlot | null;

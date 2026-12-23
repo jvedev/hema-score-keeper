@@ -375,6 +375,8 @@ Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); 
    browser-checked 2026-12-23 (plan `plans/2026-12-21-event-day-app-phase-5.md`, from `d24cb89`); scanning a
    QR code with a real phone camera is still to be tried.*
 6. **Ring mode**: score-keeper as a module, opened from the assignment, redirect from the old URL.
+   *Built 2026-12-23 (plan `2026-12-23-event-day-app-phase-6.md`). Until phase 8 adds confirmation, the
+   assignment itself gives the button.*
 7. **Match control**: drill-down and editing of score/warning events, disqualification, recompute
    within a phase and warn across phases, small interventions, Event status actions, next/shifted
    time slots.

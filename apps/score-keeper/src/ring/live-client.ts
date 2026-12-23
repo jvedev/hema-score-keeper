@@ -237,19 +237,22 @@ export class LiveClient implements LiveWriter {
   readonly #api: ApiSession<LiveUser>;
   readonly deviceId: string;
 
+  /** Hosted in another app: pass that app's `ApiSession`, so both share one sign-in and one refresh. */
   constructor(
-    baseUrl: string,
+    baseUrlOrSession: string | ApiSession<LiveUser>,
     private readonly storage: Storage = localStorage,
     private readonly now: () => Date = () => new Date(),
     private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
   ) {
     this.deviceId = getDeviceId(storage);
-    this.#api = new ApiSession<LiveUser>({
-      baseUrl,
-      storage,
-      storageKey: SESSION_KEY,
-      toUser: (user) => ({ id: user.id, name: user.name, language: user.language === "nl" ? "nl" : "en" }),
-    });
+    this.#api = typeof baseUrlOrSession === "string"
+      ? new ApiSession<LiveUser>({
+          baseUrl: baseUrlOrSession,
+          storage,
+          storageKey: SESSION_KEY,
+          toUser: (user) => ({ id: user.id, name: user.name, language: user.language === "nl" ? "nl" : "en" }),
+        })
+      : baseUrlOrSession;
   }
 
   currentSession(): LiveSession | null {

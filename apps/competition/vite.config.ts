@@ -13,6 +13,12 @@ export default defineConfig({
         target: "http://localhost:3001",
         changeOrigin: true,
       },
+      // Ring mode listens on /ws/ring/:token for new bouts and changed planning.
+      "/ws": {
+        target: "ws://localhost:3001",
+        ws: true,
+        changeOrigin: true,
+      },
     },
   },
 });

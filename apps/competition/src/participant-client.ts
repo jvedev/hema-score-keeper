@@ -11,6 +11,7 @@ import type {
   DayBracket,
   DayMatchDetail,
   DayMe,
+  DayRing,
   DayTimeline,
   Desk,
   DeskParticipant,
@@ -55,6 +56,11 @@ export class ParticipantClient {
       storageKey: SESSION_KEY,
       toUser: (user) => ({ id: user.id, name: user.name, language: user.language === "nl" ? "nl" : "en", clubId: user.clubId ?? null }),
     });
+  }
+
+  /** The session itself, for a hosted screen of another app (ring mode) to share. */
+  get apiSession(): ApiSession<ParticipantUser> {
+    return this.#api;
   }
 
   currentSession(): Session | null {
@@ -136,6 +142,8 @@ export class ParticipantClient {
   linkParticipant = (code: string) => this.#send<ParticipantLinkResult>("POST", `/participant-links/${e(code)}/link`);
   /** The Events (planned, checking in or live) the signed-in person takes part in, with their roles there. */
   eventDay = async () => (await this.#send<{ events: EventDayEvent[] }>("GET", "/me/event-day")).events;
+  /** The rings this person may keep score on; empty while the Event is not live. */
+  dayRings = async (eventId: string) => (await this.#send<{ rings: DayRing[] }>("GET", `/events/${e(eventId)}/rings`)).rings;
   /** Event-day overviews (403 NOT_IN_EVENT without a place in the Event). */
   dayArenas = (eventId: string) => this.#send<DayArenas>("GET", `/events/${e(eventId)}/day/arenas`);
   dayTimeline = (eventId: string) => this.#send<DayTimeline>("GET", `/events/${e(eventId)}/day/timeline`);

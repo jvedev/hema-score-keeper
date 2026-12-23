@@ -17,7 +17,7 @@ import { MatchStore, createMatchState, reduceMatchEvent, type RuleSet } from "@h
 import { LOCALE_CHANGE_EVENT, t, type MessageKey } from "@hema/ui";
 import { CompetitionClient } from "./competition/competition-client";
 import { CompetitionMode } from "./competition/competition-flow";
-import { RingMode, ringTokenFromPath } from "./ring/ring-mode";
+import { participantRingUrl, ringTokenFromPath } from "./ring/ring-link";
 import { openScoreboard } from "./scoreboard/scoreboard";
 import { scoreboardTokenFromPath } from "./scoreboard/scoreboard-view";
 import "./styles.css";
@@ -51,7 +51,7 @@ interface CurrentSelection {
   timeSlotSelection: ActiveTimeSlotSelection | undefined;
 }
 
-type AppRoute = "launcher" | "event" | "standalone" | "fight" | "competition" | "ring";
+type AppRoute = "launcher" | "event" | "standalone" | "fight" | "competition";
 
 function requireElement<ElementType extends Element>(
   selector: string,
@@ -84,7 +84,6 @@ const forfeitDialog =
 const competitionScreen = requireElement<HTMLElement>("#competition-screen");
 const competitionButton = requireElement<HTMLButtonElement>("#competition-button");
 const competitionBackButton = requireElement<HTMLButtonElement>("#competition-back-button");
-const ringScreen = requireElement<HTMLElement>("#ring-screen");
 
 const eventRepository = createEventRepository();
 const ruleSetRepository = createRuleSetRepository();
@@ -104,8 +103,8 @@ let eventsLoadPromise: Promise<void> | undefined;
 let eventsLoaded = false;
 const completedMatchIds = new Set<string>();
 const APP_BASE = normalizeBase(import.meta.env.BASE_URL ?? "/");
-/** Which mode the fight screen belongs to: event fights save to the event, competition bouts to /bouts, ring bouts go live. */
-let fightMode: "event" | "competition" | "ring" = "event";
+/** Which mode the fight screen belongs to: event fights save to the event, competition bouts to /bouts. */
+let fightMode: "event" | "competition" = "event";
 
 const competitionMode = new CompetitionMode(
   new CompetitionClient(import.meta.env.VITE_API_BASE_URL ?? "/api/v1"),
@@ -122,28 +121,6 @@ const competitionMode = new CompetitionMode(
     showCompetitionScreen,
     startFight: beginCompetitionFight,
     leaveFight: exitFightMode,
-  },
-);
-
-const ringMode = new RingMode(
-  import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
-  {
-    loginForm: requireElement<HTMLFormElement>("#ring-login"),
-    loginError: requireElement<HTMLElement>("#ring-login-error"),
-    body: requireElement<HTMLElement>("#ring-body"),
-    bar: requireElement<HTMLElement>("#ring-bar"),
-    fightView,
-    scoreView,
-    warningView,
-  },
-  {
-    showRingScreen,
-    showFightScreen: () => {
-      fightMode = "ring";
-      showFightScreen();
-    },
-    enterFightMode,
-    exitFightMode,
   },
 );
 
@@ -204,16 +181,11 @@ fightView.addEventListener("warning-requested", (event) => {
   );
 });
 fightView.addEventListener("match-reset-requested", () => {
-  if (fightMode === "ring") return;
   if (!matchStore) throw new Error("Match store is not initialized.");
   matchStore.reset();
   fightView.setMatchStarted(false);
 });
 fightView.addEventListener("end-match-requested", (event) => {
-  if (fightMode === "ring") {
-    void ringMode.endBout();
-    return;
-  }
   if (fightMode === "competition") {
     if (!matchStore) throw new Error("Match store is not initialized.");
     // The clock when the operator ended the bout, not the time of the last scoring action.
@@ -228,10 +200,6 @@ fightView.addEventListener("end-match-requested", (event) => {
 fightView.addEventListener("forfeit-requested", () => forfeitDialog.open());
 
 window.addEventListener("match-event", (event) => {
-  if (fightMode === "ring") {
-    ringMode.matchEvent(event.detail);
-    return;
-  }
   if (!matchStore) throw new Error("Match store is not initialized.");
   matchStore.dispatch(event.detail);
 });
@@ -246,6 +214,12 @@ async function initializeApp(): Promise<void> {
   const scoreboardToken = scoreboardTokenFromPath(normalizePath(window.location.pathname));
   if (scoreboardToken !== null) {
     openScoreboard(import.meta.env.VITE_API_BASE_URL ?? "/api/v1", scoreboardToken);
+    return;
+  }
+  // Ring mode lives in the participant app; existing ring links and QR codes keep this address.
+  const ringToken = ringTokenFromPath(normalizePath(window.location.pathname));
+  if (ringToken !== null) {
+    window.location.replace(participantRingUrl(ringToken, import.meta.env.VITE_PARTICIPANT_APP_URL, window.location.origin));
     return;
   }
   const route = resolveRoute();
@@ -263,11 +237,6 @@ async function initializeApp(): Promise<void> {
 
   if (route === "competition") {
     await competitionMode.open();
-    return;
-  }
-
-  if (route === "ring") {
-    await ringMode.open(ringTokenFromPath(normalizePath(window.location.pathname)) ?? "");
     return;
   }
 
@@ -290,14 +259,6 @@ async function openEventMode(): Promise<void> {
 
 async function handleRoute(): Promise<void> {
   const route = resolveRoute();
-  if (route !== "ring") {
-    ringMode.close();
-  }
-  if (route === "ring") {
-    await exitFightMode();
-    await ringMode.open(ringTokenFromPath(normalizePath(window.location.pathname)) ?? "");
-    return;
-  }
   if (route === "launcher") {
     await exitFightMode();
     showLauncherScreen();
@@ -1150,9 +1111,6 @@ function resolveRoute(): AppRoute {
   if (pathname === "/competition") {
     return "competition";
   }
-  if (ringTokenFromPath(pathname) !== null) {
-    return "ring";
-  }
 
   const params = new URLSearchParams(window.location.search);
   if (params.has("matchId")) {
@@ -1170,7 +1128,6 @@ function showLauncherScreen(): void {
   startScreenView.hidden = true;
   fightView.hidden = true;
   competitionScreen.hidden = true;
-  ringScreen.hidden = true;
   document.body.dataset.mode = "launcher";
 }
 
@@ -1180,7 +1137,6 @@ function showEventScreen(): void {
   startScreenView.hidden = false;
   fightView.hidden = true;
   competitionScreen.hidden = true;
-  ringScreen.hidden = true;
   document.body.dataset.mode = "event";
 }
 
@@ -1190,7 +1146,6 @@ function showStandaloneScreen(): void {
   startScreenView.hidden = true;
   fightView.hidden = true;
   competitionScreen.hidden = true;
-  ringScreen.hidden = true;
   document.body.dataset.mode = "standalone";
 }
 
@@ -1200,18 +1155,7 @@ function showCompetitionScreen(): void {
   startScreenView.hidden = true;
   fightView.hidden = true;
   competitionScreen.hidden = false;
-  ringScreen.hidden = true;
   document.body.dataset.mode = "competition";
-}
-
-function showRingScreen(): void {
-  launcherScreen.hidden = true;
-  standaloneScreen.hidden = true;
-  startScreenView.hidden = true;
-  fightView.hidden = true;
-  competitionScreen.hidden = true;
-  ringScreen.hidden = false;
-  document.body.dataset.mode = "ring";
 }
 
 function showFightScreen(): void {
@@ -1220,7 +1164,6 @@ function showFightScreen(): void {
   startScreenView.hidden = true;
   fightView.hidden = false;
   competitionScreen.hidden = true;
-  ringScreen.hidden = true;
   document.body.dataset.mode = "fight";
 }
 

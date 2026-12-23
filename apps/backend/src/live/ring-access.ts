@@ -1,12 +1,14 @@
 import type { AccessUser } from "../access-user.js";
 import type { DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
+import { hasEventRole } from "../events/event-roles.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
 
-const SCORING_ROLES = ["TABLE", "JUDGE", "JURY"] as const;
+export const SCORING_ROLES = ["TABLE", "JUDGE", "JURY"] as const;
 
 /**
- * Who may score on a ring: the tournament admins of the source tournament and system admins (null: every phase),
+ * Who may score on a ring: the tournament admins of the source tournament, system admins and head referees of that
+ * tournament or the whole Event (null: every phase),
  * or users assigned to one of the ring's scheduled phases as TABLE, JUDGE or JURY (the ids of those phases).
  */
 export async function requireLiveRingAccess(
@@ -20,6 +22,7 @@ export async function requireLiveRingAccess(
     .innerJoin("LiveTournament", "LiveTournament.id", "LiveRing.tournamentId")
     .select([
       "LiveRing.id",
+      "LiveRing.eventId",
       "LiveRing.sourceArenaId",
       "LiveTournament.sourceTournamentId",
     ])
@@ -27,6 +30,7 @@ export async function requireLiveRingAccess(
     .executeTakeFirst();
   if (!ring) throw new HttpError(404, "Ring not found.");
   if (await isEventTournamentAdmin(executor, ring.sourceTournamentId, user)) return null;
+  if (await hasEventRole(executor, ring.eventId, user.id, ["HEAD_REFEREE"], ring.sourceTournamentId)) return null;
   if (!ring.sourceArenaId) {
     throw new HttpError(409, "This ring is missing its source arena.");
   }

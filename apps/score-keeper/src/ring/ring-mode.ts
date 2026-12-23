@@ -1,5 +1,6 @@
 import { escapeHtml, LOCALE_CHANGE_EVENT, setLocale, t, type FightView, type MatchEventDetail, type ScoreView, type WarningView } from "@hema/ui";
-import type { BoutScore, LiveBoutRow } from "./live-client";
+import type { ApiSession } from "@hema/api-session";
+import type { BoutScore, LiveBoutRow, LiveUser } from "./live-client";
 import { LiveClient } from "./live-client";
 import { textColorFor } from "../scoreboard/scoreboard-view";
 import { boutRowAction, boutRowStatus, boutRowText, loadRetryText, type Translate } from "./ring-texts";
@@ -8,19 +9,6 @@ import { renderRingSettings, ringColors, RingSettingsPanel, scoreboardChange } f
 
 function fighterStyle(color: string) {
   return { backgroundColor: color, textColor: textColorFor(color) };
-}
-
-/** The ring path: `/ring/<token>`. Null for any other path. */
-export function ringTokenFromPath(pathname: string): string | null {
-  const match = /^\/ring\/([^/]+)\/?$/.exec(pathname);
-  if (!match) {
-    return null;
-  }
-  try {
-    return decodeURIComponent(match[1]!);
-  } catch {
-    return null;
-  }
 }
 
 /** What ring mode needs from the rest of the app (screens and the fight mode live in main.ts). */
@@ -53,9 +41,10 @@ export class RingMode {
   #state: Readonly<RingModeState> | null = null;
   #active = false;
   #socket: any = null;
+  readonly #localeChanged = () => this.#rerender();
 
   constructor(
-    private readonly baseUrl: string,
+    private readonly api: string | ApiSession<LiveUser>,
     private readonly elements: RingElements,
     private readonly host: RingHost,
   ) {
@@ -75,16 +64,16 @@ export class RingMode {
         void this.#controller?.swapColors();
       }
     });
-    elements.fightView.addEventListener("colors-swapped", () => {
-      if (this.#active) {
-        void this.#controller?.swapColors();
-      }
-    });
-    window.addEventListener(LOCALE_CHANGE_EVENT, () => this.#rerender());
+    window.addEventListener(LOCALE_CHANGE_EVENT, this.#localeChanged);
   }
 
   get active(): boolean {
     return this.#active;
+  }
+
+  /** This device keeps the ring: leaving should be on purpose. */
+  get isKeeper(): boolean {
+    return this.#active && this.#state?.isKeeper === true;
   }
 
   async open(ringToken: string): Promise<void> {
@@ -121,9 +110,15 @@ export class RingMode {
     this.#resetFightView();
   }
 
+  /** Closes the ring for good: this instance and its elements are not used again. */
+  dispose(): void {
+    this.close();
+    window.removeEventListener(LOCALE_CHANGE_EVENT, this.#localeChanged);
+  }
+
   #ensureController(): RingController {
     if (!this.#controller) {
-      this.#client = new LiveClient(this.baseUrl);
+      this.#client = new LiveClient(this.api);
       this.#controller = new RingController({
         api: this.#client,
         view: this.#view(),

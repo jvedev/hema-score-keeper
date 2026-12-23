@@ -14890,6 +14890,84 @@
         }
       }
     },
+    "/api/v1/events/{id}/rings": {
+      "get": {
+        "operationId": "getDayRings",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Rings I may open",
+        "description": "The rings (arena x tournament with a scheduled phase) the signed-in user may keep score on, with their keeper token, while the Event is LIVE (empty otherwise): every ring for Event and tournament admins, head referees within their tournaments, and rings where the user is assigned as TABLE, JUDGE or JURY. Own rings come first. 403 (NOT_IN_EVENT) for people without a place in the Event.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "rings"
+                  ],
+                  "properties": {
+                    "rings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DayRing"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No place in this Event (reason NOT_IN_EVENT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Event not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/{id}/day/matches/{matchId}": {
       "get": {
         "operationId": "getDayMatch",
@@ -24006,6 +24084,77 @@
                     }
                   }
                 }
+              }
+            }
+          }
+        }
+      },
+      "DayRing": {
+        "type": "object",
+        "required": [
+          "id",
+          "arena",
+          "tournament",
+          "keeperToken",
+          "assigned",
+          "phase",
+          "activeKeeper"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "arena": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "tournament": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "keeperToken": {
+            "type": "string",
+            "description": "The secret of the ring link."
+          },
+          "assigned": {
+            "type": "boolean"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/DayPhase"
+          },
+          "activeKeeper": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "userName": {
+                "type": "string"
+              },
+              "since": {
+                "type": "string"
               }
             }
           }

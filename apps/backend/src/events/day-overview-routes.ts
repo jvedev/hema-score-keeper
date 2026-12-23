@@ -8,6 +8,8 @@ import { requireUser } from "../bouts/bout-routes.js";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
 import { scoreOf, type ScoredExchange } from "../live/bout-score.js";
+import { activeKeeperOf, type ActiveKeeper } from "../live/ring-keeper.js";
+import { SCORING_ROLES } from "../live/ring-access.js";
 import { isEventTournamentAdmin } from "../tournaments/access.js";
 import { requireEventDayAccess } from "./access.js";
 import { currentSlotOf, loadDayModel, type DayMatch, type DayModel, type DayPhase } from "./day-overview.js";
@@ -188,6 +190,20 @@ export interface ApiDayMatchDetail {
     exchanges: ApiDayExchange[];
     corrections: ApiDayCorrection[];
   } | null;
+}
+
+/** A ring the signed-in person may keep score on (plan 2026-12-23 phase 6). */
+export interface ApiDayRing {
+  id: string;
+  arena: { id: string; name: string };
+  tournament: { id: string; name: string };
+  /** The secret of the ring link: only given to people who may open the ring. */
+  keeperToken: string;
+  /** The person is TABLE, JUDGE or JURY there; false for admins and head referees who may open any ring. */
+  assigned: boolean;
+  /** Their own running or next phase on it when assigned, otherwise the ring's. */
+  phase: ApiDayPhase;
+  activeKeeper: ActiveKeeper | null;
 }
 
 function pad(value: number): string {
@@ -536,6 +552,59 @@ async function matchDetailView(db: DbExecutor, model: DayModel, matchId: string,
   };
 }
 
+const PHASE_STATUS_ORDER: readonly PhaseStatus[] = ["RUNNING", "NOT_STARTED", "DONE"];
+
+/** The rings the person may open, while the Event is live: own rings first, then what runs or starts soonest. */
+async function ringsView(db: DbExecutor, model: DayModel, user: AccessUser): Promise<{ rings: ApiDayRing[] }> {
+  const event = await db.selectFrom("Event").select("status").where("id", "=", model.eventId).executeTakeFirstOrThrow();
+  if (event.status !== "LIVE" || model.phases.length === 0) return { rings: [] };
+  const rows = await db
+    .selectFrom("LiveRing")
+    .innerJoin("LiveTournament", "LiveTournament.id", "LiveRing.tournamentId")
+    .selectAll("LiveRing")
+    .select("LiveTournament.sourceTournamentId")
+    .where("LiveRing.eventId", "=", model.eventId)
+    .where("LiveRing.sourceArenaId", "is not", null)
+    .execute();
+  const assignments = await db
+    .selectFrom("ScheduledAssignment")
+    .select("scheduledPhaseId")
+    .where("userId", "=", user.id)
+    .where("role", "in", [...SCORING_ROLES])
+    .where("scheduledPhaseId", "in", model.phases.map((phase) => phase.id))
+    .execute();
+  const assignedPhases = new Set(assignments.map((row) => row.scheduledPhaseId));
+  const mayOpenAll = new Map<string, boolean>();
+  for (const tournamentId of new Set(rows.map((row) => row.sourceTournamentId))) {
+    mayOpenAll.set(tournamentId, (await isEventTournamentAdmin(db, tournamentId, user))
+      || (await hasEventRole(db, model.eventId, user.id, ["HEAD_REFEREE"], tournamentId)));
+  }
+
+  const rings: ApiDayRing[] = [];
+  for (const row of rows) {
+    const phases = model.phases.filter((phase) => phase.arena.id === row.sourceArenaId && phase.tournament.id === row.sourceTournamentId);
+    const own = phases.filter((phase) => assignedPhases.has(phase.id));
+    if (own.length === 0 && !mayOpenAll.get(row.sourceTournamentId)) continue;
+    const phase = currentPhaseOf(model, own.length > 0 ? own : phases);
+    if (!phase) continue;
+    rings.push({
+      id: row.id,
+      arena: { id: phase.arena.id, name: phase.arena.name },
+      tournament: { id: phase.tournament.id, name: phase.tournament.name },
+      keeperToken: row.keeperToken,
+      assigned: own.length > 0,
+      phase: apiPhase(model, phase),
+      activeKeeper: await activeKeeperOf(db, row),
+    });
+  }
+  rings.sort((a, b) =>
+    Number(b.assigned) - Number(a.assigned)
+    || PHASE_STATUS_ORDER.indexOf(a.phase.status) - PHASE_STATUS_ORDER.indexOf(b.phase.status)
+    || a.phase.expectedStart.localeCompare(b.phase.expectedStart)
+    || a.arena.name.localeCompare(b.arena.name));
+  return { rings };
+}
+
 export function registerDayOverviewRoutes(app: FastifyInstance, database: Kysely<BackendDatabase>): void {
   async function prepare(request: Parameters<typeof requireUser>[0]): Promise<{ user: AccessUser; model: DayModel }> {
     const user = await requireUser(request, database);
@@ -567,6 +636,11 @@ export function registerDayOverviewRoutes(app: FastifyInstance, database: Kysely
   app.get("/api/v1/events/:id/day/me", async (request): Promise<ApiDayMe> => {
     const { user, model } = await prepare(request);
     return meView(database, model, user.id);
+  });
+
+  app.get("/api/v1/events/:id/rings", async (request): Promise<{ rings: ApiDayRing[] }> => {
+    const { user, model } = await prepare(request);
+    return ringsView(database, model, user);
   });
 
   app.get("/api/v1/events/:id/day/matches/:matchId", async (request): Promise<ApiDayMatchDetail> => {

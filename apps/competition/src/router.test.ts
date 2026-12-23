@@ -88,4 +88,12 @@ describe("navItemFor", () => {
     expect(navItemFor({ name: "day-match", eventId: "e1", matchId: "m1" })).toBe("home");
     expect(navItemFor({ name: "day-bracket", eventId: "e1", tournamentId: "t1" })).toBe("home");
   });
+
+  it("reads and writes a ring link", () => {
+    const route = { name: "ring", token: "a-_b" } as const;
+    expect(href(route, "/app/")).toBe("/app/ring/a-_b");
+    expect(parseRoute("/app/ring/a-_b", "/app/")).toEqual(route);
+    expect(parseRoute("/app/ring", "/app/")).toEqual({ name: "home" });
+    expect(navItemFor(route)).toBe("home");
+  });
 });

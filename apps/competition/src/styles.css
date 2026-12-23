@@ -614,6 +614,37 @@ h2 {
   }
 }
 
+.event-rings h2,
+.event-rings p {
+  margin: 0;
+}
+
+.own-ring {
+  display: grid;
+  gap: 6px;
+}
+
+a.button.ring-open {
+  padding: 18px 16px;
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.other-rings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.other-rings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
 .event-section h2 {
   margin: 0;
 }
