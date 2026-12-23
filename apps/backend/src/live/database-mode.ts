@@ -3,6 +3,7 @@ import type { BackendDatabase, DbExecutor } from "../db.js";
 import { sql } from "kysely";
 import { HttpError } from "../http.js";
 import { newKeeperToken } from "./ring-keeper.js";
+import { settleRingTournaments } from "./ring-tournament.js";
 
 interface ScheduledPhaseSource {
   id: string;
@@ -159,6 +160,7 @@ export async function projectDatabaseTournament(
   await populateFighterIdentities(executor, liveTournamentId, desired, now);
   const ringIds = await reconcileRings(executor, liveTournamentId, phases);
   const removedBouts = await reconcileBouts(executor, liveTournamentId, desired, ringIds, now);
+  await settleRingTournaments(executor, sourceTournament.eventId);
 
   return {
     rings: new Set(phases.map((phase) => phase.arenaId)).size,
@@ -586,7 +588,8 @@ async function reconcileRings(
         .set({
           name: phase.arenaName,
           order: phase.arenaOrder,
-          tournamentId: liveTournamentId,
+          // Whose turn it is on a shared arena is settled after the bouts.
+          tournamentId: ring.tournamentId ?? liveTournamentId,
         })
         .where("id", "=", ring.id)
         .execute();
@@ -703,9 +706,15 @@ async function reconcileBouts(
   for (const ring of rings) {
     if (!ring.sourceArenaId || desiredArenaIds.has(ring.sourceArenaId)) continue;
     const ringBouts = await executor.selectFrom("LiveBout")
-      .select(["id", "status"])
+      .select(["id", "status", "tournamentId"])
       .where("ringId", "=", ring.id)
       .execute();
+    const other = ringBouts.find((bout) => bout.tournamentId !== liveTournamentId);
+    if (other) {
+      // Another tournament still fights there: the ring, its link and its bouts stay.
+      await executor.updateTable("LiveRing").set({ tournamentId: other.tournamentId }).where("id", "=", ring.id).execute();
+      continue;
+    }
     for (const bout of ringBouts) {
       await requireUnscored(executor, bout.id, bout.status, "A ring was removed while it still contains a scored bout.");
     }

@@ -84,7 +84,7 @@ export interface BoutScreen {
   close(): Promise<void>;
 }
 
-export type NoticeKey = "ring.takenOver" | "ring.notClaimed" | "ring.linkInvalid" | "ring.signedOut" | "ring.loadFailed";
+export type NoticeKey = "ring.takenOver" | "ring.notClaimed" | "ring.linkInvalid" | "ring.signedOut" | "ring.loadFailed" | "ring.boutEnded";
 
 export interface Notice {
   key: NoticeKey;
@@ -408,6 +408,7 @@ export class RingController {
     this.#restorePhase(detail);
     const started = detail.bout.status !== "PENDING" || detail.clock.seconds > 0 || detail.exchanges.length > 0;
     this.#setBoutStatus(boutId, detail.bout.status);
+    if (this.#state.notice?.key === "ring.boutEnded") this.#update({ notice: null });
     this.#update({ screen: "bout", boutId, nextBoutId: null, timeout: detail.timeout?.active === true });
     await this.#screen.open({
       id: boutId,
@@ -676,6 +677,9 @@ export class RingController {
     if (!keepsIt && ring.activeKeeper !== null && this.#api.hasClaim(ring.ring.id)) {
       this.#takenOver = true;
     }
+    const openId = this.#state.screen === "bout" ? this.#state.boutId : null;
+    const wasOpen = openId !== null && this.#state.bouts.some((bout) => bout.id === openId && bout.status !== "DONE");
+    const ended = wasOpen && !ring.bouts.some((bout) => bout.id === openId && bout.status !== "DONE");
     this.#update({
       screen: this.#state.screen === "bout" ? "bout" : "ring",
       ring: ring.ring,
@@ -691,6 +695,11 @@ export class RingController {
       nextBoutId: this.#state.nextBoutId ?? this.#firstOpenBout(ring.bouts),
       notApplied: this.#storedNotApplied(ring.ring.id),
     });
+    if (ended) {
+      // A head referee ended the open bout (a disqualification, a correction) or moved it: nothing more to score here.
+      this.#update({ notice: this.#state.notice ?? { key: "ring.boutEnded" } });
+      await this.#leaveBout(openId, false);
+    }
     if (rotatedClaim) {
       // Treated as taken over: what was queued under the old link is reconciled, shown as not applied and dropped.
       await this.#dropStaleQueues();

@@ -379,7 +379,9 @@ Phases 3–9 replace the former phases 3 (event-day app) and 4 (check-in desk); 
    assignment itself gives the button.*
 7. **Match control**: drill-down and editing of score/warning events, disqualification, recompute
    within a phase and warn across phases, small interventions, Event status actions, next/shifted
-   time slots.
+   time slots. *Built and browser-checked 2026-12-23 (plan `plans/2026-12-23-event-day-app-phase-7.md`).
+   Disqualified for the tournament follows the withdrawal rules: unfought pool matches are void, bracket
+   matches walkovers.*
 8. **Volunteers on the day**: confirmation per phase, replacement proposals, coordinator screens,
    messages with yes/no questions, in-app notifications and Web Push.
 9. **Screens**: director panel in the app (display-screens spec phase 2).

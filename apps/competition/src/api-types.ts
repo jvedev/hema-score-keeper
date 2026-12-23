@@ -324,6 +324,8 @@ export interface DayMatch {
   scoreB: number | null;
   winnerEntryId: string | null;
   withdrawnEntryId: string | null;
+  /** Disqualified for this match: the opponent won whatever the score says. */
+  disqualifiedEntryId: string | null;
   /** The signed-in person fights in it. */
   mine: boolean;
   expectedStart: string | null;
@@ -404,14 +406,19 @@ export interface DayArenas {
 export interface DayTimeline {
   now: string;
   currentSlotId: string | null;
-  slots: Array<DaySlot & { durationMinutes: number; isBreak: boolean; isCheckIn: boolean; phases: DayPhase[] }>;
+  /** `shiftMinutes`: moved on the day, with all later slots. */
+  slots: Array<DaySlot & { durationMinutes: number; shiftMinutes: number; isBreak: boolean; isCheckIn: boolean; phases: DayPhase[] }>;
 }
 
 export interface DayArena {
   now: string;
   arena: { id: string; name: string };
-  /** Pool phases carry standings; others null. */
-  phases: Array<DayPhase & { matches: DayMatch[]; standings: DayStanding[] | null }>;
+  /** Pool phases carry standings, others null; officials only for people who may replace them. */
+  phases: Array<DayPhase & {
+    matches: DayMatch[];
+    standings: DayStanding[] | null;
+    officials: Array<{ id: string; role: DayDutyRole; userId: string; name: string }> | null;
+  }>;
 }
 
 export interface DayBracket {
@@ -448,6 +455,8 @@ export interface DayMe {
 
 export interface DayExchange {
   seq: number;
+  /** Its id at the table, sent back in a correction. */
+  clientExchangeId: string;
   kind: "EXCHANGE" | "DEDUCTION";
   pointsA: number;
   pointsB: number;
@@ -486,7 +495,66 @@ export interface DayMatchDetail {
     warningsB: number;
     exchanges: DayExchange[];
     corrections: DayCorrection[];
+    /** Changed by hand on the day, latest first. */
+    changes: DayChange[];
   } | null;
+  /** For head referees and admins while the Event is live; otherwise null. */
+  control: DayMatchControl | null;
+}
+
+export interface DayChange {
+  kind: string;
+  reason: string;
+  details: Record<string, string | number | null> | null;
+  byName: string | null;
+  at: string;
+  time: string;
+}
+
+export interface DayDependent {
+  kind: "NEXT_MATCH_STARTED" | "BRACKET_FILLED";
+  matchId: string | null;
+  names: string | null;
+  /** The next match has another fighter than this result says. */
+  differs: boolean;
+}
+
+export interface DayMatchControl {
+  disqualified: { A: "MATCH" | "TOURNAMENT" | null; B: "MATCH" | "TOURNAMENT" | null };
+  dependents: DayDependent[];
+  /** Who can be put into this bracket match; empty for a pool match. */
+  fighters: DayFighter[];
+  /** What moves to another arena: the match, or its whole pool. */
+  moves: "MATCH" | "POOL";
+  rounds: number;
+  arenas: Array<{ id: string; name: string }>;
+}
+
+export type EventAction =
+  | "PUBLISH" | "UNPUBLISH" | "OPEN_CHECK_IN" | "CLOSE_CHECK_IN" | "GO_LIVE" | "BACK_TO_CHECK_IN" | "FINISH" | "REOPEN" | "ARCHIVE" | "RESTORE";
+
+/** The part of `GET /events/:id` the day management page needs. */
+export interface DayEvent {
+  id: string;
+  eventName: string;
+  status: string;
+  allowedActions: EventAction[];
+}
+
+export interface GoLiveChecklist {
+  tournamentsWithoutFighters: Array<{ id: string; name: string }>;
+  unscheduledStages: Array<{ tournamentName: string; stageName: string }>;
+  scheduleOverrunsEnd: boolean;
+  understaffedPhases: Array<{ tournamentName: string; stageName: string; arenaName: string; startTime: string; role: DayDutyRole; assigned: number; required: number }>;
+  notCheckedIn: Array<{ name: string }>;
+}
+
+/** A volunteer who is free in the duty's time slot. */
+export interface DutyCandidate {
+  userId: string;
+  name: string;
+  checkedIn: boolean;
+  prefers: boolean;
 }
 
 /** Check-in desk and gear check (plan 2026-12-21 phase 5 decisions 3, 4 and 10). */
@@ -526,6 +594,8 @@ export interface DeskParticipant {
   checkedInBy: { id: string; name: string } | null;
   tournaments: Array<{ id: string; name: string }>;
   tiles: CheckTile[];
+  /** The signed-in person may withdraw them (a no-show), or undo that. */
+  mayWithdraw: boolean;
 }
 
 export interface Desk {

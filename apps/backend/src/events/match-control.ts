@@ -3,6 +3,7 @@ import type { AccessUser } from "../access-user.js";
 import type { DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
 import type { ExchangeInput } from "../live/bout-routes.js";
+import { tournamentRules } from "../live/bout-display.js";
 import { archiveBout, correctDatabaseBoutResult, opponentOfDisqualified, rewriteMatchResult } from "../live/database-results.js";
 import { autoPlaceBracketMatch, refreshLiveBoutForMatch } from "../live/database-mode.js";
 import { generateId, syncStageArtifacts, validateScheduledPhase } from "../read-model.js";
@@ -399,8 +400,10 @@ export interface ApiDayMatchControl {
   dependents: ApiDayDependent[];
   /** The fighters who can be put into this bracket match; empty for a pool match. */
   fighters: Array<{ entryId: string; name: string }>;
-  /** Where the match, or its whole pool, can go; empty when it can no longer move. */
   moves: "MATCH" | "POOL";
+  /** Rounds a match has by the tournament's rules; exchanges belong to one. */
+  rounds: number;
+  /** Where the match, or its whole pool, can go; empty when it can no longer move. */
   arenas: Array<{ id: string; name: string }>;
 }
 
@@ -473,6 +476,7 @@ export async function loadMatchControl(executor: DbExecutor, model: DayModel, ma
           .filter((entry) => entry.status !== "WITHDRAWN" && entry.disqualifiedAt === null && entry.id !== match.entryA?.id && entry.id !== match.entryB?.id)
           .map((entry) => ({ entryId: entry.id, name: entry.name })),
     moves: isPool ? "POOL" : "MATCH",
+    rounds: match.live ? (await tournamentRules(executor, match.live.tournamentId)).format.rounds : 1,
     arenas: started || !planned ? [] : model.arenas.filter((arena) => !taken.has(arena.id)).map(({ id, name }) => ({ id, name })),
   };
 }

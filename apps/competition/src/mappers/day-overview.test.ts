@@ -85,9 +85,9 @@ describe("matches", () => {
 
   it("exchange rows: signed points per side, notes, undone kept", () => {
     const exchanges: DayExchange[] = [
-      { seq: 1, kind: "EXCHANGE", pointsA: 2, pointsB: 0, isDouble: false, firstScorer: "A", round: 1, at: "x", time: "10:31:05", undone: false },
-      { seq: 2, kind: "EXCHANGE", pointsA: 1, pointsB: 1, isDouble: true, firstScorer: null, round: 1, at: "x", time: "10:31:40", undone: true },
-      { seq: 3, kind: "DEDUCTION", pointsA: 0, pointsB: -1, isDouble: false, firstScorer: null, round: 1, at: "x", time: "10:32:10", undone: false },
+      { seq: 1, clientExchangeId: "x1", kind: "EXCHANGE", pointsA: 2, pointsB: 0, isDouble: false, firstScorer: "A", round: 1, at: "x", time: "10:31:05", undone: false },
+      { seq: 2, clientExchangeId: "x2", kind: "EXCHANGE", pointsA: 1, pointsB: 1, isDouble: true, firstScorer: null, round: 1, at: "x", time: "10:31:40", undone: true },
+      { seq: 3, clientExchangeId: "x3", kind: "DEDUCTION", pointsA: 0, pointsB: -1, isDouble: false, firstScorer: null, round: 1, at: "x", time: "10:32:10", undone: false },
     ];
     expect(exchangeRows(exchanges, translate)).toEqual([
       { time: "10:31:05", pointsA: "+2", pointsB: "0", note: "", undone: false },
@@ -101,13 +101,13 @@ describe("brackets", () => {
   it("tournaments with a bracket phase on the timeline, once each", () => {
     const timeline: Pick<DayTimeline, "slots"> = {
       slots: [
-        { id: "s1", label: "Morning", plannedStart: "", plannedStartTime: "", durationMinutes: 60, isBreak: false, isCheckIn: false, phases: [phase()] },
+        { id: "s1", label: "Morning", plannedStart: "", plannedStartTime: "", durationMinutes: 60, shiftMinutes: 0, isBreak: false, isCheckIn: false, phases: [phase()] },
         {
           id: "s2",
           label: "Afternoon",
           plannedStart: "",
           plannedStartTime: "",
-          durationMinutes: 60,
+          durationMinutes: 60, shiftMinutes: 0,
           isBreak: false,
           isCheckIn: false,
           phases: [

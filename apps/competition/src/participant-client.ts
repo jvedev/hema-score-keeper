@@ -9,6 +9,7 @@ import type {
   DayArena,
   DayArenas,
   DayBracket,
+  DayEvent,
   DayMatchDetail,
   DayMe,
   DayRing,
@@ -20,7 +21,10 @@ import type {
   DoorParticipantInput,
   DoorParticipantResult,
   PersonSearchResult,
+  DutyCandidate,
+  EventAction,
   EventDayEvent,
+  GoLiveChecklist,
   HistoryBout,
   InvitePreview,
   JoinableCompetition,
@@ -36,6 +40,7 @@ import type {
   SignupResult,
   StandingRow,
 } from "./api-types";
+import type { CorrectionExchange, MatchAction } from "./mappers/match-control";
 
 export { ApiError, SessionExpiredError } from "@hema/api-session";
 
@@ -153,6 +158,27 @@ export class ParticipantClient {
   dayMe = (eventId: string) => this.#send<DayMe>("GET", `/events/${e(eventId)}/day/me`);
   /** The result for everyone; full detail (exchanges, warnings, corrections) for own matches and officials. */
   dayMatch = (eventId: string, matchId: string) => this.#send<DayMatchDetail>("GET", `/events/${e(eventId)}/day/matches/${e(matchId)}`);
+  /** Changes to a match by head referees and admins; each answers with the match as it is now. */
+  correctDayMatch = (eventId: string, matchId: string, input: { exchanges: CorrectionExchange[]; warningsLeft: number; warningsRight: number; reason: string }) =>
+    this.#send<DayMatchDetail>("POST", `/events/${e(eventId)}/day/matches/${e(matchId)}/correction`, input);
+  changeDayMatch = (eventId: string, matchId: string, action: Exclude<MatchAction, "correct">, input: Record<string, string>) =>
+    this.#send<DayMatchDetail>("POST", `/events/${e(eventId)}/day/matches/${e(matchId)}/${action}`, input);
+  dutyCandidates = async (eventId: string, dutyId: string) =>
+    (await this.#send<{ candidates: DutyCandidate[] }>("GET", `/events/${e(eventId)}/day/duties/${e(dutyId)}/candidates`)).candidates;
+  replaceDuty = (eventId: string, dutyId: string, userId: string) =>
+    this.#send<unknown>("POST", `/events/${e(eventId)}/day/duties/${e(dutyId)}/replace`, { userId });
+  /** Event admins: the Event's status and the time slots. */
+  event = (eventId: string) => this.#send<DayEvent>("GET", `/events/${e(eventId)}`);
+  goLiveChecklist = (eventId: string) => this.#send<GoLiveChecklist>("GET", `/events/${e(eventId)}/go-live-checklist`);
+  transitionEvent = (eventId: string, action: EventAction, reason?: string) =>
+    this.#send<unknown>("POST", `/events/${e(eventId)}/transitions`, { action, ...(reason ? { reason } : {}) });
+  setCurrentSlot = (eventId: string, slotId: string, reason: string) =>
+    this.#send<unknown>("POST", `/events/${e(eventId)}/day/slots/${e(slotId)}/current`, { reason });
+  /** The slot starts this many minutes from now, later ones follow; null = back to its planned time. */
+  shiftSlot = (eventId: string, slotId: string, startInMinutes: number | null, reason: string) =>
+    this.#send<unknown>("POST", `/events/${e(eventId)}/day/slots/${e(slotId)}/shift`, { startInMinutes, reason });
+  withdrawParticipant = (eventId: string, participantId: string, undo = false) =>
+    this.#send<unknown>("POST", `/events/${e(eventId)}/day/participants/${e(participantId)}/${undo ? "undo-withdrawal" : "withdraw"}`);
   /** The check-in desk and gear check data (403 NO_DESK_ACCESS without a desk role). */
   desk = (eventId: string) => this.#send<Desk>("GET", `/events/${e(eventId)}/desk`);
   /** 409 CHECK_IN_CLOSED outside CHECK_IN/LIVE, PARTICIPANT_WITHDRAWN for a withdrawn person. */

@@ -25744,7 +25744,8 @@
           "dependents",
           "fighters",
           "moves",
-          "arenas"
+          "arenas",
+          "rounds"
         ],
         "properties": {
           "disqualified": {
@@ -25839,6 +25840,10 @@
               }
             },
             "description": "Where it can go; empty when it can no longer move."
+          },
+          "rounds": {
+            "type": "integer",
+            "description": "Rounds a match has by the tournament's rules."
           }
         }
       }

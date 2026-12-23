@@ -1,6 +1,7 @@
 import type { Kysely } from "kysely";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { projectDatabaseTournament } from "./database-mode.js";
+import { ringIdsOfTournament } from "./ring-tournament.js";
 import { broadcastToRing } from "./websocket.js";
 
 /**
@@ -22,15 +23,16 @@ export async function syncLiveTournaments(
       .where("sourceTournamentId", "=", sourceTournamentId)
       .executeTakeFirst();
     if (!live) continue;
+    // The rings before and after: a match may have moved to another one.
+    const before = await ringIdsOfTournament(database, live.id);
     try {
       await database.transaction().execute((trx) => projectDatabaseTournament(trx, live.id, now));
     } catch {
       // Left for "Refresh live bouts"; the committed change must not fail because the projection could not run.
       continue;
     }
-    const rings = await database.selectFrom("LiveRing").select("id").where("tournamentId", "=", live.id).execute();
-    for (const ring of rings) {
-      broadcastToRing(ring.id, JSON.stringify({ type: "reproject" }));
+    for (const ringId of new Set([...before, ...(await ringIdsOfTournament(database, live.id))])) {
+      broadcastToRing(ringId, JSON.stringify({ type: "reproject" }));
     }
   }
 }

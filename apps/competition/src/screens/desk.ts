@@ -33,6 +33,7 @@ import type { Translate } from "../mappers/translate";
 import { SessionExpiredError } from "../participant-client";
 import { href } from "../router";
 import { DAY_REFRESH_MS } from "./day-overview";
+import { controlDialog } from "./match-control";
 import { openQrScanner, qrScanAvailable } from "./qr-scan";
 
 /**
@@ -189,6 +190,15 @@ export function doorLinkHtml(url: string): string {
     </section>`;
 }
 
+function withdrawBlockHtml(participant: DeskParticipant): string {
+  if (!participant.mayWithdraw) return "";
+  const withdrawn = participant.status === "WITHDRAWN";
+  return `<section class="panel">
+      <p class="muted">${k(withdrawn ? "app.desk.withdraw.undoHint" : "app.desk.withdraw.hint")}</p>
+      <div class="row"><button type="button"${withdrawn ? "" : ' class="danger"'} data-withdraw>${k(withdrawn ? "app.desk.withdraw.undo" : "app.desk.withdraw")}</button></div>
+    </section>`;
+}
+
 /** One person: Check in / Undo and the tiles (checks first in checks mode). `linkUrl` after a door add. */
 export function personHtml(desk: Desk, participant: DeskParticipant, mode: DeskMode, linkUrl: string | null, locale: string = currentLocale()): string {
   const checkIn = desk.rights.checkIn || participant.checkedInAt ? checkInBlockHtml(desk, participant, locale) : "";
@@ -205,6 +215,7 @@ export function personHtml(desk: Desk, participant: DeskParticipant, mode: DeskM
       <span class="desk-badges">${badgesHtml(participant)}</span>
     </div>
     ${mode === "checks" ? checks + checkIn : checkIn + checks}
+    ${withdrawBlockHtml(participant)}
     ${linkUrl ? doorLinkHtml(linkUrl) : ""}`;
 }
 
@@ -458,6 +469,22 @@ export async function renderDeskScreen(container: HTMLElement, context: AppConte
     return key ? participant.tiles.find((tile) => sameTile(tile, key)) : undefined;
   };
 
+  const withdraw = async (participant: DeskParticipant): Promise<void> => {
+    const undo = participant.status === "WITHDRAWN";
+    const label = translate(undo ? "app.desk.withdraw.undo" : "app.desk.withdraw");
+    const done = await controlDialog(context, {
+      title: label,
+      body: `<p>${k(undo ? "app.desk.withdraw.undoConfirm" : "app.desk.withdraw.confirm", { name: participant.name })}</p>`,
+      submitLabel: label,
+      danger: !undo,
+      submit: async () => {
+        await context.client.withdrawParticipant(eventId, participant.id, undo);
+        return null;
+      },
+    });
+    if (done) await refresh();
+  };
+
   const openScanner = (): void => {
     closeScanner?.();
     closeScanner = openQrScanner((text) => {
@@ -597,7 +624,9 @@ export async function renderDeskScreen(container: HTMLElement, context: AppConte
     } else if (view.kind === "person") {
       const participant = find(view.id);
       if (!participant) return;
-      if (on("[data-check-in]")) {
+      if (on("[data-withdraw]")) {
+        void withdraw(participant);
+      } else if (on("[data-check-in]")) {
         checkIn(participant.id, true);
       } else if (on("[data-undo-check-in]")) {
         checkIn(participant.id, false);

@@ -15,9 +15,11 @@ import {
   scoreText,
   type Chip,
 } from "../mappers/day-overview";
+import type { MatchAction } from "../mappers/match-control";
 import type { Translate } from "../mappers/translate";
 import { SessionExpiredError } from "../participant-client";
 import { href, parseRoute, type Route } from "../router";
+import { changesHtml, matchControlHtml, officialsHtml, replaceOfficial, runMatchAction } from "./match-control";
 
 /**
  * The Event-day overviews (plan phase 4, task 3): arenas, one arena, the timeline, own matches and duties, a match and
@@ -63,7 +65,7 @@ function fightersHtml(match: DayMatch): string {
   const name = (side: "A" | "B") => {
     const fighter = side === "A" ? match.fighterA : match.fighterB;
     const won = fighter !== null && match.winnerEntryId === fighter.entryId;
-    const withdrawn = fighter !== null && match.withdrawnEntryId === fighter.entryId;
+    const withdrawn = fighter !== null && (match.withdrawnEntryId === fighter.entryId || match.disqualifiedEntryId === fighter.entryId);
     return `<span class="day-fighter"${won ? " data-won" : ""}${withdrawn ? " data-withdrawn" : ""}>${escapeHtml(fighterName(fighter, translate))}</span>`;
   };
   return `${name("A")}<span class="day-score">${escapeHtml(scoreText(match))}</span>${name("B")}`;
@@ -165,6 +167,7 @@ export function arenaHtml(data: DayArena, eventId: string): string {
               ? `<ol class="day-matches">${phase.matches.map((match) => `<li>${matchLinkHtml(eventId, match)}</li>`).join("")}</ol>`
               : emptyHtml("app.eventDay.arena.noMatches")
           }
+          ${officialsHtml(phase.officials)}
         </section>`,
       )
       .join("")
@@ -293,13 +296,19 @@ export function matchDetailHtml(data: DayMatchDetail, locale: string = currentLo
   // The phase name already holds stage, arena and slot.
   const where = [data.tournament.name, data.phaseName ?? [data.stage.name, data.arena?.name].filter(Boolean).join(" · ")].join(" · ");
   const withdrawn = [match.fighterA, match.fighterB].find((fighter) => fighter && fighter.entryId === match.withdrawnEntryId);
+  // Void or a walkover because of a disqualification for the tournament: a head referee sees which.
+  const outByDisqualification = withdrawn !== undefined && withdrawn !== null
+    && data.control?.disqualified[withdrawn === match.fighterA ? "A" : "B"] === "TOURNAMENT";
+  const disqualified = [match.fighterA, match.fighterB].find((fighter) => fighter && fighter.entryId === match.disqualifiedEntryId)
+    ?? (outByDisqualification ? withdrawn : null);
   const result = `<section class="panel day-result" data-status="${match.status}">
       <div class="day-result-row">${fightersHtml(match)}</div>
       <span class="day-facts">
         ${chipHtml(matchStatusChip(match.status, translate))}
         ${match.status === "UPCOMING" && match.expectedStartTime ? expectedHtml(match.expectedStartTime, null) : ""}
       </span>
-      ${withdrawn ? `<p class="muted">${escapeHtml(t("app.eventDay.match.withdrawn", { name: withdrawn.name }))}</p>` : ""}
+      ${withdrawn && !outByDisqualification ? `<p class="muted">${escapeHtml(t("app.eventDay.match.withdrawn", { name: withdrawn.name }))}</p>` : ""}
+      ${disqualified ? `<p class="muted">${escapeHtml(t("app.eventDay.match.disqualified", { name: disqualified.name }))}</p>` : ""}
     </section>`;
   let detail = "";
   if (data.detail === "FULL" && data.full) {
@@ -343,6 +352,7 @@ export function matchDetailHtml(data: DayMatchDetail, locale: string = currentLo
         <h3>${escapeHtml(t("app.eventDay.match.exchanges"))}</h3>
         ${exchanges}
         ${corrections}
+        ${changesHtml(data)}
       </section>`;
   } else {
     detail = emptyHtml("app.eventDay.match.resultOnly");
@@ -352,6 +362,7 @@ export function matchDetailHtml(data: DayMatchDetail, locale: string = currentLo
       <h1>${escapeHtml(t("app.eventDay.match.title", { nameA, nameB }))}</h1>
     </div>
     ${result}
+    ${matchControlHtml(data)}
     ${detail}`;
 }
 
@@ -419,10 +430,12 @@ interface OverviewSpec<T> {
   load(): Promise<T>;
   html(data: T): string;
   back: { label: string; route: Route; history?: boolean };
+  /** A click in the body (not on a link) with the data shown; `refresh` loads and draws again. */
+  onClick?(target: Element, data: T, refresh: () => Promise<void>): Promise<void>;
 }
 
 /** Draws an overview, refreshes it every 15 s and on the button; the returned function stops the timer. */
-async function overviewScreen<T>(container: HTMLElement, context: AppContext, spec: OverviewSpec<T>): Promise<() => void> {
+export async function overviewScreen<T>(container: HTMLElement, context: AppContext, spec: OverviewSpec<T>): Promise<() => void> {
   const initial = await spec.load();
   container.classList.add("day-screen");
   container.innerHTML = `<div class="day-toolbar">
@@ -438,7 +451,9 @@ async function overviewScreen<T>(container: HTMLElement, context: AppContext, sp
   const refreshButton = container.querySelector<HTMLButtonElement>("[data-refresh]")!;
   let refreshing = false;
 
+  let shown: T = initial;
   const draw = (data: T): void => {
+    shown = data;
     body.innerHTML = spec.html(data);
     updated.textContent = t("app.eventDay.updated", {
       time: new Intl.DateTimeFormat(currentLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date()),
@@ -467,6 +482,20 @@ async function overviewScreen<T>(container: HTMLElement, context: AppContext, sp
 
   draw(initial);
   wireNavLinks(container, context);
+  let acting = false;
+  body.addEventListener("click", (event) => {
+    if (!spec.onClick || acting || !(event.target instanceof Element) || !event.target.closest("button")) return;
+    acting = true;
+    void spec
+      .onClick(event.target, shown, refresh)
+      .catch((caught: unknown) => {
+        if (caught instanceof SessionExpiredError) context.sessionExpired();
+        else context.toast(caught instanceof Error ? caught.message : String(caught));
+      })
+      .finally(() => {
+        acting = false;
+      });
+  });
   refreshButton.addEventListener("click", () => void refresh());
   container.querySelector<HTMLButtonElement>("[data-back]")!.addEventListener("click", () => {
     if (spec.back.history) goBack(context, spec.back.route);
@@ -491,6 +520,10 @@ export function renderDayArenaScreen(container: HTMLElement, context: AppContext
     load: () => context.client.dayArena(eventId, arenaId),
     html: (data) => arenaHtml(data, eventId),
     back: { label: t("app.eventDay.back.short"), route: { name: "day-arenas", eventId }, history: true },
+    onClick: async (target, data, refresh) => {
+      const dutyId = target.closest<HTMLElement>("[data-replace-official]")?.dataset.replaceOfficial;
+      if (dutyId && (await replaceOfficial(context, eventId, data, dutyId))) await refresh();
+    },
   });
 }
 
@@ -523,6 +556,10 @@ export function renderDayMatchScreen(container: HTMLElement, context: AppContext
     load: () => context.client.dayMatch(eventId, matchId),
     html: (data) => matchDetailHtml(data),
     back: { label: t("app.eventDay.back.short"), route: { name: "event-day", eventId }, history: true },
+    onClick: async (target, data, refresh) => {
+      const action = target.closest<HTMLElement>("[data-match-action]")?.dataset.matchAction;
+      if (action && (await runMatchAction(context, eventId, data, action as MatchAction))) await refresh();
+    },
   });
 }
 

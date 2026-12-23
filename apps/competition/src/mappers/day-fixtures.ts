@@ -39,6 +39,7 @@ export function match(overrides: Partial<DayMatch> = {}): DayMatch {
     scoreB: 2,
     winnerEntryId: "eA",
     withdrawnEntryId: null,
+    disqualifiedEntryId: null,
     mine: false,
     expectedStart: null,
     expectedStartTime: null,

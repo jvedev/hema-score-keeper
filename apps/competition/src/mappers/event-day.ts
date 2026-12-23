@@ -26,7 +26,7 @@ export interface EventDaySection {
   title: string;
   description: string;
   later: boolean;
-  /** An extra line about what already works (head referee, Event admin: match details from the arena view). */
+  /** An extra line about what already works (volunteer coordinator: replacing an official from an arena). */
   note: string | null;
 }
 
@@ -91,7 +91,7 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
     title: translate(`app.eventDay.section.${kind}`),
     description: kind === "head-referee" ? headRefereeScope(event, translate) : translate(`app.eventDay.section.${kind}.description`),
     later: !LIVE_SECTIONS.has(kind),
-    note: kind === "head-referee" || kind === "event-admin" ? translate("app.eventDay.section.matchDetailNote") : null,
+    note: kind === "volunteer-coordinator" ? translate("app.eventDay.section.officialsNote") : null,
   }));
 }
 
@@ -104,6 +104,8 @@ const LIVE_SECTIONS: ReadonlySet<EventDaySectionKind> = new Set([
   "arenas",
   "timeline",
   "brackets",
+  "event-admin",
+  "head-referee",
   "check-in-desk",
   "gear-check",
 ]);

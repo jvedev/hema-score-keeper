@@ -24,6 +24,7 @@ import {
   renderDayMyMatchesScreen,
   renderDayTimelineScreen,
 } from "./screens/day-overview";
+import { renderDayManageScreen } from "./screens/day-manage";
 import { renderDeskScreen } from "./screens/desk";
 import { renderRingScreen } from "./screens/ring";
 import { linkAccount, renderLinkLanding, renderLinkScreen } from "./screens/link";
@@ -205,6 +206,9 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "day-timeline":
         cleanup = await renderDayTimelineScreen(screen, context, next.eventId);
+        break;
+      case "day-manage":
+        cleanup = await renderDayManageScreen(screen, context, next.eventId);
         break;
       case "day-my-matches":
         cleanup = await renderDayMyMatchesScreen(screen, context, next.eventId);

@@ -694,6 +694,8 @@ export class EventPlannerView extends BaseComponent {
     const slotHeaders = allSlots
       .map((slot, index) => {
         const nextSlot = allSlots[index + 1];
+        // Moved on the day in the event-day app: this slot and all later ones.
+        start += slot.shiftMinutes ?? 0;
         const header = this.renderSlotHeader(slot, start, schedule.currentTimeSlotId ?? undefined, nextSlot?.id);
         start += slot.durationMinutes;
         return slots.includes(slot) ? header : "";

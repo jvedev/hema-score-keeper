@@ -273,6 +273,8 @@ export interface ApiScheduleTimeSlot {
   scheduleId: string;
   order: number;
   durationMinutes: number;
+  /** Moved on the day in the event-day app: this slot and all later ones start this much later (negative: earlier). */
+  shiftMinutes?: number;
   label: string;
   color: string | null;
   isBreak: boolean;

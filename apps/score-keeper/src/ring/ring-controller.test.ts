@@ -322,6 +322,21 @@ describe("ring mode", () => {
     await vi.waitFor(() => expect(api.calls).toContain("clock 75/false"));
   });
 
+  it("an open bout ended elsewhere (a disqualification) goes back to the ring and says so", async () => {
+    asKeeper();
+    (api.ring as RingByToken).bouts[0]!.status = "RUNNING";
+    const ring = controller();
+    await ring.open("tok");
+    await ring.openBout("b1");
+    await ring.reload();
+    expect(state()).toMatchObject({ screen: "bout", boutId: "b1" });
+    (api.ring as RingByToken).bouts[0]!.status = "DONE";
+    await ring.reload();
+    expect(state()).toMatchObject({ screen: "ring", boutId: null, readOnly: false, notice: { key: "ring.boutEnded" } });
+    await ring.openBout("b2");
+    expect(state()).toMatchObject({ screen: "bout", boutId: "b2", notice: null });
+  });
+
   it("taken over turns read-only", async () => {
     asKeeper();
     const ring = controller();

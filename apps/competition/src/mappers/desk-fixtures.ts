@@ -31,6 +31,7 @@ export function person(overrides: Partial<DeskParticipant> = {}): DeskParticipan
     checkedInBy: null,
     tournaments: [{ id: "t1", name: "Longsword" }],
     tiles: [],
+    mayWithdraw: false,
     ...overrides,
   };
 }

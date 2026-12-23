@@ -88,6 +88,11 @@ export function sectionActionHtml(section: EventDaySection, eventId: string, bra
       return `<div class="row">${navLink({ name: "day-arenas", eventId }, open)}</div>`;
     case "timeline":
       return `<div class="row">${navLink({ name: "day-timeline", eventId }, open)}</div>`;
+    case "event-admin":
+      return `<div class="row">${navLink({ name: "day-manage", eventId }, open, true)}</div>`;
+    case "head-referee":
+      return `<p class="muted">${escapeHtml(t("app.eventDay.section.head-referee.how"))}</p>
+        <div class="row">${navLink({ name: "day-arenas", eventId }, t("app.eventDay.section.arenas"))}${navLink({ name: "desk", eventId, mode: "check-in" }, t("app.eventDay.section.check-in-desk"))}</div>`;
     case "check-in-desk":
       return `<div class="row">${navLink({ name: "desk", eventId, mode: "check-in" }, open, true)}</div>`;
     case "gear-check":

@@ -1412,3 +1412,121 @@ a.button.primary {
   font-size: 1.05rem;
   text-align: center;
 }
+
+/* ---------- match control, officials, day management (plan 2026-12-23 phase 7) ---------- */
+button.danger {
+  border-color: var(--rust);
+  color: var(--rust);
+}
+
+.match-control,
+.checklist {
+  display: grid;
+  gap: 10px;
+}
+
+.match-control h2,
+.match-control p,
+.checklist p,
+.checklist ul {
+  margin: 0;
+}
+
+.checklist {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.control-warning {
+  padding: 8px 10px;
+  border-left: 3px solid var(--rust);
+  background: var(--raised);
+}
+
+.dialog-form p {
+  margin: 0;
+}
+
+.choice-list {
+  display: grid;
+  gap: 8px;
+}
+
+.correction-head,
+.correction-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: center;
+}
+
+.correction-head[data-rounds],
+.correction-row:has([name="round"]) {
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 44px;
+}
+
+.correction-head {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.correction-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.correction-rows {
+  display: grid;
+  gap: 6px;
+  max-height: 34vh;
+  margin: 0;
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.correction-row input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.correction-row button {
+  min-height: 44px;
+  padding: 0;
+}
+
+.correction-warnings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.day-officials {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-officials li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.manage-slot {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.correction-double {
+  grid-column: 1 / -1;
+}
+
+.correction-double[hidden] {
+  display: none;
+}

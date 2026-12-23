@@ -153,7 +153,7 @@ describe("match control", () => {
       await refused("/day/matches/semi-1/reset", referee, body, 403, "NO_MATCH_CONTROL");
       await refused("/day/matches/p1/correction", referee, { ...body, reason: " " }, 400, "REASON_REQUIRED");
       expect((await ok("GET", "/day/matches/p1", people.anna)).control).toBeNull();
-      expect((await ok("GET", "/day/matches/p1", referee)).control).toMatchObject({ moves: "POOL", arenas: [], fighters: [], dependents: [] });
+      expect((await ok("GET", "/day/matches/p1", referee)).control).toMatchObject({ moves: "POOL", rounds: 1, arenas: [], fighters: [], dependents: [] });
       expect((await ok("GET", "/day/matches/semi-1", referee)).control).toBeNull();
       await ctx.database.updateTable("Event").set({ status: "FINISHED" }).where("id", "=", EVENT).execute();
       await refused("/day/matches/p1/correction", referee, body, 409, "EVENT_NOT_LIVE");
@@ -307,6 +307,19 @@ describe("match control", () => {
       expect(ring.sourceArenaId).toBe("ring-3");
       await fight("semi-2", 1, 0);
       await refused("/day/matches/semi-2/move", admin, { reason: "x", arenaId: "ring-1" }, 409, "ALREADY_FOUGHT");
+    });
+
+    it("a ring shared by two tournaments belongs to the one that fights there first", async () => {
+      const owner = async (arenaId: string) =>
+        (await ctx.database.selectFrom("LiveRing").innerJoin("LiveTournament", "LiveTournament.id", "LiveRing.tournamentId")
+          .select("LiveTournament.sourceTournamentId as id").where("sourceArenaId", "=", arenaId).executeTakeFirst())?.id;
+      // The bracket (slot 2) is projected last, but the pool (slot 1) comes first.
+      expect(await owner("ring-1")).toBe("t");
+      for (const id of ["p1", "p2", "p3"]) await fight(id, 1, 0);
+      expect(await owner("ring-1")).toBe("k");
+      // Back to be fought again: its officials get the ring back.
+      await change("p1", "reset", {});
+      expect(await owner("ring-1")).toBe("t");
     });
 
     it("moves a pool as a whole, keeping its matches, until it has started", async () => {

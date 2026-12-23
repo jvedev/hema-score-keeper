@@ -73,12 +73,13 @@ describe("arena detail", () => {
       phases: [
         {
           ...phase(),
+          officials: [{ id: "d1", role: "JUDGE", userId: "u7", name: "Olaf" }],
           standings: [
             { rank: 1, entryId: "eA", name: "Anna", matchesPlayed: 2, wins: 2, losses: 0, ties: 0, pointsScored: 6, pointsConceded: 2, netPoints: 4, matchPoints: 6 },
           ],
           matches: [match(), match({ id: "m2", mine: true, status: "UPCOMING", scoreA: null, scoreB: null, winnerEntryId: null })],
         },
-        { ...phase({ id: "ph2", status: "NOT_STARTED", stage: { id: "s9", name: "Elimination", type: "ELIMINATION" } }), standings: null, matches: [] },
+        { ...phase({ id: "ph2", status: "NOT_STARTED", stage: { id: "s9", name: "Elimination", type: "ELIMINATION" } }), standings: null, matches: [], officials: null },
       ],
     };
     const html = arenaHtml(data, "e1");
@@ -89,6 +90,8 @@ describe("arena detail", () => {
     expect(html).toContain("3 : 2");
     expect(html).toContain("app.eventDay.arena.noMatches");
     expect(html.match(/<table/g)).toHaveLength(1);
+    expect(html.match(/data-replace-official="d1"/g)).toHaveLength(1);
+    expect(html.match(/app.control.officials</g)).toHaveLength(1);
   });
 
   it("an empty arena", () => {
@@ -102,9 +105,9 @@ describe("timeline", () => {
       now: "",
       currentSlotId: "s2",
       slots: [
-        { id: "s1", label: "Check-in", plannedStart: "", plannedStartTime: "09:00", durationMinutes: 30, isBreak: false, isCheckIn: true, phases: [] },
-        { id: "s2", label: "Morning", plannedStart: "", plannedStartTime: "09:30", durationMinutes: 90, isBreak: false, isCheckIn: false, phases: [phase()] },
-        { id: "s3", label: "Lunch", plannedStart: "", plannedStartTime: "11:00", durationMinutes: 30, isBreak: true, isCheckIn: false, phases: [] },
+        { id: "s1", label: "Check-in", plannedStart: "", plannedStartTime: "09:00", durationMinutes: 30, shiftMinutes: 0, isBreak: false, isCheckIn: true, phases: [] },
+        { id: "s2", label: "Morning", plannedStart: "", plannedStartTime: "09:30", durationMinutes: 90, shiftMinutes: 0, isBreak: false, isCheckIn: false, phases: [phase()] },
+        { id: "s3", label: "Lunch", plannedStart: "", plannedStartTime: "11:00", durationMinutes: 30, shiftMinutes: 0, isBreak: true, isCheckIn: false, phases: [] },
       ],
     };
     const html = timelineHtml(data, "e1");
@@ -183,6 +186,7 @@ describe("match detail", () => {
     arena: { id: "a1", name: "Arena 1" },
     detail: "RESULT",
     full: null,
+    control: null,
   };
 
   it("result only for other people's matches", () => {
@@ -203,10 +207,11 @@ describe("match detail", () => {
           warningsA: 1,
           warningsB: 0,
           exchanges: [
-            { seq: 1, kind: "EXCHANGE", pointsA: 2, pointsB: 0, isDouble: false, firstScorer: "A", round: 1, at: "", time: "10:31:05", undone: false },
-            { seq: 2, kind: "EXCHANGE", pointsA: 0, pointsB: 1, isDouble: false, firstScorer: "B", round: 1, at: "", time: "10:31:50", undone: true },
+            { seq: 1, clientExchangeId: "x1", kind: "EXCHANGE", pointsA: 2, pointsB: 0, isDouble: false, firstScorer: "A", round: 1, at: "", time: "10:31:05", undone: false },
+            { seq: 2, clientExchangeId: "x2", kind: "EXCHANGE", pointsA: 0, pointsB: 1, isDouble: false, firstScorer: "B", round: 1, at: "", time: "10:31:50", undone: true },
           ],
           corrections: [{ revision: 1, at: "", time: "10:40", byName: "Hans", oldScoreA: 2, oldScoreB: 2 }],
+          changes: [{ kind: "FIGHTER_REPLACED", reason: "injured", details: { oldName: "Kees", name: "Anna" }, byName: "Rik", at: "", time: "10:20" }],
         },
       },
       "en-GB",
@@ -217,7 +222,9 @@ describe("match detail", () => {
     expect(html).toContain("10:31:05");
     expect(html).toContain('<tr class="undone"><td>10:31:50</td>');
     expect(html).toContain('"name":"Hans","score":"2 : 2"');
+    expect(html).toContain('10:20 · app.control.change.FIGHTER_REPLACED {"oldName":"Kees","name":"Anna"} · app.control.change.by {"name":"Rik"} · injured');
     expect(html).not.toContain("app.eventDay.match.resultOnly");
+    expect(html).not.toContain("match-control");
   });
 });
 
@@ -262,6 +269,8 @@ describe("Event page section actions", () => {
     expect(sectionActionHtml(section("my-matches"), "e1", null)).toContain('href="/events/e1/me/matches"');
     expect(sectionActionHtml(section("my-duties"), "e1", null)).toContain('href="/events/e1/me/duties"');
     expect(sectionActionHtml(section("ringmaster"), "e1", null)).toContain("open-ringmaster");
+    expect(sectionActionHtml(section("event-admin"), "e1", null)).toContain('href="/events/e1/manage"');
+    expect(sectionActionHtml(section("head-referee"), "e1", null)).toContain('href="/events/e1/arenas"');
     expect(sectionActionHtml(section("check-in-desk"), "e1", null)).toContain('href="/events/e1/desk"');
     expect(sectionActionHtml(section("gear-check"), "e1", null)).toContain('href="/events/e1/gear"');
   });
@@ -275,7 +284,7 @@ describe("Event page section actions", () => {
   });
 
   it("later sections say so, with their note", () => {
-    const html = sectionActionHtml(section("head-referee", true, "note text"), "e1", null);
+    const html = sectionActionHtml(section("volunteer-coordinator", true, "note text"), "e1", null);
     expect(html).toContain("note text");
     expect(html).toContain("app.eventDay.later");
   });

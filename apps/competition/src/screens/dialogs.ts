@@ -69,3 +69,61 @@ export async function askObjectionReason(): Promise<string | null> {
   );
   return answer === "send" ? reason : null;
 }
+
+/**
+ * A form in a dialog that stays open while it is being sent. `submit` answers what is wrong (shown in the dialog), or
+ * null when it is done. Resolves true once done, false when cancelled.
+ */
+export async function formDialog(spec: {
+  title: string;
+  /** HTML; everything in it must already be escaped. */
+  body: string;
+  submitLabel: string;
+  danger?: boolean;
+  setUp?: ((form: HTMLFormElement) => void) | undefined;
+  submit(form: HTMLFormElement): Promise<string | null>;
+}): Promise<boolean> {
+  const answer = await openDialog(
+    `<form class="dialog-form" novalidate>
+      <h2 class="title"></h2>
+      ${spec.body}
+      <p class="error" role="alert" hidden></p>
+      <div class="row">
+        <button type="button" class="cancel">${t("app.cancel")}</button>
+        <button type="submit" class="${spec.danger ? "danger" : "primary"} confirm"></button>
+      </div>
+    </form>`,
+    (dialog) => {
+      const form = dialog.querySelector("form")!;
+      const error = dialog.querySelector<HTMLElement>(".error")!;
+      const confirm = dialog.querySelector<HTMLButtonElement>(".confirm")!;
+      dialog.querySelector(".title")!.textContent = spec.title;
+      confirm.textContent = spec.submitLabel;
+      dialog.querySelector(".cancel")!.addEventListener("click", () => dialog.close(""));
+      spec.setUp?.(form);
+      let busy = false;
+      // Escape while sending would hide whether it worked.
+      dialog.addEventListener("cancel", (event) => {
+        if (busy) event.preventDefault();
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (busy) return;
+        busy = true;
+        confirm.disabled = true;
+        error.hidden = true;
+        void spec.submit(form).then((problem) => {
+          busy = false;
+          confirm.disabled = false;
+          if (problem === null) {
+            dialog.close("ok");
+            return;
+          }
+          error.textContent = problem;
+          error.hidden = false;
+        });
+      });
+    },
+  );
+  return answer === "ok";
+}
