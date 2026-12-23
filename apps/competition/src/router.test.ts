@@ -16,6 +16,8 @@ const cases: Array<[string, Route]> = [
   ["/hema-score-keeper/competition/link/Xy_-9z", { name: "link", code: "Xy_-9z" }],
   ["/hema-score-keeper/competition/events/e1", { name: "event-day", eventId: "e1" }],
   ["/hema-score-keeper/competition/events/e1/my-code", { name: "my-code", eventId: "e1" }],
+  ["/hema-score-keeper/competition/events/e1/desk", { name: "desk", eventId: "e1", mode: "check-in" }],
+  ["/hema-score-keeper/competition/events/e1/gear", { name: "desk", eventId: "e1", mode: "checks" }],
   ["/hema-score-keeper/competition/events/e1/arenas", { name: "day-arenas", eventId: "e1" }],
   ["/hema-score-keeper/competition/events/e1/arenas/a1", { name: "day-arena", eventId: "e1", arenaId: "a1" }],
   ["/hema-score-keeper/competition/events/e1/timeline", { name: "day-timeline", eventId: "e1" }],

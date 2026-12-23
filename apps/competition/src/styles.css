@@ -1064,3 +1064,320 @@ h2 {
 .bracket-row[data-won] {
   font-weight: 700;
 }
+
+/* ---------- check-in desk and gear check (phase 5): used standing at a door, so big touch targets ---------- */
+a.button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--night);
+  font-weight: 700;
+}
+
+.desk-screen {
+  gap: 14px;
+}
+
+.desk-head {
+  display: grid;
+  gap: 10px;
+}
+
+.desk-counts {
+  margin: 6px 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.desk-closed {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--brass);
+  border-radius: 10px;
+  color: var(--brass);
+}
+
+.desk-big {
+  min-height: 52px;
+  padding: 12px 20px;
+  font-size: 1.05rem;
+}
+
+.desk-list-view {
+  display: grid;
+  gap: 10px;
+}
+
+.desk-search {
+  min-height: 52px;
+  font-size: 1.1rem;
+}
+
+.desk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.desk-filter {
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+.desk-filter[aria-pressed="true"] {
+  border-color: var(--brass);
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.desk-filter-count {
+  color: var(--muted);
+}
+
+.desk-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desk-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--plate);
+}
+
+.desk-row[data-in] {
+  border-color: color-mix(in srgb, var(--verdigris) 50%, var(--rule));
+}
+
+.desk-row[data-withdrawn] {
+  opacity: 0.6;
+}
+
+.desk-person {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.desk-person strong {
+  font-size: 1.05rem;
+}
+
+.desk-side {
+  padding-right: 10px;
+  white-space: nowrap;
+}
+
+.desk-in {
+  color: var(--verdigris);
+  font-weight: 700;
+}
+
+.desk-quick {
+  min-height: 48px;
+}
+
+.desk-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.desk-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.desk-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--rule);
+}
+
+.desk-dot[data-state="PASSED"] {
+  background: var(--verdigris);
+}
+
+.desk-dot[data-state="FAILED"] {
+  background: var(--rust);
+}
+
+.desk-detail {
+  display: grid;
+  gap: 14px;
+}
+
+.desk-person-head p {
+  margin: 4px 0 0;
+}
+
+.desk-name {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.desk-added {
+  margin: 0;
+  color: var(--verdigris);
+  font-weight: 700;
+}
+
+.desk-in-status {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.desk-check-in-block[data-in] .desk-in-status {
+  color: var(--verdigris);
+  font-weight: 700;
+}
+
+.desk-check-in {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.3rem;
+}
+
+.desk-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.desk-tile {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 2px solid var(--rule);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--ink);
+  text-align: left;
+}
+
+.desk-tile-label {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.desk-tile[data-state="PASSED"] {
+  border-color: var(--verdigris);
+  background: color-mix(in srgb, var(--verdigris) 28%, var(--plate));
+}
+
+.desk-tile[data-state="FAILED"] {
+  border-color: var(--rust);
+  background: color-mix(in srgb, var(--rust) 28%, var(--plate));
+}
+
+.desk-tile[data-readonly] {
+  opacity: 0.55;
+}
+
+.desk-tile-by {
+  color: var(--muted);
+}
+
+.desk-note {
+  display: grid;
+  gap: 6px;
+}
+
+.desk-door {
+  gap: 12px;
+}
+
+.desk-fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.desk-check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.desk-check input {
+  width: 24px;
+  height: 24px;
+}
+
+.desk-people-results {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desk-people-results .desk-person {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.desk-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-weight: 700;
+}
+
+.desk-link input {
+  font-size: 0.95rem;
+}
+
+.qr-scan {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--night);
+}
+
+.qr-scan-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.qr-scan-bar button {
+  min-height: 48px;
+}
+
+.qr-scan video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.qr-scan-status {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 1.05rem;
+  text-align: center;
+}

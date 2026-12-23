@@ -82,6 +82,10 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
   kinds.add("brackets");
   if (event.isEventAdmin) kinds.add("event-admin");
   for (const role of event.roles) kinds.add(ROLE_SECTION[role.role]);
+  // Phase 5 decision 11: head referees and Event admins run both desk screens; the coordinator checks people in.
+  const headReferee = event.roles.some((role) => role.role === "HEAD_REFEREE");
+  if (event.isEventAdmin || headReferee || event.roles.some((role) => role.role === "VOLUNTEER_COORDINATOR")) kinds.add("check-in-desk");
+  if (event.isEventAdmin || headReferee) kinds.add("gear-check");
   return ORDER.filter((kind) => kinds.has(kind)).map((kind) => ({
     kind,
     title: translate(`app.eventDay.section.${kind}`),
@@ -100,6 +104,8 @@ const LIVE_SECTIONS: ReadonlySet<EventDaySectionKind> = new Set([
   "arenas",
   "timeline",
   "brackets",
+  "check-in-desk",
+  "gear-check",
 ]);
 
 /** A head referee may hold the role for several tournaments, or for the whole Event. */
@@ -158,7 +164,10 @@ export function eventWhen(event: Pick<EventDayEvent, "date" | "startTime">, loca
   return event.startTime ? `${formatted} · ${event.startTime}` : formatted;
 }
 
+/** The prefix of the own QR code's text; the desk scanner reads it back (`parseParticipantQr` in mappers/desk.ts). */
+export const PARTICIPANT_QR_PREFIX = "hema-ep:";
+
 /** What the own QR code holds (decision 9): opaque, useless without desk rights. */
 export function participantQrText(participantId: string): string {
-  return `hema-ep:${participantId}`;
+  return `${PARTICIPANT_QR_PREFIX}${participantId}`;
 }

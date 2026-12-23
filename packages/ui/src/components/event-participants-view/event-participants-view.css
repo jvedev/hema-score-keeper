@@ -488,3 +488,23 @@ button:disabled {
 .participant-actions .btn-secondary-action + .btn-secondary-action {
   margin-left: 0.35rem;
 }
+
+/* Check-in column. */
+.participant-check-in {
+  white-space: nowrap;
+}
+
+.participant-check-in.is-checked-in .check-in-time {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--admin-accent, #2563eb);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  text-decoration: underline;
+  margin-left: 0.5rem;
+}

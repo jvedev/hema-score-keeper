@@ -19,6 +19,8 @@ export type Route =
   | { name: "event-day"; eventId: string }
   /** The person's own QR code for the desk. */
   | { name: "my-code"; eventId: string }
+  /** The check-in desk (`/desk`, check-in mode) and gear check (`/gear`, checks mode): one screen (plan phase 5). */
+  | { name: "desk"; eventId: string; mode: "check-in" | "checks" }
   /** Event-day overviews (plan phase 4): all arenas, one arena, the timeline, own matches and duties, a match, a bracket. */
   | { name: "day-arenas"; eventId: string }
   | { name: "day-arena"; eventId: string; arenaId: string }
@@ -44,6 +46,7 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   link: "home",
   "event-day": "home",
   "my-code": "home",
+  desk: "home",
   "day-arenas": "home",
   "day-arena": "home",
   "day-timeline": "home",
@@ -89,6 +92,8 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
     return { name: "my-code", eventId: id };
   }
   if (first === "events" && id && parts.length === 3) {
+    if (second === "desk") return { name: "desk", eventId: id, mode: "check-in" };
+    if (second === "gear") return { name: "desk", eventId: id, mode: "checks" };
     if (second === "arenas") return { name: "day-arenas", eventId: id };
     if (second === "timeline") return { name: "day-timeline", eventId: id };
   }
@@ -153,6 +158,8 @@ function relativePath(route: Route): string {
       return `events/${e(route.eventId)}`;
     case "my-code":
       return `events/${e(route.eventId)}/my-code`;
+    case "desk":
+      return `events/${e(route.eventId)}/${route.mode === "checks" ? "gear" : "desk"}`;
     case "day-arenas":
       return `events/${e(route.eventId)}/arenas`;
     case "day-arena":

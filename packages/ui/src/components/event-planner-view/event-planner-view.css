@@ -904,3 +904,26 @@ button:disabled {
 .auto-counts input {
   width: 100%;
 }
+
+.planner-pool-notice {
+  padding: 0.7rem;
+  border-radius: 0.4rem;
+  border: 1px solid #f59e0b;
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+}
+
+.checked-in-only {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.not-checked-in-marker {
+  flex: none;
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, #f59e0b 25%, transparent);
+  color: #92400e;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

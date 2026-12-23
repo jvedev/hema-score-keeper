@@ -787,10 +787,84 @@ describe("stage and tournament actions", () => {
     await vi.waitFor(() => expect($("form[data-form='edit-tournament']")).toBeNull());
 
     expect(fetchMock.mock.calls[0]![0]).toContain("/tournaments/trn-1");
-    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ name: "Open Longsword 2026", rulesetId: "r2" });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ name: "Open Longsword 2026", rulesetId: "r2", doorAddsAllowed: false });
     expect($("form[data-form='edit-tournament']")).toBeNull();
     expect($(".tournament-title")!.textContent).toBe("Open Longsword 2026");
     expect(changed).not.toBeNull();
+  });
+
+  it("saves the door switch, and the protection check only when the Event checks per tournament", async () => {
+    const fetchMock = vi.fn(async () => json(mockEvent));
+    vi.stubGlobal("fetch", fetchMock);
+    $("[data-action='edit-tournament']")!.click();
+    expect($("form[data-form='edit-tournament'] [name='protectionCheck']")).toBeNull();
+    const door = $("form[data-form='edit-tournament'] [name='doorAddsAllowed']") as HTMLInputElement;
+    door.checked = true;
+    door.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    // The Event itself does not allow door adds yet: the form says so.
+    expect($("form[data-form='edit-tournament']")!.textContent).toContain("Door adds are off for the whole event");
+    ($("form[data-form='edit-tournament']") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ name: "Open Longsword", rulesetId: null, doorAddsAllowed: true });
+
+    fetchMock.mockClear();
+    view.event = { ...mockEvent, protectionCheckMode: "PER_TOURNAMENT", doorAddsAllowed: true };
+    $("[data-action='edit-tournament']")!.click();
+    const protection = $("form[data-form='edit-tournament'] [name='protectionCheck']") as HTMLInputElement;
+    expect(protection.checked).toBe(false);
+    protection.checked = true;
+    ($("form[data-form='edit-tournament']") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ name: "Open Longsword", rulesetId: null, doorAddsAllowed: false, protectionCheck: true });
+  });
+
+  it("adds, renames and removes weapons to check, keeping what was typed in the tournament form", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const calls: Array<{ url: string; method: string; body: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url: String(input), method: init?.method ?? "GET", body });
+      if (String(input).endsWith("/tournaments/trn-1/weapons")) return json({ id: "w-2", tournamentId: "trn-1", name: body.name, order: body.order });
+      if (String(input).endsWith("/tournament-weapons/w-1") && init?.method === "PATCH") return json({ id: "w-1", tournamentId: "trn-1", name: body.name, order: 1 });
+      return new Response(null, { status: 204 });
+    }));
+    const event = structuredClone(mockEvent);
+    event.tournaments[0]!.weapons = [{ id: "w-1", tournamentId: "trn-1", name: "Steel longsword", order: 1 }];
+    view.event = event;
+    $("[data-action='edit-tournament']")!.click();
+    expect($(".tournament-weapons")!.textContent).toContain("Leave empty when the tournament supplies its own weapons.");
+    const name = $("form[data-form='edit-tournament'] [name='name']") as HTMLInputElement;
+    name.value = "Renamed while editing";
+    name.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+
+    const add = $("form[data-form='weapon-add']") as HTMLFormElement;
+    add.querySelector<HTMLInputElement>("[name='name']")!.value = "Dagger";
+    add.requestSubmit();
+    await vi.waitFor(() => expect($$(".weapon-list li")).toHaveLength(2));
+    expect(calls[0]).toMatchObject({ method: "POST", body: { name: "Dagger", order: 2 } });
+    expect(($("form[data-form='edit-tournament'] [name='name']") as HTMLInputElement).value).toBe("Renamed while editing");
+
+    const rename = $("form[data-form='weapon-rename'][data-weapon-id='w-1']") as HTMLFormElement;
+    rename.querySelector<HTMLInputElement>("[name='name']")!.value = "Synthetic longsword";
+    rename.requestSubmit();
+    await vi.waitFor(() => expect(($("form[data-weapon-id='w-1'] [name='name']") as HTMLInputElement).value).toBe("Synthetic longsword"));
+    expect(calls[1]).toMatchObject({ method: "PATCH", body: { name: "Synthetic longsword" } });
+
+    ($("[data-action='weapon-remove'][data-weapon-id='w-1']") as HTMLButtonElement).click();
+    await vi.waitFor(() => expect($$(".weapon-list li")).toHaveLength(1));
+    expect(calls[2]).toMatchObject({ method: "DELETE" });
+    expect(calls[2]!.url).toContain("/tournament-weapons/w-1");
+    expect(($(".weapon-list [name='name']") as HTMLInputElement).value).toBe("Dagger");
+  });
+
+  it("explains a refused weapon by its reason", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ error: "Exists.", reason: "WEAPON_EXISTS" }, 409)));
+    $("[data-action='edit-tournament']")!.click();
+    expect($(".weapons-empty")).not.toBeNull();
+    const add = $("form[data-form='weapon-add']") as HTMLFormElement;
+    add.querySelector<HTMLInputElement>("[name='name']")!.value = "Dagger";
+    add.requestSubmit();
+    await vi.waitFor(() => expect($(".tournament-weapons [role='alert']")?.textContent).toContain("This tournament already has a weapon with that name."));
   });
 
   it("keeps the tournament form open with the server's refusal", async () => {

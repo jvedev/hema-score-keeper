@@ -42,7 +42,7 @@ describe("event-day sections", () => {
 
   it("no My code without an event participant (an Event admin only); the admin gets the match-detail note", () => {
     const sections = eventDaySections(event({ isEventAdmin: true }), translate);
-    expect(sections.map((section) => section.kind)).toEqual([...OVERVIEWS, "event-admin"]);
+    expect(sections.map((section) => section.kind)).toEqual([...OVERVIEWS, "event-admin", "check-in-desk", "gear-check"]);
     const admin = sections.find((section) => section.kind === "event-admin")!;
     expect(admin.later).toBe(true);
     expect(admin.note).toBe("app.eventDay.section.matchDetailNote");
@@ -54,7 +54,24 @@ describe("event-day sections", () => {
     expect(sections.every((section) => !section.later)).toBe(true);
   });
 
-  it("orders every role's section, one each; the role sections stay for later", () => {
+  it("the desk sections: both for head referees and Event admins, check-in for the coordinator, live", () => {
+    const kinds = (overrides: Partial<EventDayEvent>) =>
+      eventDaySections(event(overrides), translate)
+        .filter((section) => section.kind === "check-in-desk" || section.kind === "gear-check")
+        .map((section) => [section.kind, section.later]);
+    const both = [
+      ["check-in-desk", false],
+      ["gear-check", false],
+    ];
+    expect(kinds({ isEventAdmin: true })).toEqual(both);
+    expect(kinds({ roles: [{ role: "HEAD_REFEREE", tournamentId: "t1", tournamentName: "Longsword" }] })).toEqual(both);
+    expect(kinds({ roles: [{ role: "VOLUNTEER_COORDINATOR", tournamentId: null, tournamentName: null }] })).toEqual([["check-in-desk", false]]);
+    expect(kinds({ roles: [{ role: "CHECK_IN_DESK", tournamentId: null, tournamentName: null }] })).toEqual([["check-in-desk", false]]);
+    expect(kinds({ roles: [{ role: "GEAR_CHECKER", tournamentId: null, tournamentName: null }] })).toEqual([["gear-check", false]]);
+    expect(kinds({ roles: [{ role: "DIRECTOR", tournamentId: null, tournamentName: null }] })).toEqual([]);
+  });
+
+  it("orders every role's section, one each; the other role sections stay for later", () => {
     const sections = eventDaySections(
       event({
         participantId: "p1",
@@ -87,8 +104,6 @@ describe("event-day sections", () => {
       "head-referee",
       "volunteer-coordinator",
       "director",
-      "check-in-desk",
-      "gear-check",
     ]);
     expect(sections.filter((section) => section.note !== null).map((section) => section.kind)).toEqual(["event-admin", "head-referee"]);
     expect(sections.find((section) => section.kind === "head-referee")!.description).toBe(

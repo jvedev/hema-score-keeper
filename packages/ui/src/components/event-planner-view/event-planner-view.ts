@@ -9,12 +9,14 @@ import {
   type ApiEventScheduleResponse,
   type ApiEntry,
   type ApiEventParticipant,
+  type ApiPoolNotices,
   type ApiRuleset,
   type ApiScheduledPhase,
   type ApiScheduleTimeSlot,
   type ApiStage,
   type ScheduleRole,
 } from "@hema/event-admin-api";
+import { poolNoticeFighters } from "../event-overview-view/pool-notice.js";
 import { participantSkillLevel, pickVolunteer, volunteerCandidates, type VolunteerCandidate, type VolunteerRole } from "./volunteer-picking.js";
 
 export class EventPlannerView extends BaseComponent {
@@ -42,6 +44,10 @@ export class EventPlannerView extends BaseComponent {
   #assigningVolunteers = false;
   #dragSourceParticipant: { kind: "volunteer" | "fighter"; userId: string; tournamentId: string } | undefined;
   #assigningFighters = false;
+  /** "Checked-in fighters only" for random assignment; undefined = the default (on from CHECK_IN, off before). */
+  #checkedInOnly: boolean | undefined;
+  /** Checked-in fighters in no pool yet (Event admins only; null otherwise). */
+  #poolNotices: ApiPoolNotices | null = null;
 
   static get observedAttributes(): string[] {
     return ["event-id"];
@@ -98,15 +104,23 @@ export class EventPlannerView extends BaseComponent {
 
     try {
       this.#events = await this.#api.listEvents();
-      const [scheduleData, participants] = this.#eventId
-        ? await Promise.all([this.#api.getEventSchedule(this.#eventId), this.#api.listEventParticipants(this.#eventId)])
-        : [undefined, []];
+      const [scheduleData, participants, poolNotices] = this.#eventId
+        ? await Promise.all([
+          this.#api.getEventSchedule(this.#eventId),
+          this.#api.listEventParticipants(this.#eventId),
+          // Only Event admins may read the notice; anyone else plans without it.
+          this.#api.poolNotices(this.#eventId).catch(() => null),
+        ])
+        : [undefined, [], null];
+      if (scheduleData?.event.id !== this.#scheduleData?.event.id) this.#checkedInOnly = undefined;
       this.#scheduleData = scheduleData;
       this.#participants = participants;
+      this.#poolNotices = poolNotices;
       this.startAutoCountsAtMinimums();
     } catch (error) {
       this.#scheduleData = undefined;
       this.#participants = [];
+      this.#poolNotices = null;
       this.#error = error instanceof Error ? error.message : "The planner could not be loaded.";
     } finally {
       this.#loading = false;
@@ -139,6 +153,10 @@ export class EventPlannerView extends BaseComponent {
     if (target instanceof HTMLSelectElement && target.dataset.filter === "fighter-sort") {
       this.#fighterSort = target.value as "seed" | "jury" | "judge" | "name";
       this.renderPlanner();
+      return;
+    }
+    if (target instanceof HTMLInputElement && target.dataset.filter === "checked-in-only") {
+      this.#checkedInOnly = target.checked;
       return;
     }
     if (target instanceof HTMLInputElement && target.dataset.autoCount) {
@@ -620,6 +638,7 @@ export class EventPlannerView extends BaseComponent {
           </div>
         </header>
         ${this.#error ? `<p class="planner-error" role="alert">${escapeHtml(this.#error)}</p>` : ""}
+        ${this.renderPoolNotice()}
         ${this.#loading ? "<p>Loading planner...</p>" : ""}
         ${!this.#loading && !event ? "<p class=\"planner-empty\">Choose an event to create a schedule.</p>" : ""}
         ${event && schedule ? this.renderSchedule(event, schedule) : ""}
@@ -706,6 +725,7 @@ export class EventPlannerView extends BaseComponent {
               <button type="button" class="random-assign-button" data-click-action="random-assign-fighters" ${this.#assigningFighters || this.#loading ? "disabled" : ""}>
                 ${this.#assigningFighters ? "Assigning fighters..." : "Random assign fighters"}
               </button>
+              <label class="checkbox-label checked-in-only"><input type="checkbox" data-filter="checked-in-only"${this.checkedInOnly() ? " checked" : ""}> ${escapeHtml(t("planner.checkedInOnly"))}</label>
             </div>
           ` : ""}
           ${this.#mode === "volunteers" ? `
@@ -1010,6 +1030,33 @@ export class EventPlannerView extends BaseComponent {
     return `${filterControl}${sections || "<p class=\"planner-empty\">No fighters are available for this event.</p>"}`;
   }
 
+  /** The "new fighters are not in a pool yet" notice; nothing when there are none. */
+  private renderPoolNotice(): string {
+    const fighters = poolNoticeFighters(this.#poolNotices);
+    return fighters ? `<p class="planner-pool-notice" role="status">${escapeHtml(t("events.poolNotice.plannerText", { fighters }))}</p>` : "";
+  }
+
+  /** From check-in on, random assignment and the markers only count checked-in fighters (spec decision 8). */
+  private checkInStarted(): boolean {
+    const status = this.#scheduleData?.event.status;
+    return status === "CHECK_IN" || status === "LIVE";
+  }
+
+  private checkedInOnly(): boolean {
+    return this.#checkedInOnly ?? this.checkInStarted();
+  }
+
+  /** Whether the person has checked in; an entry in any tournament says so (check-in is per Event participant). */
+  private isCheckedIn(userId: string): boolean {
+    return (this.#scheduleData?.event.tournaments ?? []).some((tournament) =>
+      tournament.entries.some((entry) => entry.userId === userId && entry.checkedIn));
+  }
+
+  private renderNotCheckedInMarker(userId: string, username: string): string {
+    if (!this.checkInStarted() || this.isCheckedIn(userId)) return "";
+    return `<span class="not-checked-in-marker" title="${escapeHtml(t("planner.checkedInMissingLabel", { name: username }))}">${escapeHtml(t("planner.checkedInMissing"))}</span>`;
+  }
+
   private renderFighterSource(entry: ApiEntry, tournamentName: string, tournamentColor: string): string {
     const seedLabel = entry.seed === null ? "" : `Seed ${entry.seed}`;
     return `
@@ -1018,6 +1065,7 @@ export class EventPlannerView extends BaseComponent {
         <span class="fighter-source-text">
           <strong>${escapeHtml(entry.user.username)}</strong>
           <span>${escapeHtml(tournamentName)}${seedLabel ? ` · ${escapeHtml(seedLabel)}` : ""}</span>
+          ${this.renderNotCheckedInMarker(entry.userId, entry.user.username)}
         </span>
       </button>
     `;
@@ -1238,6 +1286,7 @@ export class EventPlannerView extends BaseComponent {
       return `
         <span class="fighter-assignment-slot fighter-assignment-slot-filled" data-volunteer-hover-key="assignment:${escapeHtml(assignment.id)}">
           <span class="fighter-assignment-slot-name">${escapeHtml(assignment.user.username)}</span>
+          ${this.renderNotCheckedInMarker(assignment.userId, assignment.user.username)}
           <button type="button" data-click-action="delete-assignment" data-id="${escapeHtml(assignment.id)}" aria-label="Remove ${escapeHtml(assignment.user.username)}" title="Remove ${escapeHtml(assignment.user.username)}">×</button>
           ${this.renderParticipantTooltip(assignment.userId, assignment.user.username)}
         </span>
@@ -1295,6 +1344,7 @@ export class EventPlannerView extends BaseComponent {
 
     try {
       const usedFighterIds = this.getAssignedFighterParticipantIds();
+      const checkedInOnly = this.checkedInOnly();
       const blockedTimeSlotsByUserId = this.buildBlockedTimeSlotsByUserId(scheduleData.schedule.timeSlots);
       const poolStates = this.buildPoolStates(scheduleData.schedule.timeSlots);
       const tournamentPoolStates = new Map<string, Array<PoolState>>();
@@ -1315,7 +1365,7 @@ export class EventPlannerView extends BaseComponent {
 
       for (const tournament of scheduleData.event.tournaments) {
         const fighters = tournament.entries
-          .filter((entry) => entry.participantStatus !== "WITHDRAWN" && !usedFighterIds.has(entry.userId))
+          .filter((entry) => entry.participantStatus !== "WITHDRAWN" && !usedFighterIds.has(entry.userId) && (!checkedInOnly || entry.checkedIn))
           .sort((left, right) => {
             const leftSeed = left.seed ?? Number.MAX_SAFE_INTEGER;
             const rightSeed = right.seed ?? Number.MAX_SAFE_INTEGER;

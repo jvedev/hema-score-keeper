@@ -88,6 +88,10 @@ export function sectionActionHtml(section: EventDaySection, eventId: string, bra
       return `<div class="row">${navLink({ name: "day-arenas", eventId }, open)}</div>`;
     case "timeline":
       return `<div class="row">${navLink({ name: "day-timeline", eventId }, open)}</div>`;
+    case "check-in-desk":
+      return `<div class="row">${navLink({ name: "desk", eventId, mode: "check-in" }, open, true)}</div>`;
+    case "gear-check":
+      return `<div class="row">${navLink({ name: "desk", eventId, mode: "checks" }, open, true)}</div>`;
     case "brackets":
       return brackets && brackets.length > 0
         ? `<div class="row">${brackets.map((tournament) => navLink({ name: "day-bracket", eventId, tournamentId: tournament.id }, tournament.name)).join("")}</div>`

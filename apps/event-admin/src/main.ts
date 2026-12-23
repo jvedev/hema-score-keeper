@@ -443,10 +443,13 @@ function renderEventOverview(container: HTMLElement, eventId: string): void {
     api.listEventCompetitions(eventId).catch(() => []),
     // Only Competition- and system-admin accounts may list managed Competitions; others have none to attach.
     api.listManagedCompetitions().catch(() => []),
+    // New checked-in fighters in no pool yet; only Event admins may read them (others see no notice).
+    api.poolNotices(eventId).catch(() => null),
   ])
-    .then(([event, competitions, managed]) => {
+    .then(([event, competitions, managed, poolNotices]) => {
       activeEvent = event;
       activeView.event = event;
+      activeView.poolNotices = poolNotices;
       activeView.competitions = competitions;
       activeView.attachableCompetitions = managed.filter((competition) => competition.eventId === null);
       activeView.loading = false;
@@ -649,6 +652,14 @@ function renderEventParticipants(container: HTMLElement, eventId: string): void 
   activeView.addEventListener("participant-new-link", (e: Event) => {
     const { id } = (e as CustomEvent<{ id: string }>).detail;
     void run(() => api.newParticipantLinkCode(id));
+  });
+  activeView.addEventListener("participant-check-in", (e: Event) => {
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    void run(() => api.checkInParticipant(id));
+  });
+  activeView.addEventListener("participant-undo-check-in", (e: Event) => {
+    const { id } = (e as CustomEvent<{ id: string }>).detail;
+    void run(() => api.undoCheckIn(id));
   });
 
   activeView.loading = true;

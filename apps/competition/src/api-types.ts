@@ -534,7 +534,8 @@ export interface DoorParticipantInput {
   clubId?: string | null;
   userId?: string;
   tournamentIds: string[];
-  isVolunteer: boolean;
+  /** Left out: the Event's "all fighters are volunteers" default applies. */
+  isVolunteer?: boolean;
 }
 
 export interface DoorParticipantResult {

@@ -1,5 +1,6 @@
 import css from "./event-overview-view.css?raw";
 import type { TournamentStructure } from "@hema/event-admin-api";
+import { poolNoticeFighters } from "./pool-notice.js";
 import { previousTournament, structureChoiceFrom, type TournamentStructureChoice } from "./tournament-structure-defaults.js";
 
 const TOURNAMENT_STRUCTURES: readonly TournamentStructure[] = [
@@ -22,7 +23,9 @@ import {
   type ApiEventCompetition,
   type ApiGoLiveChecklist,
   type EventAction,
+  type ApiPoolNotices,
   type OfficialRole,
+  type ProtectionCheckMode,
 } from "@hema/event-admin-api";
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import "../invite-share/invite-share.js";
@@ -61,7 +64,12 @@ const KNOWN_REFUSALS = [
   "PARTICIPANT_EXISTS",
   "PARTICIPANT_WITHDRAWN",
   "WITHDRAWAL_APPLIED",
+  "CHECK_IN_CLOSED",
+  "NO_DESK_ACCESS",
+  "WEAPON_EXISTS",
 ] as const;
+
+const PROTECTION_CHECK_MODES: readonly ProtectionCheckMode[] = ["NONE", "EVENT", "PER_TOURNAMENT"];
 
 /** The server's refusal in words: by its reason code when there is one, else its message. */
 export function refusalMessage(error: unknown): string {
@@ -96,6 +104,8 @@ export class EventOverviewView extends BaseComponent {
   #event: ApiEvent | null = null;
   #competitions: ApiEventCompetition[] = [];
   #attachableCompetitions: ApiEventCompetition[] = [];
+  /** New checked-in fighters in no pool yet (spec decision 7); the host loads them for Event admins. */
+  #poolNotices: ApiPoolNotices | null = null;
   #loading = false;
   #error: string | null = null;
   /** The Event's fighter colour list editor. */
@@ -135,6 +145,16 @@ export class EventOverviewView extends BaseComponent {
 
   set attachableCompetitions(value: ApiEventCompetition[]) {
     this.#attachableCompetitions = value;
+    this.renderView();
+  }
+
+  /** Checked-in fighters who are in no pool yet; shown as a notice under the header (hidden when empty). */
+  get poolNotices(): ApiPoolNotices | null {
+    return this.#poolNotices;
+  }
+
+  set poolNotices(value: ApiPoolNotices | null) {
+    this.#poolNotices = value;
     this.renderView();
   }
 
@@ -304,6 +324,9 @@ export class EventOverviewView extends BaseComponent {
     const endText = text("endTime");
     const endTimeMinutes = endText === null ? null : minutesOf(endText);
     const minimumOfficials = Object.fromEntries(OFFICIAL_ROLES.map((role) => [role, Number(data.get(`min-${role}`) ?? 0)])) as Record<OfficialRole, number>;
+    const doorAddsAllowed = data.get("doorAddsAllowed") === "on";
+    const modeValue = String(data.get("protectionCheckMode") ?? "");
+    const protectionCheckMode = PROTECTION_CHECK_MODES.find((mode) => mode === modeValue) ?? event.protectionCheckMode;
     this.#details = { busy: true, notice: null, error: null };
     this.renderView();
     try {
@@ -314,6 +337,8 @@ export class EventOverviewView extends BaseComponent {
         ...(startTimeMinutes === null ? {} : { startTimeMinutes }),
         endTimeMinutes,
         minimumOfficials,
+        doorAddsAllowed,
+        protectionCheckMode,
       });
       if (this.#event?.id !== event.id) return;
       this.#event = {
@@ -324,6 +349,8 @@ export class EventOverviewView extends BaseComponent {
         startTimeMinutes: updated.startTimeMinutes,
         endTimeMinutes: updated.endTimeMinutes,
         minimumOfficials: updated.minimumOfficials,
+        doorAddsAllowed: updated.doorAddsAllowed,
+        protectionCheckMode: updated.protectionCheckMode,
       };
       this.#details = { busy: false, notice: t("events.detailsSaved"), error: null };
     } catch (error) {
@@ -373,6 +400,7 @@ export class EventOverviewView extends BaseComponent {
             assigned: item.assigned,
             required: item.required,
           }))),
+          list(t("events.goLiveChecklist.notCheckedIn"), (checklist.notCheckedIn ?? []).map((item) => item.name)),
         ].join("");
         return warnings.trim() === ""
           ? `<p>${escapeHtml(t("events.goLiveChecklist.allClear"))}</p>`
@@ -388,6 +416,18 @@ export class EventOverviewView extends BaseComponent {
             <button type="button" class="btn-primary-action go-live-confirm"${checklist ? busy : " disabled"}>${escapeHtml(t("events.goLiveChecklist.confirm"))}</button>
           </div>
         </div>
+      </div>
+    `;
+  }
+
+  /** "New fighters are not in a pool yet" with a way to the planner; nothing when every checked-in fighter has a pool. */
+  #renderPoolNotice(): string {
+    const fighters = poolNoticeFighters(this.#poolNotices);
+    if (!fighters) return "";
+    return `
+      <div class="pool-notice" role="status">
+        <span>${escapeHtml(t("events.poolNotice.text", { fighters }))}</span>
+        <button type="button" class="btn-secondary-action pool-notice-open">${escapeHtml(t("events.poolNotice.open"))}</button>
       </div>
     `;
   }
@@ -408,6 +448,15 @@ export class EventOverviewView extends BaseComponent {
           ${OFFICIAL_ROLES.map((role) => `
             <label>${escapeHtml(t(`events.officialRole.${role}`))} <input name="min-${role}" type="number" min="0" step="1" required value="${evt.minimumOfficials[role]}"></label>
           `).join("")}
+        </fieldset>
+        <fieldset class="details-checks">
+          <label class="checkbox-row"><input type="checkbox" name="doorAddsAllowed"${evt.doorAddsAllowed ? " checked" : ""}> ${escapeHtml(t("events.settings.doorAdds"))}</label>
+          <p class="hint">${escapeHtml(t("events.settings.doorAddsHint"))}</p>
+          <label>${escapeHtml(t("events.protectionCheck"))}
+            <select name="protectionCheckMode">
+              ${PROTECTION_CHECK_MODES.map((mode) => `<option value="${mode}"${evt.protectionCheckMode === mode ? " selected" : ""}>${escapeHtml(t(`events.protectionCheck.${mode}`))}</option>`).join("")}
+            </select>
+          </label>
         </fieldset>
         ${this.#details.error ? `<p class="event-details-error" role="alert">${escapeHtml(this.#details.error)}</p>` : ""}
         ${this.#details.notice ? `<p class="event-details-notice" role="status">${escapeHtml(this.#details.notice)}</p>` : ""}
@@ -758,6 +807,7 @@ export class EventOverviewView extends BaseComponent {
           </div>
         </header>
         ${this.#lifecycle.error ? `<p class="transition-error" role="alert">${escapeHtml(this.#lifecycle.error)}</p>` : ""}
+        ${this.#renderPoolNotice()}
         ${this.#renderLifecycleDialog()}
 
         <details class="collapsible-section" data-section="details" ${this.#isSectionOpen("details", evt.status === "DRAFT") ? "open" : ""}>
@@ -985,6 +1035,11 @@ export class EventOverviewView extends BaseComponent {
     this.root.querySelector<HTMLButtonElement>(".roles-link-btn")?.addEventListener("click", () => {
       if (!this.#event) return;
       this.dispatchEvent(new CustomEvent("roles-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
+    });
+
+    this.root.querySelector<HTMLButtonElement>(".pool-notice-open")?.addEventListener("click", () => {
+      if (!this.#event) return;
+      this.dispatchEvent(new CustomEvent("planning-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
     });
 
     const planningBtn = this.root.querySelector<HTMLButtonElement>(".planning-link-btn:not(.participants-link-btn):not(.roles-link-btn)");

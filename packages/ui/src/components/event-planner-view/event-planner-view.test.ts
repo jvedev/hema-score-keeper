@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ApiEventParticipant, ApiMinimumOfficials } from "@hema/event-admin-api";
+import type { ApiEventParticipant, ApiMinimumOfficials, ApiPoolNotices } from "@hema/event-admin-api";
 import { installListPlannerEventsMock } from "../../../test/mocks/list-planner-events.mock.mjs";
 import { installLoadPlannerScheduleMock } from "../../../test/mocks/load-planner-schedule.mock.mjs";
 import "./event-planner-view";
@@ -241,6 +241,49 @@ describe("event-planner-view", () => {
     expect(phaseOne).toContain("fighter-1-8");
   });
 
+  it("assigns only checked-in fighters from check-in on, marks the others, and can switch that off", async () => {
+    // fighter-1-1 and fighter-1-2 are already in pool 1; fighter-1-3 officiates in the same time slot.
+    const checkedIn = ["fighter-1-1", "fighter-1-2", "fighter-1-5", "fighter-1-6", "fighter-2-1"];
+    const { assignmentCalls } = installPlannerFetchMock(false, { eventStatus: "CHECK_IN", checkedInUserIds: checkedIn });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    element.shadowRoot?.querySelector('[data-mode="fighters"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const onlyCheckedIn = await waitForElement<HTMLInputElement>(element.shadowRoot as ShadowRoot, 'input[data-filter="checked-in-only"]');
+    expect(onlyCheckedIn.checked).toBe(true);
+    expect(element.shadowRoot!.querySelector('.fighter-source[data-user-id="fighter-1-7"] .not-checked-in-marker')?.textContent).toBe("Not checked in");
+    expect(element.shadowRoot!.querySelector('.fighter-source[data-user-id="fighter-1-5"] .not-checked-in-marker')).toBeNull();
+
+    element.shadowRoot!.querySelector<HTMLButtonElement>('button[data-click-action="random-assign-fighters"]')!.click();
+    await expect.poll(() => assignmentCalls.length).toBe(3);
+    expect(assignmentCalls.map((call) => call.userId).sort()).toEqual(["fighter-1-5", "fighter-1-6", "fighter-2-1"]);
+    await expect.poll(() => element.shadowRoot!.querySelectorAll(".fighter-assignment-slot-filled").length).toBe(5);
+    expect(element.shadowRoot!.querySelectorAll(".fighter-assignment-slot-filled .not-checked-in-marker")).toHaveLength(0);
+
+    const toggle = element.shadowRoot!.querySelector<HTMLInputElement>('input[data-filter="checked-in-only"]')!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    element.shadowRoot!.querySelector<HTMLButtonElement>('button[data-click-action="random-assign-fighters"]')!.click();
+    await expect.poll(() => assignmentCalls.length).toBeGreaterThan(3);
+    await expect.poll(() => element.shadowRoot!.querySelectorAll(".fighter-assignment-slot-filled .not-checked-in-marker").length).toBeGreaterThan(0);
+  });
+
+  it("leaves the checked-in filter off and shows no markers before check-in, and shows the pool notice", async () => {
+    installPlannerFetchMock(false, {
+      poolNotices: { tournaments: [{ tournamentId: "tournament-1", tournamentName: "Open", fighters: [{ participantId: "p", userId: "u", name: "Late Fighter" }] }] },
+    });
+    window.history.replaceState({}, "", "/planning?eventId=event-1");
+    const element = document.createElement("event-planner-view");
+    document.body.appendChild(element);
+    await expect.poll(() => element.shadowRoot?.querySelector(".slot-label")?.textContent).toBe("Instructie");
+    expect(element.shadowRoot!.querySelector(".planner-pool-notice")?.textContent).toContain("New fighters are not in a pool yet: Late Fighter (Open). Re-assign the pools?");
+    element.shadowRoot?.querySelector('[data-mode="fighters"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    const onlyCheckedIn = await waitForElement<HTMLInputElement>(element.shadowRoot as ShadowRoot, 'input[data-filter="checked-in-only"]');
+    expect(onlyCheckedIn.checked).toBe(false);
+    expect(element.shadowRoot!.querySelector(".not-checked-in-marker")).toBeNull();
+  });
+
   it("lists volunteering participants who have not withdrawn, with self and assessed levels", async () => {
     const { participantCalls } = installPlannerFetchMock(false, {
       participants: [
@@ -368,6 +411,11 @@ interface PlannerMockOptions {
   /** The Event's participants; defaults to two volunteers (judge-01, jury-02). */
   participants?: ApiEventParticipant[];
   minimumOfficials?: ApiMinimumOfficials;
+  /** The Event's lifecycle status (default PLANNED). */
+  eventStatus?: string;
+  /** Fighters who have checked in at the desk. */
+  checkedInUserIds?: string[];
+  poolNotices?: ApiPoolNotices;
 }
 
 function plannerParticipant(userId: string, username: string, overrides: Partial<ApiEventParticipant> = {}): ApiEventParticipant {
@@ -429,6 +477,12 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
       patchCalls.push({ path: requestUrl.pathname, body: await request.json() });
       return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
     }
+    if (request.method === "GET" && requestUrl.pathname.endsWith("/events/event-1/pool-notices")) {
+      return new Response(JSON.stringify(options.poolNotices ?? { tournaments: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
     if (request.method === "GET" && requestUrl.pathname.endsWith("/events/event-1/participants")) {
       participantCalls.push(requestUrl.pathname);
       return new Response(JSON.stringify(participants), {
@@ -447,6 +501,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
       const response = await loadScheduleFetch(request);
       const data = await response.json();
       data.event.minimumOfficials = options.minimumOfficials ?? { JUDGE: 1, JURY: 1, TABLE: 2, FACILITATOR: 1 };
+      data.event.status = options.eventStatus ?? "PLANNED";
       data.event.tournaments = [
         {
           id: "tournament-1",
@@ -589,6 +644,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               userId: `fighter-1-${index + 1}`,
               eventParticipantId: `event-participant-1-${index + 1}`,
               participantStatus: options.withdrawnUserIds?.includes(`fighter-1-${index + 1}`) ? "WITHDRAWN" : "CONFIRMED",
+              checkedIn: options.checkedInUserIds?.includes(`fighter-1-${index + 1}`) ?? false,
               isVolunteer: false,
               seed: index + 1,
               user: {
@@ -673,6 +729,7 @@ function installPlannerFetchMock(includeSharedRingSlotPhases = false, options: P
               userId: `fighter-2-${index + 1}`,
               eventParticipantId: `event-participant-2-${index + 1}`,
               participantStatus: options.withdrawnUserIds?.includes(`fighter-2-${index + 1}`) ? "WITHDRAWN" : "CONFIRMED",
+              checkedIn: options.checkedInUserIds?.includes(`fighter-2-${index + 1}`) ?? false,
               isVolunteer: false,
               seed: index + 1,
               user: {

@@ -262,6 +262,8 @@ describe("Event page section actions", () => {
     expect(sectionActionHtml(section("my-matches"), "e1", null)).toContain('href="/events/e1/me/matches"');
     expect(sectionActionHtml(section("my-duties"), "e1", null)).toContain('href="/events/e1/me/duties"');
     expect(sectionActionHtml(section("ringmaster"), "e1", null)).toContain("open-ringmaster");
+    expect(sectionActionHtml(section("check-in-desk"), "e1", null)).toContain('href="/events/e1/desk"');
+    expect(sectionActionHtml(section("gear-check"), "e1", null)).toContain('href="/events/e1/gear"');
   });
 
   it("brackets: a link per tournament, or none yet", () => {

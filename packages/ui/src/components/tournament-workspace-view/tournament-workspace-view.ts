@@ -10,7 +10,8 @@ import { parseRingRulesForm, readRingRulesForm, renderRingRulesForm, ringRulesFo
 import { ringKeeperLink, ringScoreboardLink, scoreKeeperBaseUrl } from "../event-view/live-rings.js";
 import "../invite-share/invite-share.js";
 import { matchPlayed, nextFreeOrder, poolPhaseFor, roundStatus, stageMatchRows, stagePhaseOptions } from "./stage-matches.js";
-import { ApiError, createApiClient, type ApiEvent, type ApiEventParticipant, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
+import { refusalMessage } from "../event-overview-view/event-overview-view.js";
+import { ApiError, createApiClient, type ApiEvent, type ApiTournamentWeapon, type ApiEventParticipant, type ApiTournament, type ApiStage, type ApiEntry, type ApiStageOfficial, type StageOfficialRole, type ApiTournamentAdmin, type ApiTournamentAdminCandidate, type ApiDatabaseLiveStatus, type ApiLiveRing, type ApiDatabaseLiveResult, type ApiLiveRingColors, type ApiScoreboardSettings, type ApiRingRules, type ApiScoreboardTextSize, type ApiScoreboardTheme, type ApiMatch, type ApiRound, type StageType } from "@hema/event-admin-api";
 
 export type TournamentTab = "overview" | "participants" | "stages" | "officials" | "access" | "live" | "monitors";
 
@@ -123,6 +124,10 @@ export class TournamentWorkspaceView extends BaseComponent {
   #showEditTournament = false;
   #savingTournament = false;
   #tournamentError: string | null = null;
+  /** What is typed in the tournament form, so a re-render (e.g. a weapon added) keeps it. */
+  #tournamentDraft: { name: string; rulesetId: string; doorAddsAllowed: boolean; protectionCheck: boolean } | null = null;
+  /** The weapon check list editor (saves each change at once). */
+  #weapons: { busy: boolean; error: string | null } = { busy: false, error: null };
   #poolResultsFullscreen = false;
   #fillingBracket = false;
   // Match planning: one match at a time; pool matches only change order, bracket matches also their phase.
@@ -257,6 +262,8 @@ export class TournamentWorkspaceView extends BaseComponent {
       if (this.#editEntry && input.name === "username") this.#editEntry.username = input.value;
       if (this.#stageForm && input.closest("form.stage-form")) this.updateStageFormField(input);
       if (this.#planForm && input.name === "order" && input.closest("form[data-form='plan-match']")) this.#planForm.order = input.value;
+      const tournamentForm = input.closest<HTMLFormElement>("form[data-form='edit-tournament']");
+      if (tournamentForm) this.#tournamentDraft = this.readTournamentForm(tournamentForm);
     });
     this.registerEvent(this.root, "focusout", (e) => {
       const target = e.target as HTMLElement;
@@ -275,6 +282,13 @@ export class TournamentWorkspaceView extends BaseComponent {
         this.renderView();
         return;
       }
+      // The door switch shows a hint when the Event itself does not allow door adds.
+      const tournamentForm = input.name === "doorAddsAllowed" ? input.closest<HTMLFormElement>("form[data-form='edit-tournament']") : null;
+      if (tournamentForm) {
+        this.#tournamentDraft = this.readTournamentForm(tournamentForm);
+        this.renderView();
+        return;
+      }
       if (this.#planForm && input.name === "scheduledPhaseId" && input.closest("form[data-form='plan-match']")) {
         this.choosePlanPhase(input.value);
         return;
@@ -286,7 +300,7 @@ export class TournamentWorkspaceView extends BaseComponent {
     });
     this.registerEvent(this.root, "submit", (e) => {
       const form = e.target as HTMLFormElement;
-      if (form.dataset.form !== "edit-entry" && form.dataset.form !== "add-official" && form.dataset.form !== "add-admin" && form.dataset.form !== "ring-edit" && form.dataset.form !== "add-stage" && form.dataset.form !== "edit-stage" && form.dataset.form !== "edit-tournament" && form.dataset.form !== "plan-match" && form.dataset.form !== "ring-rules" && form.dataset.form !== "correct-result") return;
+      if (form.dataset.form !== "edit-entry" && form.dataset.form !== "add-official" && form.dataset.form !== "add-admin" && form.dataset.form !== "ring-edit" && form.dataset.form !== "add-stage" && form.dataset.form !== "edit-stage" && form.dataset.form !== "edit-tournament" && form.dataset.form !== "plan-match" && form.dataset.form !== "ring-rules" && form.dataset.form !== "correct-result" && form.dataset.form !== "weapon-add" && form.dataset.form !== "weapon-rename") return;
       e.preventDefault();
       if (form.dataset.form === "edit-entry") void this.saveEntry(form);
       else if (form.dataset.form === "add-official") void this.addOfficial(form);
@@ -297,6 +311,8 @@ export class TournamentWorkspaceView extends BaseComponent {
       else if (form.dataset.form === "plan-match") void this.savePlan(form);
       else if (form.dataset.form === "ring-rules") void this.saveRingRules(form);
       else if (form.dataset.form === "correct-result") void this.saveCorrection(form);
+      else if (form.dataset.form === "weapon-add") void this.addWeapon(form);
+      else if (form.dataset.form === "weapon-rename") void this.renameWeapon(form);
     });
   }
 
@@ -341,12 +357,17 @@ export class TournamentWorkspaceView extends BaseComponent {
       } else if (action === "edit-tournament") {
         this.#showEditTournament = true;
         this.#tournamentError = null;
+        this.#tournamentDraft = null;
+        this.#weapons = { busy: false, error: null };
         this.renderView();
         this.root.querySelector<HTMLInputElement>("form[data-form='edit-tournament'] input[name='name']")?.focus();
       } else if (action === "cancel-edit-tournament" && !this.#savingTournament) {
         this.#showEditTournament = false;
         this.#tournamentError = null;
+        this.#tournamentDraft = null;
         this.renderView();
+      } else if (action === "weapon-remove" && actionEl.dataset.weaponId) {
+        void this.removeWeapon(actionEl.dataset.weaponId);
       } else if (action === "toggle-participants-only") {
         this.#participantsOnly = !this.#participantsOnly;
         this.renderView();
@@ -1422,7 +1443,13 @@ export class TournamentWorkspaceView extends BaseComponent {
   private renderTournamentForm(tournament: ApiTournament, event: ApiEvent): string {
     const disabled = this.#savingTournament ? "disabled" : "";
     const rulesets = event.rulesets ?? [];
-    const current = tournament.ruleset?.id ?? "";
+    const draft = this.#tournamentDraft ?? {
+      name: tournament.name,
+      rulesetId: tournament.ruleset?.id ?? "",
+      doorAddsAllowed: tournament.doorAddsAllowed,
+      protectionCheck: tournament.protectionCheck,
+    };
+    const current = draft.rulesetId;
     const inherited = event.ruleset?.name
       ? t("tournament.rulesetUseEvent", { name: event.ruleset.name })
       : t("tournament.rulesetNone");
@@ -1430,7 +1457,7 @@ export class TournamentWorkspaceView extends BaseComponent {
       <form data-form="edit-tournament" class="tournament-form">
         <h2>${t("tournament.editTitle")}</h2>
         <label>${t("tournament.nameLabel")}
-          <input name="name" required maxlength="120" value="${escapeHtml(tournament.name)}" ${disabled} />
+          <input name="name" required maxlength="120" value="${escapeHtml(draft.name)}" ${disabled} />
         </label>
         <label>${t("tournament.rulesetLabel")}
           <select name="rulesetId" ${disabled}>
@@ -1440,33 +1467,149 @@ export class TournamentWorkspaceView extends BaseComponent {
               .join("")}
           </select>
         </label>
+        <label class="checkbox-row"><input type="checkbox" name="doorAddsAllowed" ${draft.doorAddsAllowed ? "checked" : ""} ${disabled} /> ${escapeHtml(t("tournament.doorAdds"))}</label>
+        ${draft.doorAddsAllowed && !event.doorAddsAllowed ? `<p class="form-hint">${escapeHtml(t("tournament.doorAddsEventOff"))}</p>` : ""}
+        ${event.protectionCheckMode === "PER_TOURNAMENT"
+          ? `<label class="checkbox-row"><input type="checkbox" name="protectionCheck" ${draft.protectionCheck ? "checked" : ""} ${disabled} /> ${escapeHtml(t("tournament.protectionCheck"))}</label>`
+          : ""}
         ${this.#tournamentError ? `<p class="form-error" role="alert">${escapeHtml(this.#tournamentError)}</p>` : ""}
         <div class="form-actions">
           <button type="submit" class="btn-primary" ${disabled}>${t("tournament.saveTournament")}</button>
           <button type="button" class="btn-secondary" data-action="cancel-edit-tournament" ${disabled}>${t("tournament.cancelParticipant")}</button>
         </div>
-      </form>`;
+      </form>
+      ${this.renderWeaponEditor(tournament)}`;
+  }
+
+  private readTournamentForm(form: HTMLFormElement): { name: string; rulesetId: string; doorAddsAllowed: boolean; protectionCheck: boolean } {
+    const data = new FormData(form);
+    return {
+      name: String(data.get("name") ?? ""),
+      rulesetId: String(data.get("rulesetId") ?? ""),
+      doorAddsAllowed: data.get("doorAddsAllowed") === "on",
+      protectionCheck: data.get("protectionCheck") === "on",
+    };
+  }
+
+  /** The tournament's weapon check list: rename, remove and add; each change is saved at once. */
+  private renderWeaponEditor(tournament: ApiTournament): string {
+    const disabled = this.#weapons.busy ? "disabled" : "";
+    const weapons = [...(tournament.weapons ?? [])].sort((left, right) => left.order - right.order);
+    return `
+      <section class="tournament-weapons" aria-labelledby="tournament-weapons-title">
+        <h2 id="tournament-weapons-title">${escapeHtml(t("tournament.weapons.title"))}</h2>
+        <p class="form-hint">${escapeHtml(t("tournament.weapons.hint"))}</p>
+        ${weapons.length === 0 ? `<p class="empty-state weapons-empty">${escapeHtml(t("tournament.weapons.empty"))}</p>` : `
+          <ul class="weapon-list">
+            ${weapons.map((weapon) => `
+              <li>
+                <form data-form="weapon-rename" data-weapon-id="${escapeHtml(weapon.id)}" class="weapon-row">
+                  <input name="name" required maxlength="80" value="${escapeHtml(weapon.name)}" aria-label="${escapeHtml(t("tournament.weapons.nameLabel", { name: weapon.name }))}" ${disabled} />
+                  <button type="submit" class="btn-secondary" ${disabled}>${escapeHtml(t("tournament.weapons.rename"))}</button>
+                  <button type="button" class="btn-secondary" data-action="weapon-remove" data-weapon-id="${escapeHtml(weapon.id)}" aria-label="${escapeHtml(t("tournament.weapons.removeLabel", { name: weapon.name }))}" ${disabled}>${escapeHtml(t("tournament.weapons.remove"))}</button>
+                </form>
+              </li>
+            `).join("")}
+          </ul>
+        `}
+        <form data-form="weapon-add" class="weapon-row">
+          <input name="name" required maxlength="80" aria-label="${escapeHtml(t("tournament.weapons.newName"))}" placeholder="${escapeHtml(t("tournament.weapons.newName"))}" ${disabled} />
+          <button type="submit" class="btn-primary" ${disabled}>${escapeHtml(t("tournament.weapons.add"))}</button>
+        </form>
+        ${this.#weapons.error ? `<p class="form-error" role="alert">${escapeHtml(this.#weapons.error)}</p>` : ""}
+      </section>`;
+  }
+
+  /** Runs one weapon change and shows the tournament's new weapon list, or the refusal in words. */
+  private async runWeaponChange(change: (tournament: ApiTournament) => Promise<ApiTournamentWeapon[] | null>): Promise<void> {
+    const tournament = this.currentTournament();
+    const eventId = this.#event?.id;
+    if (!tournament || !eventId || this.#weapons.busy) return;
+    // Keep what was typed in the tournament form over the re-renders.
+    const form = this.root.querySelector<HTMLFormElement>("form[data-form='edit-tournament']");
+    if (form) this.#tournamentDraft = this.readTournamentForm(form);
+    this.#weapons = { busy: true, error: null };
+    this.renderView();
+    try {
+      const weapons = await change(tournament);
+      if (weapons && this.#event?.id === eventId) {
+        this.#event = {
+          ...this.#event,
+          tournaments: this.#event.tournaments.map((item) => (item.id === tournament.id ? { ...item, weapons } : item)),
+        };
+      }
+      this.#weapons = { busy: false, error: null };
+    } catch (error) {
+      this.#weapons = { busy: false, error: refusalMessage(error) };
+    }
+    this.renderView();
+  }
+
+  private addWeapon(form: HTMLFormElement): Promise<void> {
+    const name = String(new FormData(form).get("name") ?? "").trim();
+    if (!name) return Promise.resolve();
+    return this.runWeaponChange(async (tournament) => {
+      const weapons = tournament.weapons ?? [];
+      const order = weapons.reduce((highest, weapon) => Math.max(highest, weapon.order), 0) + 1;
+      const created = await createApiClient().addTournamentWeapon(tournament.id, { name, order });
+      return [...weapons, created];
+    });
+  }
+
+  private renameWeapon(form: HTMLFormElement): Promise<void> {
+    const weaponId = form.dataset.weaponId;
+    const name = String(new FormData(form).get("name") ?? "").trim();
+    if (!weaponId) return Promise.resolve();
+    if (!name) {
+      this.#weapons = { busy: false, error: t("tournament.weapons.nameRequired") };
+      this.renderView();
+      return Promise.resolve();
+    }
+    return this.runWeaponChange(async (tournament) => {
+      const weapons = tournament.weapons ?? [];
+      if (weapons.find((weapon) => weapon.id === weaponId)?.name === name) return null;
+      const saved = await createApiClient().updateTournamentWeapon(weaponId, { name });
+      return weapons.map((weapon) => (weapon.id === saved.id ? saved : weapon));
+    });
+  }
+
+  private removeWeapon(weaponId: string): Promise<void> {
+    const weapon = this.currentTournament()?.weapons?.find((item) => item.id === weaponId);
+    if (!weapon || !window.confirm(t("tournament.weapons.removeConfirm", { name: weapon.name }))) return Promise.resolve();
+    return this.runWeaponChange(async (tournament) => {
+      await createApiClient().deleteTournamentWeapon(weaponId);
+      return (tournament.weapons ?? []).filter((item) => item.id !== weaponId);
+    });
   }
 
   private async saveTournament(form: HTMLFormElement): Promise<void> {
     const tournamentId = this.#tournamentId;
     const eventId = this.#event?.id;
     if (!tournamentId || !eventId || this.#savingTournament) return;
-    const data = new FormData(form);
-    const name = String(data.get("name") ?? "").trim();
-    const rulesetId = String(data.get("rulesetId") ?? "") || null;
+    const values = this.readTournamentForm(form);
+    const name = values.name.trim();
+    const rulesetId = values.rulesetId || null;
+    // The tournament's own protection check only counts (and is only shown) when the Event checks per tournament.
+    const perTournament = this.#event?.protectionCheckMode === "PER_TOURNAMENT";
     if (!name) return;
+    this.#tournamentDraft = values;
     this.#savingTournament = true;
     this.#tournamentError = null;
     this.renderView();
     const current = () => this.#tournamentId === tournamentId && this.#event?.id === eventId;
     try {
       const api = createApiClient();
-      await api.updateTournament(tournamentId, { name, rulesetId });
+      await api.updateTournament(tournamentId, {
+        name,
+        rulesetId,
+        doorAddsAllowed: values.doorAddsAllowed,
+        ...(perTournament ? { protectionCheck: values.protectionCheck } : {}),
+      });
       const refreshed = await api.getEvent(eventId);
       if (current()) {
         this.#event = refreshed;
         this.#showEditTournament = false;
+        this.#tournamentDraft = null;
         // The shell shows the tournament's name in its breadcrumb.
         this.dispatchEvent(new CustomEvent("event-refreshed", { bubbles: true, composed: true, detail: { event: refreshed } }));
       }

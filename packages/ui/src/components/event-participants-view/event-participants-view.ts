@@ -18,7 +18,7 @@ const SKILL_NAMES: readonly ParticipantSkillName[] = ["JUDGE", "JURY"];
 const SKILL_LEVELS = [1, 2, 3, 4, 5] as const;
 /** The statuses an admin sets by hand; WITHDRAWN goes through the withdraw dialog. */
 const ACTIVE_STATUSES: readonly RegistrationStatus[] = ["CONFIRMED", "REGISTERED"];
-const FILTERS = ["all", "fighters", "volunteers", "withdrawn"] as const;
+const FILTERS = ["all", "fighters", "volunteers", "notCheckedIn", "withdrawn"] as const;
 
 export type ParticipantFilter = (typeof FILTERS)[number];
 
@@ -136,15 +136,33 @@ export function matchesFilter(participant: ApiEventParticipant, filter: Particip
       return active && participant.entries.length > 0;
     case "volunteers":
       return active && participant.isVolunteer;
+    case "notCheckedIn":
+      return active && participant.checkedInAt === null;
     case "withdrawn":
       return !active;
   }
 }
 
+function filterLabel(filter: ParticipantFilter): string {
+  return filter === "notCheckedIn" ? t("checkIn.filterNotCheckedIn") : t(`participants.filter.${filter}`);
+}
+
+/** Local time of day (HH:MM) of an ISO time. */
+function timeOfDay(iso: string): string {
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** Check-in at the desk is open while the Event is in check-in or live (the server refuses it otherwise). */
+function checkInOpen(event: ApiEvent): boolean {
+  return event.status === "CHECK_IN" || event.status === "LIVE";
+}
+
 /**
  * The Event's participants: status, tournaments, volunteering, role preferences and judge/jury skills, with an add
  * form and the withdraw dialog. It saves nothing itself; the host listens to `participant-add`, `participant-update`,
- * `participant-withdraw`, `participant-delete` and `participant-new-link`, then sets `data` again or `error` with the
+ * `participant-withdraw`, `participant-delete`, `participant-new-link`, `participant-check-in` and
+ * `participant-undo-check-in` (all with `{ id }`), then sets `data` again or `error` with the
  * refusal. Event admins also get each person's single-use linking link (dialog with link and QR) and a CSV export; set
  * `linkBase` to the participant app's address, links are `<linkBase>/link/<code>`.
  */
@@ -296,6 +314,12 @@ export class EventParticipantsView extends BaseComponent {
         return;
       case "show-link":
         if (id) this.#openDialog({ kind: "link", id });
+        return;
+      case "check-in":
+        if (id && this.#data?.canChangeStatus) this.#emit("participant-check-in", { id });
+        return;
+      case "undo-check-in":
+        if (id && this.#data?.canChangeStatus) this.#emit("participant-undo-check-in", { id });
         return;
       case "export-csv":
         this.#exportCsv();
@@ -469,7 +493,7 @@ export class EventParticipantsView extends BaseComponent {
         <div class="participant-filters" role="group" aria-label="${escapeHtml(t("participants.filter.label"))}">
           ${FILTERS.map((filter) => `
             <button type="button" class="filter-btn${filter === this.#filter ? " active" : ""}" data-filter="${filter}" aria-pressed="${filter === this.#filter}">
-              ${escapeHtml(t(`participants.filter.${filter}`))} <span class="filter-count">${count(filter)}</span>
+              ${escapeHtml(filterLabel(filter))} <span class="filter-count">${count(filter)}</span>
             </button>
           `).join("")}
         </div>
@@ -485,6 +509,7 @@ export class EventParticipantsView extends BaseComponent {
                       <th>${escapeHtml(t("participants.column.name"))}</th>
                       <th>${escapeHtml(t("participants.column.club"))}</th>
                       <th>${escapeHtml(t("participants.column.status"))}</th>
+                      <th>${escapeHtml(t("checkIn.column"))}</th>
                       <th>${escapeHtml(t("participants.column.tournaments"))}</th>
                       <th>${escapeHtml(t("participants.column.volunteer"))}</th>
                       <th>${escapeHtml(t("participants.column.preferences"))}</th>
@@ -494,7 +519,7 @@ export class EventParticipantsView extends BaseComponent {
                     </tr>
                   </thead>
                   <tbody>
-                    ${rows.map((participant) => this.#renderRow(participant, tournamentNames, data.canChangeStatus)).join("")}
+                    ${rows.map((participant) => this.#renderRow(participant, tournamentNames, data.canChangeStatus, checkInOpen(data.event))).join("")}
                   </tbody>
                 </table>
               </div>
@@ -504,7 +529,7 @@ export class EventParticipantsView extends BaseComponent {
     `);
   }
 
-  #renderRow(participant: ApiEventParticipant, tournamentNames: Map<string, string>, canChangeStatus: boolean): string {
+  #renderRow(participant: ApiEventParticipant, tournamentNames: Map<string, string>, canChangeStatus: boolean, checkInIsOpen: boolean): string {
     const withdrawn = participant.status === "WITHDRAWN";
     const club = participant.user.clubId ? this.#clubs.get(participant.user.clubId) ?? "" : "";
     const tournaments = participant.entries.map((entry) => tournamentNames.get(entry.tournamentId) ?? entry.tournamentId);
@@ -524,6 +549,7 @@ export class EventParticipantsView extends BaseComponent {
             ${withdrawn && participant.withdrawnAt ? `<span class="withdrawn-note">${escapeHtml(t("participants.withdrawnBy", { date: day(participant.withdrawnAt), name: participant.withdrawnBy?.name ?? "?" }))}</span>` : ""}
           </div>
         </td>
+        ${this.#renderCheckIn(participant, name, canChangeStatus && checkInIsOpen && !withdrawn)}
         <td class="participant-tournaments">
           ${tournaments.length === 0
             ? `<span class="muted">${escapeHtml(t("participants.noTournaments"))}</span>`
@@ -548,6 +574,26 @@ export class EventParticipantsView extends BaseComponent {
           </td>
         ` : ""}
       </tr>
+    `;
+  }
+
+  /** The check-in time, or "Not checked in"; Event admins check in and undo here while check-in is open. */
+  #renderCheckIn(participant: ApiEventParticipant, name: string, mayCheckIn: boolean): string {
+    const checkedInAt = participant.checkedInAt;
+    if (checkedInAt) {
+      return `
+        <td class="participant-check-in is-checked-in">
+          <span class="check-in-time">${escapeHtml(timeOfDay(checkedInAt))}</span>
+          ${mayCheckIn ? `<button type="button" class="btn-link" data-action="undo-check-in" aria-label="${escapeHtml(t("checkIn.undoLabel", { name }))}">${escapeHtml(t("checkIn.undo"))}</button>` : ""}
+        </td>
+      `;
+    }
+    return `
+      <td class="participant-check-in">
+        ${mayCheckIn
+          ? `<button type="button" class="btn-secondary-action btn-small" data-action="check-in" aria-label="${escapeHtml(t("checkIn.buttonLabel", { name }))}">${escapeHtml(t("checkIn.button"))}</button>`
+          : `<span class="muted">${escapeHtml(t("checkIn.notYet"))}</span>`}
+      </td>
     `;
   }
 

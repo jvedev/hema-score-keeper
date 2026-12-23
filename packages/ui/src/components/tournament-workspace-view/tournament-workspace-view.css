@@ -1188,3 +1188,56 @@ form[data-form].live-ring-rules .checkbox-field input {
   z-index: 50;
   font-size: 0.85rem;
 }
+
+form[data-form].tournament-form label.checkbox-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tournament-form .form-hint,
+.tournament-weapons .form-hint {
+  margin: 0;
+  color: var(--admin-muted, #6b7280);
+  font-size: 0.875rem;
+}
+
+.tournament-weapons {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin: -0.75rem 0 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-surface);
+}
+
+.tournament-weapons h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.tournament-weapons .weapon-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-weapons .weapon-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.tournament-weapons .weapon-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tournament-weapons .form-error {
+  margin: 0;
+  color: var(--admin-danger);
+}

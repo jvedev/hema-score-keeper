@@ -116,6 +116,47 @@ describe("event-participants-view", () => {
     expect($$("tbody tr[data-participant-id]").map((element) => element.dataset.participantId)).toEqual(["p3"]);
   });
 
+  it("shows the check-in time, and Check in / Undo for Event admins while check-in is open", () => {
+    const checkedInAt = "2026-12-12T08:05:00.000Z";
+    const local = new Date(checkedInAt);
+    const time = `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`;
+    const data = (status: ApiEvent["status"], canChangeStatus = true) => ({
+      event: { ...event, status },
+      participants: participants.map((item) => (item.id === "p2" ? { ...item, checkedInAt } : item)),
+      canChangeStatus,
+    });
+    view.data = data("PLANNED");
+    expect(row("p1").querySelector(".participant-check-in")!.textContent).toContain("Not checked in");
+    expect(row("p1").querySelector("[data-action='check-in']")).toBeNull();
+    expect(row("p2").querySelector(".check-in-time")!.textContent).toBe(time);
+
+    view.data = data("CHECK_IN");
+    const checkIns = collect("participant-check-in");
+    const undos = collect("participant-undo-check-in");
+    row("p1").querySelector<HTMLButtonElement>("[data-action='check-in']")!.click();
+    row("p2").querySelector<HTMLButtonElement>("[data-action='undo-check-in']")!.click();
+    expect(checkIns).toEqual([{ id: "p1" }]);
+    expect(undos).toEqual([{ id: "p2" }]);
+    expect(row("p3").querySelector("[data-action='check-in']")).toBeNull();
+
+    view.data = data("LIVE", false);
+    expect(row("p1").querySelector("[data-action='check-in']")).toBeNull();
+    expect(row("p2").querySelector("[data-action='undo-check-in']")).toBeNull();
+  });
+
+  it("filters on who has not checked in yet, leaving out who withdrew", () => {
+    view.data = {
+      event: { ...event, status: "CHECK_IN" },
+      participants: participants.map((item) => (item.id === "p2" ? { ...item, checkedInAt: "2026-12-12T08:05:00.000Z" } : item)),
+      canChangeStatus: true,
+    };
+    const tab = $<HTMLButtonElement>("button[data-filter='notCheckedIn']")!;
+    expect(tab.textContent).toContain("Not checked in");
+    expect(tab.querySelector(".filter-count")!.textContent).toBe("1");
+    tab.click();
+    expect($$("tbody tr[data-participant-id]").map((element) => element.dataset.participantId)).toEqual(["p1"]);
+  });
+
   it("sets the assessed Judge level by clicking a star", () => {
     const updates = collect("participant-update");
     const stars = row("p1").querySelectorAll<HTMLButtonElement>("[data-skill='JUDGE'] .skill-row-assessed .star-button");

@@ -623,3 +623,37 @@ dialog::backdrop {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.details-checks {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--admin-border, #e5e7eb);
+  border-radius: 6px;
+}
+
+.details-checks label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 600;
+}
+
+.details-checks .hint {
+  margin: 0;
+  color: var(--admin-muted, #6b7280);
+  font-size: 0.875rem;
+}
+
+.pool-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #f59e0b;
+  border-radius: 6px;
+  background: #fffbeb;
+  color: #78350f;
+}

@@ -24,6 +24,7 @@ import {
   renderDayMyMatchesScreen,
   renderDayTimelineScreen,
 } from "./screens/day-overview";
+import { renderDeskScreen } from "./screens/desk";
 import { linkAccount, renderLinkLanding, renderLinkScreen } from "./screens/link";
 import { createShell, type Shell } from "./shell";
 import { handleTodoAction } from "./todo-actions";
@@ -172,6 +173,9 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "live-tournament":
         cleanup = await renderLiveTournamentScreen(screen, context, next.tournamentId);
+        break;
+      case "desk":
+        cleanup = await renderDeskScreen(screen, context, next.eventId, next.mode);
         break;
       case "day-arenas":
         cleanup = await renderDayArenasScreen(screen, context, next.eventId);

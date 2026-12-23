@@ -546,6 +546,7 @@ describe("event lifecycle", () => {
     scheduleOverrunsEnd: false,
     understaffedPhases: [{ scheduledPhaseId: "p1", tournamentName: "Open Longsword", stageName: "Pools", arenaName: "Arena Red", startTime: "09:30", role: "TABLE", assigned: 0, required: 1 }],
     scheduledPhaseCount: 1,
+    notCheckedIn: [{ participantId: "ep2", userId: "u2", name: "Fighter 2" }],
   };
   let calls: Array<{ url: string; method: string; body: unknown }>;
 
@@ -588,6 +589,8 @@ describe("event lifecycle", () => {
     $("button[data-transition='GO_LIVE']")!.click();
     await vi.waitFor(() => expect($(".go-live-dialog")?.textContent).toContain("Phases short of officials"));
     expect($(".go-live-dialog")?.textContent).toContain("09:30 Arena Red · Open Longsword Pools: Table 0/1");
+    expect($(".go-live-dialog")?.textContent).toContain("Not checked in");
+    expect($(".go-live-dialog")?.textContent).toContain("Fighter 2");
     expect(transitionCalls()).toEqual([]);
     $(".go-live-confirm")!.click();
     await vi.waitFor(() => expect($(".event-status")?.textContent?.trim()).toBe("Live"));
@@ -640,7 +643,48 @@ describe("event lifecycle", () => {
       startTimeMinutes: 510,
       endTimeMinutes: 1080,
       minimumOfficials: { JUDGE: 1, JURY: 1, TABLE: 2, FACILITATOR: 0 },
+      doorAddsAllowed: false,
+      protectionCheckMode: "NONE",
     });
     await vi.waitFor(() => expect($(".event-details-notice")?.textContent).toContain("Details saved."));
+  });
+
+  it("switches door adds on and sets the protection check mode in the details section", async () => {
+    stubFetch(() => json({}));
+    view.event = { ...mockEvent, allowedActions: [] };
+    const form = $("form[data-action='event-details-save']") as HTMLFormElement;
+    const door = form.querySelector<HTMLInputElement>("[name='doorAddsAllowed']")!;
+    const mode = form.querySelector<HTMLSelectElement>("[name='protectionCheckMode']")!;
+    expect(door.checked).toBe(false);
+    expect([...mode.options].map((option) => option.textContent)).toEqual(["Not recorded", "Once per event", "Per tournament"]);
+    door.checked = true;
+    mode.value = "PER_TOURNAMENT";
+    form.requestSubmit();
+    await vi.waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
+    expect(calls.find((call) => call.method === "PATCH")!.body).toMatchObject({ doorAddsAllowed: true, protectionCheckMode: "PER_TOURNAMENT" });
+    await vi.waitFor(() => expect($(".event-details-notice")).not.toBeNull());
+    expect(($("[name='doorAddsAllowed']") as HTMLInputElement).checked).toBe(true);
+    expect(($("[name='protectionCheckMode']") as HTMLSelectElement).value).toBe("PER_TOURNAMENT");
+  });
+});
+
+describe("pool notice", () => {
+  it("names new fighters without a pool per tournament and opens the planner; hidden when empty", () => {
+    expect($(".pool-notice")).toBeNull();
+    view.poolNotices = {
+      tournaments: [
+        { tournamentId: "trn-1", tournamentName: "Open Longsword", fighters: [{ participantId: "ep1", userId: "u1", name: "Anna" }, { participantId: "ep3", userId: "u3", name: "Bram" }] },
+        { tournamentId: "trn-2", tournamentName: "Sabre", fighters: [{ participantId: "ep4", userId: "u4", name: "Cas" }] },
+      ],
+    };
+    expect($(".pool-notice")!.textContent).toContain(
+      "New fighters are not in a pool yet: Anna, Bram (Open Longsword); Cas (Sabre). Re-assign the pools in the planner?",
+    );
+    const requested = vi.fn();
+    view.addEventListener("planning-requested", requested);
+    ($(".pool-notice-open") as HTMLButtonElement).click();
+    expect(requested).toHaveBeenCalledTimes(1);
+    view.poolNotices = { tournaments: [] };
+    expect($(".pool-notice")).toBeNull();
   });
 });
