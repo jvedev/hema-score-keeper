@@ -657,3 +657,12 @@ dialog::backdrop {
   background: #fffbeb;
   color: #78350f;
 }
+
+.public-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

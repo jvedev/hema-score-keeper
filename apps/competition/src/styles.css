@@ -1707,3 +1707,56 @@ fieldset.choice-list {
   box-shadow: inset 0 0 0 1px var(--brass);
   color: var(--brass);
 }
+
+/* ---------- results and the public page of an Event ---------- */
+.public-page {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.public-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.public-place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.tournament-results {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tournament-results > * {
+  min-width: 0;
+}
+
+.tournament-results h2,
+.tournament-results h3,
+.tournament-results h4,
+.tournament-results p {
+  margin: 0;
+}
+
+.tournament-results .result-pool h4 {
+  margin: 12px 0 6px;
+}
+
+.tournament-results summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.ranking-table tr[data-place] td {
+  font-weight: 700;
+}
+
+.ranking-table tr[data-place="1"] td:first-child {
+  color: var(--brass);
+}

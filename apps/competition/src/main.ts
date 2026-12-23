@@ -29,6 +29,7 @@ import {
 } from "./screens/day-overview";
 import { renderDayManageScreen } from "./screens/day-manage";
 import { renderScreensScreen } from "./screens/screens";
+import { renderDayResultsScreen, renderPublicEventPage, renderPublicEventScreen } from "./screens/results";
 import { renderDeskScreen } from "./screens/desk";
 import { answerHtml, answerMessage, pressedAnswer, renderInboxScreen, renderSentMessagesScreen } from "./screens/messages";
 import { renderVolunteersScreen } from "./screens/volunteers";
@@ -115,6 +116,7 @@ void showRoute(parseRoute(window.location.pathname));
 
 /** Not signed in: the invite landing for /join/:code, the linking landing for /link/:code, the sign-in page for everything else. */
 function showSignedOut(route: Route): void {
+  const token = ++renderToken;
   shell = null;
   inbox.stop();
   lastInbox = null;
@@ -136,6 +138,14 @@ function showSignedOut(route: Route): void {
         startShell(session);
         navigateTo({ name: "home" }, true);
       },
+    });
+    return;
+  }
+  if (route.name === "public-event") {
+    void renderPublicEventPage(appRoot, context, route.eventId).then((cleanup) => {
+      // Somewhere else already: this page's timer has no use.
+      if (token === renderToken) routeCleanup = cleanup;
+      else cleanup();
     });
     return;
   }
@@ -293,6 +303,12 @@ async function showRoute(next: Route): Promise<void> {
         break;
       case "day-screens":
         cleanup = await renderScreensScreen(screen, context, next.eventId);
+        break;
+      case "day-results":
+        cleanup = await renderDayResultsScreen(screen, context, next.eventId);
+        break;
+      case "public-event":
+        cleanup = await renderPublicEventScreen(screen, context, next.eventId);
         break;
       case "day-my-matches":
         cleanup = await renderDayMyMatchesScreen(screen, context, next.eventId);

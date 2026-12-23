@@ -13,6 +13,7 @@ export type EventDaySectionKind =
   | "arenas"
   | "timeline"
   | "brackets"
+  | "results"
   | "event-admin"
   | "head-referee"
   | "volunteer-coordinator"
@@ -54,6 +55,7 @@ const ORDER: readonly EventDaySectionKind[] = [
   "arenas",
   "timeline",
   "brackets",
+  "results",
   "event-admin",
   "head-referee",
   "volunteer-coordinator",
@@ -61,6 +63,9 @@ const ORDER: readonly EventDaySectionKind[] = [
   "check-in-desk",
   "gear-check",
 ];
+
+/** What is left once the Event is finished. */
+const AFTERWARDS: readonly EventDaySectionKind[] = ["results", "my-matches", "brackets", "arenas", "timeline"];
 
 /** Chip order: fighter and volunteer first, then the Event roles in the order of the page. */
 const ROLE_ORDER: readonly EventRoleName[] = ["HEAD_REFEREE", "VOLUNTEER_COORDINATOR", "DIRECTOR", "CHECK_IN_DESK", "GEAR_CHECKER"];
@@ -76,6 +81,7 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
   kinds.add("arenas");
   kinds.add("timeline");
   kinds.add("brackets");
+  kinds.add("results");
   if (event.isEventAdmin) {
     kinds.add("event-admin");
     kinds.add("volunteer-coordinator");
@@ -86,7 +92,9 @@ export function eventDaySections(event: EventDayEvent, translate: Translate): Ev
   const headReferee = event.roles.some((role) => role.role === "HEAD_REFEREE");
   if (event.isEventAdmin || headReferee || event.roles.some((role) => role.role === "VOLUNTEER_COORDINATOR")) kinds.add("check-in-desk");
   if (event.isEventAdmin || headReferee) kinds.add("gear-check");
-  return ORDER.filter((kind) => kinds.has(kind)).map((kind) => ({
+  // Finished: nothing to run any more, the results are what people come for.
+  const shown = event.status === "FINISHED" ? AFTERWARDS : ORDER;
+  return shown.filter((kind) => kinds.has(kind)).map((kind) => ({
     kind,
     title: translate(`app.eventDay.section.${kind}`),
     description: kind === "head-referee" ? headRefereeScope(event, translate) : translate(`app.eventDay.section.${kind}.description`),

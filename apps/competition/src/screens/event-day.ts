@@ -85,6 +85,8 @@ export function sectionActionHtml(section: EventDaySection, eventId: string, bra
       return `<div class="row">${navLink({ name: "day-arenas", eventId }, open)}</div>`;
     case "timeline":
       return `<div class="row">${navLink({ name: "day-timeline", eventId }, open)}</div>`;
+    case "results":
+      return `<div class="row">${navLink({ name: "day-results", eventId }, open)}</div>`;
     case "event-admin":
       return `<div class="row">${navLink({ name: "day-manage", eventId }, open, true)}</div>`;
     case "head-referee":
@@ -161,7 +163,7 @@ export async function renderEventDayScreen(container: HTMLElement, context: AppC
       <h1>${escapeHtml(summary.name)}</h1>
     </div>
     ${chipsHtml(summary.chips)}
-    ${ringsHtml(rings)}
+    ${event.status === "FINISHED" ? "" : ringsHtml(rings)}
     <div class="event-sections">${sections
       .map(
         (section) => `<section class="panel event-section" data-section="${section.kind}">

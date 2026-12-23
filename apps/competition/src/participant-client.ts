@@ -9,6 +9,8 @@ import type {
   DayArena,
   DayArenas,
   DayBracket,
+  EventResults,
+  PublicEvent,
   DayEvent,
   DayMatchDetail,
   DayMe,
@@ -165,6 +167,9 @@ export class ParticipantClient {
   dayArenas = (eventId: string) => this.#send<DayArenas>("GET", `/events/${e(eventId)}/day/arenas`);
   dayTimeline = (eventId: string) => this.#send<DayTimeline>("GET", `/events/${e(eventId)}/day/timeline`);
   dayArena = (eventId: string, arenaId: string) => this.#send<DayArena>("GET", `/events/${e(eventId)}/day/arenas/${e(arenaId)}`);
+  dayResults = (eventId: string) => this.#send<EventResults>("GET", `/events/${e(eventId)}/day/results`);
+  /** For everyone, also signed out; 404 when the Event has no public page. */
+  publicEvent = (eventId: string) => this.#send<PublicEvent>("GET", `/public/events/${e(eventId)}`, undefined, false);
   dayBracket = (eventId: string, tournamentId: string) =>
     this.#send<DayBracket>("GET", `/events/${e(eventId)}/day/tournaments/${e(tournamentId)}/bracket`);
   dayMe = (eventId: string) => this.#send<DayMe>("GET", `/events/${e(eventId)}/day/me`);

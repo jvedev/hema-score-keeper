@@ -13,6 +13,7 @@ const TOURNAMENT_STRUCTURES: readonly TournamentStructure[] = [
 ];
 import { BaseComponent } from "../base-component/base-component.js";
 import { LOCALE_CHANGE_EVENT, t } from "../../i18n/i18n.js";
+import { boutsCsv, csvFileName, downloadCsv } from "../../csv.js";
 import { escapeHtml } from "../../utils/escape-html.js";
 import {
   ApiError,
@@ -706,6 +707,39 @@ export class EventOverviewView extends BaseComponent {
       })
       .join("");
   }
+  /** Where everybody finds the Event: `<participantAppUrl>/e/<id>`; nothing while it is private. */
+  #renderPublicLink(event: ApiEvent): string {
+    const base = (this.getAttribute("participant-app-url") ?? "").replace(/\/+$/, "");
+    if (!event.isPublic || base === "") return "";
+    if (event.status === "DRAFT") return `<p class="public-link">${escapeHtml(t("events.publicLink.draft"))}</p>`;
+    const url = `${base}/e/${encodeURIComponent(event.id)}`;
+    return `<p class="public-link">
+        <span>${escapeHtml(t("events.publicLink"))}:</span>
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>
+        <button type="button" class="btn-secondary-action copy-public-link" data-url="${escapeHtml(url)}">${escapeHtml(t("events.publicLink.copy"))}</button>
+        <span class="public-link-result" role="status"></span>
+      </p>`;
+  }
+
+  async #copyPublicLink(url: string): Promise<void> {
+    const copied = await Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => true, () => false);
+    const result = this.root.querySelector(".public-link-result");
+    if (result) result.textContent = t(copied ? "events.publicLink.copied" : "events.publicLink.copyFailed");
+  }
+
+  async #exportBouts(): Promise<void> {
+    const event = this.#event;
+    if (!event) return;
+    try {
+      const { bouts } = await createApiClient().exportEventBouts(event.id);
+      this.#lifecycle.error = bouts.length === 0 ? t("events.exportBouts.none") : null;
+      if (bouts.length > 0) downloadCsv(csvFileName(event.eventName, "bouts"), boutsCsv(bouts));
+    } catch (error) {
+      this.#lifecycle.error = error instanceof Error ? error.message : String(error);
+    }
+    this.renderView();
+  }
+
   async #togglePublic(): Promise<void> {
     const event = this.#event;
     if (!event) return;
@@ -795,6 +829,7 @@ export class EventOverviewView extends BaseComponent {
             <button type="button" class="btn-primary-action public-toggle-btn ${this.#event?.isPublic ? "is-private" : "is-public"}">
               ${this.#event?.isPublic ? t("events.makePrivate") : t("events.makePublic")}
             </button>
+            ${evt.status === "FINISHED" || evt.status === "ARCHIVED" ? `<button type="button" class="btn-secondary-action export-bouts-btn">${escapeHtml(t("events.exportBouts"))}</button>` : ""}
             <button type="button" class="planning-link-btn">
               ${t("events.planningLink")}
             </button>
@@ -807,6 +842,7 @@ export class EventOverviewView extends BaseComponent {
           </div>
         </header>
         ${this.#lifecycle.error ? `<p class="transition-error" role="alert">${escapeHtml(this.#lifecycle.error)}</p>` : ""}
+        ${this.#renderPublicLink(evt)}
         ${this.#renderPoolNotice()}
         ${this.#renderLifecycleDialog()}
 
@@ -1031,6 +1067,10 @@ export class EventOverviewView extends BaseComponent {
       if (!this.#event) return;
       this.dispatchEvent(new CustomEvent("participants-requested", { detail: { eventId: this.#event.id }, bubbles: true, composed: true }));
     });
+
+    this.root.querySelector<HTMLButtonElement>(".export-bouts-btn")?.addEventListener("click", () => void this.#exportBouts());
+    const copy = this.root.querySelector<HTMLButtonElement>(".copy-public-link");
+    copy?.addEventListener("click", () => void this.#copyPublicLink(copy.dataset.url!));
 
     this.root.querySelector<HTMLButtonElement>(".roles-link-btn")?.addEventListener("click", () => {
       if (!this.#event) return;

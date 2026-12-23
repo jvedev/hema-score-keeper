@@ -583,6 +583,28 @@ describe("event lifecycle", () => {
     expect($("[data-action='activate-live-event']")).toBeNull();
   });
 
+  it("shows the public link only while the Event is public, and opens it from published on", () => {
+    stubFetch(() => json({}));
+    view.setAttribute("participant-app-url", "https://club.example/app/");
+    view.event = { ...mockEvent };
+    expect($(".public-link")).toBeNull();
+    view.event = { ...mockEvent, isPublic: true, status: "DRAFT" };
+    expect($(".public-link a")).toBeNull();
+    expect($(".public-link")?.textContent).toContain("once the Event is published");
+    view.event = { ...mockEvent, isPublic: true };
+    expect($(".public-link a")?.getAttribute("href")).toBe("https://club.example/app/e/evt-1");
+  });
+
+  it("offers the export of bouts once the Event is finished", async () => {
+    stubFetch(() => json({}));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).endsWith("/bout-export") ? json({ bouts: [] }) : json({}))));
+    view.event = { ...mockEvent, status: "LIVE" };
+    expect($(".export-bouts-btn")).toBeNull();
+    view.event = { ...mockEvent, status: "FINISHED" };
+    $(".export-bouts-btn")!.click();
+    await vi.waitFor(() => expect($(".transition-error")?.textContent).toContain("no fought bouts"));
+  });
+
   it("shows the go-live checklist and only goes live after confirmation", async () => {
     stubFetch(() => json({ ...mockEvent, status: "LIVE", allowedActions: ["FINISH"] }));
     view.event = { ...mockEvent, status: "CHECK_IN", allowedActions: ["CLOSE_CHECK_IN", "GO_LIVE"] };

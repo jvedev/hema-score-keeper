@@ -1,4 +1,5 @@
 import type { ApiEventParticipant } from "@hema/event-admin-api";
+import { csvFileName, csvText } from "../../csv.js";
 
 /** The column headings of the export, in order (Decision 6 of the event-day app phase 3 plan). */
 export interface ParticipantsCsvLabels {
@@ -9,13 +10,6 @@ export interface ParticipantsCsvLabels {
   link: string;
   /** The status in words, e.g. "Confirmed". */
   statusLabel(status: ApiEventParticipant["status"]): string;
-}
-
-/** The byte order mark, so spreadsheet programs open the file as UTF-8. */
-const BOM = "\uFEFF";
-
-function quote(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
 }
 
 /** The participant's single-use linking link, or "" when there is no code (not an Event admin). */
@@ -43,12 +37,10 @@ export function participantsCsv(
       participantLinkUrl(linkBase, participant.linkCode),
     ]);
   }
-  return BOM + lines.map((fields) => fields.map(quote).join(",")).join("\r\n") + "\r\n";
+  return csvText(lines);
 }
 
 /** A file name from the Event's name: `<event-name>-participants.csv`, without characters file systems refuse. */
 export function participantsCsvFileName(eventName: string): string {
-  const printable = [...eventName].map((character) => (character.charCodeAt(0) < 32 ? " " : character)).join("");
-  const safe = printable.replace(/[\\/:*?"<>|]+/g, " ").trim().replace(/\s+/g, "-");
-  return `${safe || "event"}-participants.csv`;
+  return csvFileName(eventName, "participants");
 }

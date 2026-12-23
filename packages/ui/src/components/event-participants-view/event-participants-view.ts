@@ -11,6 +11,7 @@ import { BaseComponent } from "../base-component/base-component.js";
 import { t } from "../../i18n/i18n.js";
 import { escapeHtml } from "../../utils/escape-html.js";
 import "../invite-share/invite-share.js";
+import { downloadCsv } from "../../csv.js";
 import { participantLinkUrl, participantsCsv, participantsCsvFileName } from "./participants-csv.js";
 
 const PREFERENCE_ROLES: readonly ParticipantPreferenceRole[] = ["JUDGE", "JURY", "TABLE", "OTHER"];
@@ -387,16 +388,7 @@ export class EventParticipantsView extends BaseComponent {
         statusLabel: (status) => t(`participants.status.${status}`),
       },
     });
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = participantsCsvFileName(data.event.eventName);
-    anchor.hidden = true;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    // Give the browser time to start the download before the address is freed.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    downloadCsv(participantsCsvFileName(data.event.eventName), csv);
   }
 
   /** Keeps what was typed in the add form, so a re-render (another row saved) does not lose it. */

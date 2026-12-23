@@ -289,7 +289,8 @@ export interface EventDayEvent {
   date: string | null;
   /** `HH:MM`. */
   startTime: string;
-  status: "PLANNED" | "CHECK_IN" | "LIVE";
+  /** FINISHED: only its results and overviews are left. */
+  status: "PLANNED" | "CHECK_IN" | "LIVE" | "FINISHED";
   venueName: string | null;
   participantId: string | null;
   fights: boolean;
@@ -432,6 +433,55 @@ export interface DayBracket {
     type: string;
     rounds: Array<{ round: number; matches: Array<DayMatch & { position: number | null; kind: "MAIN" | "BRONZE" | null }> }>;
   }>;
+}
+
+export interface RankingRow {
+  /** Shared by fighters who lost in the same round. */
+  place: number;
+  name: string;
+  club: string | null;
+}
+
+export interface TournamentResults {
+  id: string;
+  name: string;
+  /** Places that are certain; `complete` once everybody has theirs. */
+  ranking: { complete: boolean; rows: RankingRow[] };
+  bracket: DayBracket["stages"];
+  pools: Array<{
+    id: string;
+    arena: string;
+    slot: string;
+    stage: string;
+    status: DayPhaseStatus;
+    standings: Array<DayStanding & { club: string | null }>;
+    matches: DayMatch[];
+  }>;
+}
+
+export interface EventResults {
+  tournaments: TournamentResults[];
+}
+
+export type PublicPhase = Pick<DayPhase, "id" | "status" | "fought" | "total" | "expectedStartTime" | "expectedEndTime" | "endedTime" | "behindMinutes"> & {
+  tournament: string;
+  stage: string;
+  arena: string;
+};
+
+/** The public page of an Event: names and clubs of fighters only. */
+export interface PublicEvent extends EventResults {
+  id: string;
+  name: string;
+  status: "PLANNED" | "CHECK_IN" | "LIVE" | "FINISHED" | "ARCHIVED";
+  date: string | null;
+  startTime: string;
+  endTime: string | null;
+  venueName: string | null;
+  address: string | null;
+  arenas: Array<{ id: string; name: string; phase: PublicPhase | null; running: DayMatch | null; next: DayMatch[] }>;
+  currentSlotId: string | null;
+  programme: Array<{ id: string; label: string; startTime: string; isBreak: boolean; isCheckIn: boolean; phases: PublicPhase[] }>;
 }
 
 export interface DayMyMatch extends DayMatch {

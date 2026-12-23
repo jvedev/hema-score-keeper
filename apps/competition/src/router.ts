@@ -39,7 +39,11 @@ export type Route =
   | { name: "day-my-matches"; eventId: string }
   | { name: "day-my-duties"; eventId: string }
   | { name: "day-match"; eventId: string; matchId: string }
-  | { name: "day-bracket"; eventId: string; tournamentId: string };
+  | { name: "day-bracket"; eventId: string; tournamentId: string }
+  /** Final rankings, brackets and pools of the Event (plan phase 10). */
+  | { name: "day-results"; eventId: string }
+  /** The public page of an Event (`<app>/e/<eventId>`), for everyone, without signing in. */
+  | { name: "public-event"; eventId: string };
 
 /** The main tabs (sidebar on a laptop, bottom tabs on a phone). */
 export type NavItem = "home" | "messages" | "competitions" | "profile";
@@ -71,6 +75,8 @@ const NAV_FOR: Record<Route["name"], NavItem> = {
   "day-my-duties": "home",
   "day-match": "home",
   "day-bracket": "home",
+  "day-results": "home",
+  "public-event": "home",
 };
 
 /** The tab a page belongs to. */
@@ -108,6 +114,9 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
   if (first === "ring" && id && parts.length === 2) {
     return { name: "ring", token: id };
   }
+  if (first === "e" && id && parts.length === 2) {
+    return { name: "public-event", eventId: id };
+  }
   if (first === "events" && id && parts.length === 2) {
     return { name: "event-day", eventId: id };
   }
@@ -122,6 +131,7 @@ export function parseRoute(pathname: string, base: string = APP_BASE): Route {
     if (second === "manage") return { name: "day-manage", eventId: id };
     if (second === "volunteers") return { name: "day-volunteers", eventId: id };
     if (second === "messages") return { name: "day-messages", eventId: id };
+    if (second === "results") return { name: "day-results", eventId: id };
     if (second === "screens") return { name: "day-screens", eventId: id };
   }
   if (first === "events" && id && third && parts.length === 4) {
@@ -213,6 +223,10 @@ function relativePath(route: Route): string {
       return `events/${e(route.eventId)}/matches/${e(route.matchId)}`;
     case "day-bracket":
       return `events/${e(route.eventId)}/brackets/${e(route.tournamentId)}`;
+    case "day-results":
+      return `events/${e(route.eventId)}/results`;
+    case "public-event":
+      return `e/${e(route.eventId)}`;
   }
 }
 

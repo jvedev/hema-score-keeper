@@ -24,7 +24,7 @@ function event(overrides: Partial<EventDayEvent> = {}): EventDayEvent {
 }
 
 describe("event-day sections", () => {
-  const OVERVIEWS = ["arenas", "timeline", "brackets"];
+  const OVERVIEWS = ["arenas", "timeline", "brackets", "results"];
 
   it("a fighter gets My code, My matches and the overviews", () => {
     const sections = eventDaySections(event({ participantId: "p1", fights: true }), translate);
@@ -34,9 +34,15 @@ describe("event-day sections", () => {
       "arenas",
       "timeline",
       "brackets",
+      "results",
     ]);
     expect(sections[0]!.title).toBe("app.eventDay.section.my-code");
     expect(sections[0]!.description).toBe("app.eventDay.section.my-code.description");
+  });
+
+  it("a finished Event leads with the results and has nothing left to run", () => {
+    const sections = eventDaySections(event({ status: "FINISHED", participantId: "p1", fights: true, volunteers: true, isEventAdmin: true }), translate);
+    expect(sections.map((section) => section.kind)).toEqual(["results", "my-matches", "brackets", "arenas", "timeline"]);
   });
 
   it("no My code without an event participant (an Event admin only); the admin runs the day", () => {

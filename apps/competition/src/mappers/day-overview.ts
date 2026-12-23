@@ -159,7 +159,7 @@ function roundTitle(stageType: string, mainMatches: number, translate: Translate
   return translate("app.eventDay.bracket.roundOf", { count: mainMatches * 2 });
 }
 
-export function bracketView(bracket: DayBracket, translate: Translate): BracketStageView[] {
+export function bracketView(bracket: Pick<DayBracket, "stages">, translate: Translate): BracketStageView[] {
   return bracket.stages.map((stage) => ({ id: stage.id, name: stage.name, columns: bracketColumns(stage, translate) }));
 }
 

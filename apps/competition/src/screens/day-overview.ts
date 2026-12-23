@@ -36,7 +36,7 @@ export const MESSAGES_CHANGED = "hema:messages";
 
 // ---------- small HTML parts ----------
 
-function chipHtml(chip: Chip | null): string {
+export function chipHtml(chip: Chip | null): string {
   return chip ? `<span class="day-chip" data-tone="${chip.tone}">${escapeHtml(chip.text)}</span>` : "";
 }
 
@@ -45,7 +45,9 @@ function link(route: Route, inner: string, className: string, extra = ""): strin
 }
 
 /** Status, progress, the clock and ahead/behind of a phase on one wrapping line. */
-function phaseFactsHtml(phase: DayPhase): string {
+export function phaseFactsHtml(
+  phase: Pick<DayPhase, "status" | "fought" | "total" | "expectedStartTime" | "expectedEndTime" | "endedTime" | "behindMinutes">,
+): string {
   return `<span class="day-facts">
     ${chipHtml(phaseStatusChip(phase.status, translate))}
     <span>${escapeHtml(progressText(phase, translate))}</span>
@@ -65,7 +67,7 @@ function expectedHtml(expectedTime: string, plannedTime: string | null): string 
   }</span>`;
 }
 
-function fightersHtml(match: DayMatch): string {
+export function fightersHtml(match: DayMatch): string {
   const name = (side: "A" | "B") => {
     const fighter = side === "A" ? match.fighterA : match.fighterB;
     const won = fighter !== null && match.winnerEntryId === fighter.entryId;
@@ -133,7 +135,7 @@ export function arenasHtml(data: DayArenas, eventId: string): string {
   return `${head}<div class="day-cards">${cards}</div>`;
 }
 
-function standingsHtml(standings: DayStanding[]): string {
+export function standingsHtml(standings: DayStanding[]): string {
   if (standings.length === 0) return "";
   const head = ["rank", "name", "wins", "ties", "losses", "net", "points"]
     .map((column) => `<th scope="col"${column === "name" ? ' class="name"' : ""}>${escapeHtml(t(`app.eventDay.standings.${column}` as Parameters<typeof t>[0]))}</th>`)
@@ -385,29 +387,31 @@ export function bracketHtml(data: DayBracket, eventId: string): string {
       <p class="eyebrow">${escapeHtml(t("app.eventDay.section.brackets"))}</p>
       <h1>${escapeHtml(data.tournament.name)}</h1>
     </div>`;
-  const stages = bracketView(data, translate).filter((stage) => stage.columns.length > 0);
-  if (stages.length === 0) return head + emptyHtml("app.eventDay.bracket.none");
+  return head + (bracketStagesHtml(data, eventId, "h2") || emptyHtml("app.eventDay.bracket.none"));
+}
+
+/** The bracket stages as columns; each match opens its detail, or with `eventId` null nothing. Empty without a bracket. */
+export function bracketStagesHtml(data: Pick<DayBracket, "stages">, eventId: string | null, heading: "h2" | "h4"): string {
   return (
-    head +
-    stages
+    bracketView(data, translate)
+      .filter((stage) => stage.columns.length > 0)
       .map(
         (stage) => `<section class="block">
-          <h2>${escapeHtml(stage.name)}</h2>
-          <div class="bracket-columns">${stage.columns
+          <${heading}>${escapeHtml(stage.name)}</${heading}>
+          <div class="bracket-columns" data-keep-scroll="${escapeHtml(stage.id)}">${stage.columns
             .map(
               (column) => `<div class="bracket-column">
                 <h3>${escapeHtml(column.title)}</h3>
                 ${column.cards
-                  .map((card) =>
-                    link(
-                      { name: "day-match", eventId, matchId: card.id },
-                      `${card.bronze && column.title !== t("app.eventDay.bracket.bronze") ? `<span class="day-label">${escapeHtml(t("app.eventDay.bracket.bronze"))}</span>` : ""}
+                  .map((card) => {
+                    const inner = `${card.bronze && column.title !== t("app.eventDay.bracket.bronze") ? `<span class="day-label">${escapeHtml(t("app.eventDay.bracket.bronze"))}</span>` : ""}
                        <span class="bracket-row"${card.winner === "A" ? " data-won" : ""}><span>${escapeHtml(card.fighterA)}</span><span>${escapeHtml(card.scoreA)}</span></span>
-                       <span class="bracket-row"${card.winner === "B" ? " data-won" : ""}><span>${escapeHtml(card.fighterB)}</span><span>${escapeHtml(card.scoreB)}</span></span>`,
-                      "bracket-card",
-                      `${card.mine ? " data-mine" : ""} data-status="${card.status}"`,
-                    ),
-                  )
+                       <span class="bracket-row"${card.winner === "B" ? " data-won" : ""}><span>${escapeHtml(card.fighterB)}</span><span>${escapeHtml(card.scoreB)}</span></span>`;
+                    const extra = `${card.mine ? " data-mine" : ""} data-status="${card.status}"`;
+                    return eventId === null
+                      ? `<div class="bracket-card"${extra}>${inner}</div>`
+                      : link({ name: "day-match", eventId, matchId: card.id }, inner, "bracket-card", extra);
+                  })
                   .join("")}
               </div>`,
             )
@@ -450,6 +454,20 @@ interface OverviewSpec<T> {
   refreshMs?: number;
 }
 
+/** Remembers what is folded open (`details[data-keep-open]`) and scrolled sideways (`[data-keep-scroll]`) across a redraw. */
+function keepPlace(body: HTMLElement): () => void {
+  const open = new Map([...body.querySelectorAll<HTMLDetailsElement>("details[data-keep-open]")].map((item) => [item.dataset.keepOpen!, item.open]));
+  const scrolled = new Map([...body.querySelectorAll<HTMLElement>("[data-keep-scroll]")].map((item) => [item.dataset.keepScroll!, item.scrollLeft]));
+  return () => {
+    body.querySelectorAll<HTMLDetailsElement>("details[data-keep-open]").forEach((item) => {
+      item.open = open.get(item.dataset.keepOpen!) ?? item.open;
+    });
+    body.querySelectorAll<HTMLElement>("[data-keep-scroll]").forEach((item) => {
+      item.scrollLeft = scrolled.get(item.dataset.keepScroll!) ?? 0;
+    });
+  };
+}
+
 /** Draws an overview, refreshes it by itself (every 15 s) and on the button; the returned function stops the timer. */
 export async function overviewScreen<T>(container: HTMLElement, context: AppContext, spec: OverviewSpec<T>): Promise<() => void> {
   const initial = await spec.load();
@@ -473,7 +491,11 @@ export async function overviewScreen<T>(container: HTMLElement, context: AppCont
     shown = data;
     const html = spec.html(data);
     // Nothing new: leave the page alone, so a button is not replaced under somebody's finger.
-    if (html !== drawn || spec.refreshMs === undefined) body.innerHTML = html;
+    if (html !== drawn || spec.refreshMs === undefined) {
+      const restore = keepPlace(body);
+      body.innerHTML = html;
+      restore();
+    }
     drawn = html;
     updated.textContent = t("app.eventDay.updated", {
       time: new Intl.DateTimeFormat(currentLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date()),

@@ -458,6 +458,25 @@ export interface ApiRingPenalty {
 }
 
 /** Mirrors `RingRules` in `@hema/competition-domain`: what the tables of a live tournament score with. */
+export interface ApiExportBout {
+  date: string | null;
+  event: string;
+  tournament: string;
+  stage: string;
+  ruleset: string | null;
+  fighterAId: string;
+  fighterA: string;
+  clubA: string | null;
+  fighterBId: string;
+  fighterB: string;
+  clubB: string | null;
+  scoreA: number | null;
+  scoreB: number | null;
+  result: "A" | "B" | "DRAW";
+  decidedBy: "SCORE" | "DISQUALIFICATION";
+  finishedAt: string | null;
+}
+
 export interface ApiRingRules {
   maxDurationSeconds: number;
   scores: number[];
@@ -690,6 +709,8 @@ export interface ApiClient {
   listEvents(options?: { includeArchived?: boolean }): Promise<ApiEvent[]>;
   getEvent(id: string): Promise<ApiEvent>;
   createEvent(body: { eventName: string; rulesetId?: string | null; allFightersAreVolunteers?: boolean } & ApiEventPlaceInput): Promise<ApiEventMutationResult>;
+  /** The fought tournament bouts, for a rating outside this system; 409 EVENT_NOT_FINISHED before the Event is finished. */
+  exportEventBouts(eventId: string): Promise<{ bouts: ApiExportBout[] }>;
   updateEvent(
     id: string,
     body: {
@@ -1016,6 +1037,7 @@ export function createApiClient(baseUrl = defaultBaseUrl): ApiClient {
       method: "POST",
       body,
     }),
+    exportEventBouts: (eventId) => requestJson<{ bouts: ApiExportBout[] }>(baseUrl, `/events/${eventId}/bout-export`),
     updateEvent: (id, body) => requestJson<ApiEventMutationResult>(baseUrl, `/events/${id}`, {
       method: "PATCH",
       body,
