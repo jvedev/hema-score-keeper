@@ -16,6 +16,7 @@ import {
 } from "@hema/display-domain";
 import type { Selectable } from "kysely";
 import type { BackendDatabase, DbExecutor } from "../db.js";
+import { slotStartMinutes } from "../events/slot-times.js";
 import { displayOf, rulesOf, type RoundExchange } from "../live/bout-display.js";
 import { poolNameIn, poolNamesOf } from "../live/bout-pools.js";
 import { itemsOf, layoutOf, logoUrl, screenRules, seedTemplates, settingsOf, type ScreenRule } from "./display-store.js";
@@ -157,13 +158,8 @@ export const displayProviders = {
     const schedule = await db.selectFrom("EventSchedule").selectAll().where("eventId", "=", eventId).executeTakeFirst();
     if (!schedule) return [];
     const slots = await db.selectFrom("ScheduleTimeSlot").selectAll().where("scheduleId", "=", schedule.id).orderBy("order").execute();
-    const startOf = new Map<string, number>();
     const event = await db.selectFrom("Event").select("startTimeMinutes").where("id", "=", eventId).executeTakeFirst();
-    let minutes = event?.startTimeMinutes ?? 540;
-    for (const slot of slots) {
-      startOf.set(slot.id, minutes);
-      minutes += slot.durationMinutes;
-    }
+    const startOf = slotStartMinutes(slots, event?.startTimeMinutes ?? 540);
     const currentOrder = slots.find((slot) => slot.id === schedule.currentTimeSlotId)?.order ?? -Infinity;
     const phases = await db
       .selectFrom("ScheduledPhase")

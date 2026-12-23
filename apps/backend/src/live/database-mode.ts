@@ -376,8 +376,8 @@ async function loadSourceMatches(executor: DbExecutor, tournamentId: string): Pr
       "EntryB.seed as entryBSeed",
       "EntryB.tournamentId as entryBTournamentId",
       "Match.withdrawnEntryId as withdrawnEntryId",
-      sql<number>`(CASE WHEN "ParticipantA"."status" = 'WITHDRAWN' THEN 1 ELSE 0 END)`.as("entryAWithdrawn"),
-      sql<number>`(CASE WHEN "ParticipantB"."status" = 'WITHDRAWN' THEN 1 ELSE 0 END)`.as("entryBWithdrawn"),
+      sql<number>`(CASE WHEN "ParticipantA"."status" = 'WITHDRAWN' OR "EntryA"."disqualifiedAt" IS NOT NULL THEN 1 ELSE 0 END)`.as("entryAWithdrawn"),
+      sql<number>`(CASE WHEN "ParticipantB"."status" = 'WITHDRAWN' OR "EntryB"."disqualifiedAt" IS NOT NULL THEN 1 ELSE 0 END)`.as("entryBWithdrawn"),
       sql<number>`(CASE WHEN "Match"."scoreA" IS NOT NULL OR "Match"."scoreB" IS NOT NULL OR "Match"."winnerEntryId" IS NOT NULL
         OR EXISTS (SELECT 1 FROM "Exchange" WHERE "Exchange"."matchId" = "Match"."id") THEN 1 ELSE 0 END)`.as("hasResult"),
     ])

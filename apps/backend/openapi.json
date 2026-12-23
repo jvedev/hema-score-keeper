@@ -15945,6 +15945,1452 @@
           }
         }
       }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}/correction": {
+      "post": {
+        "operationId": "correctDayMatch",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Correct a result",
+        "description": "Replaces the exchanges, deductions and warning counts; also for a match that was never fought live. For admins of the match's tournament, Event admins and head referees within their scope, while the Event is LIVE. The change is logged with its reason. A next bracket match that has started is left as it is and reported in `control.dependents`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "exchanges",
+                  "warningsLeft",
+                  "warningsRight",
+                  "reason"
+                ],
+                "properties": {
+                  "exchanges": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "clientExchangeId",
+                        "kind",
+                        "leftPoints",
+                        "rightPoints"
+                      ],
+                      "properties": {
+                        "clientExchangeId": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "EXCHANGE",
+                            "DEDUCTION"
+                          ]
+                        },
+                        "leftPoints": {
+                          "type": "integer"
+                        },
+                        "rightPoints": {
+                          "type": "integer"
+                        },
+                        "firstScorer": {
+                          "type": "string",
+                          "enum": [
+                            "LEFT",
+                            "RIGHT"
+                          ],
+                          "nullable": true
+                        },
+                        "round": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "description": "Left is fighter A, right is fighter B."
+                    }
+                  },
+                  "warningsLeft": {
+                    "type": "integer"
+                  },
+                  "warningsRight": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed to change this match (reason NO_MATCH_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, BOUT_RUNNING, FIGHTER_WITHDRAWN, FIGHTERS_UNKNOWN or NO_ARENA.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}/reset": {
+      "post": {
+        "operationId": "resetDayMatch",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Fight a match again",
+        "description": "Clears the result (kept as a revision) and offers the match on its ring again. For admins of the match's tournament, Event admins and head referees within their scope, while the Event is LIVE. The change is logged with its reason. A next bracket match that has started is left as it is and reported in `control.dependents`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed to change this match (reason NO_MATCH_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, BOUT_RUNNING, FIGHTER_WITHDRAWN or NOT_FOUGHT.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}/disqualify": {
+      "post": {
+        "operationId": "disqualifyDayFighter",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Disqualify a fighter",
+        "description": "MATCH: the opponent wins this match, the score stays; a running match ends. TOURNAMENT: also out of the rest of this tournament, by the rules of a withdrawal. For admins of the match's tournament, Event admins and head referees within their scope, while the Event is LIVE. The change is logged with its reason. A next bracket match that has started is left as it is and reported in `control.dependents`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "entryId",
+                  "scope",
+                  "reason"
+                ],
+                "properties": {
+                  "entryId": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "MATCH",
+                      "TOURNAMENT"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed to change this match (reason NO_MATCH_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, ALREADY_DISQUALIFIED, OPPONENT_DISQUALIFIED, FIGHTERS_UNKNOWN, FIGHTER_WITHDRAWN, or BOUT_RUNNING (another match of the fighter runs).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}/undo-disqualification": {
+      "post": {
+        "operationId": "undoDayDisqualification",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Undo a disqualification",
+        "description": "The winner follows from the score again, or the match waits to be fought. For admins of the match's tournament, Event admins and head referees within their scope, while the Event is LIVE. The change is logged with its reason. A next bracket match that has started is left as it is and reported in `control.dependents`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "entryId",
+                  "reason"
+                ],
+                "properties": {
+                  "entryId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed to change this match (reason NO_MATCH_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, NOT_DISQUALIFIED, BOUT_RUNNING, or DISQUALIFICATION_APPLIED (it already changed the bracket).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}/fighter": {
+      "post": {
+        "operationId": "replaceDayFighter",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Put another fighter in a bracket match",
+        "description": "A match that was fought has to be fought again. For admins of the match's tournament, Event admins and head referees within their scope, while the Event is LIVE. The change is logged with its reason. A next bracket match that has started is left as it is and reported in `control.dependents`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "side",
+                  "entryId",
+                  "reason"
+                ],
+                "properties": {
+                  "side": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "B"
+                    ]
+                  },
+                  "entryId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed to change this match (reason NO_MATCH_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, POOL_MATCH, BOUT_RUNNING, ALREADY_IN_MATCH or FIGHTER_WITHDRAWN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/matches/{matchId}/move": {
+      "post": {
+        "operationId": "moveDayMatch",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Move to another arena",
+        "description": "A bracket match moves alone; a pool match takes its whole pool along. Within the same time slot, after what is planned there. For admins of the match's tournament, Event admins and head referees within their scope, while the Event is LIVE. The change is logged with its reason. A next bracket match that has started is left as it is and reported in `control.dependents`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "arenaId",
+                  "reason"
+                ],
+                "properties": {
+                  "arenaId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayMatchDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed to change this match (reason NO_MATCH_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, ALREADY_FOUGHT, POOL_STARTED, STAGE_NOT_PLANNED, SAME_ARENA or ARENA_TAKEN.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/slots/{slotId}/current": {
+      "post": {
+        "operationId": "setDayCurrentSlot",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Go to a time slot",
+        "description": "Makes it the current time slot; no times change. Event admins, while LIVE.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "currentSlotId"
+                  ],
+                  "properties": {
+                    "currentSlotId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Event admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/slots/{slotId}/shift": {
+      "post": {
+        "operationId": "shiftDaySlot",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Move a coming time slot",
+        "description": "Lets it start `startInMinutes` from now, later slots following; null puts back the planned time. Event admins, while LIVE.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "startInMinutes"
+                ],
+                "properties": {
+                  "startInMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600,
+                    "nullable": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "slotId",
+                    "shiftMinutes"
+                  ],
+                  "properties": {
+                    "slotId": {
+                      "type": "string"
+                    },
+                    "shiftMinutes": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an Event admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "EVENT_NOT_LIVE, SLOT_STARTED or NOT_EVENT_DAY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/duties/{dutyId}/candidates": {
+      "get": {
+        "operationId": "listDayDutyCandidates",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Who can take over a duty",
+        "description": "Volunteers without a duty or pool in that time slot; checked in first, then those who prefer it. Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dutyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "candidates"
+                  ],
+                  "properties": {
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "userId",
+                          "name",
+                          "checkedIn",
+                          "prefers"
+                        ],
+                        "properties": {
+                          "userId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "checkedIn": {
+                            "type": "boolean"
+                          },
+                          "prefers": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Event is finished (EVENT_READ_ONLY).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/duties/{dutyId}/replace": {
+      "post": {
+        "operationId": "replaceDayOfficial",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Replace an official",
+        "description": "Also while the phase runs. Event admins and the volunteer coordinator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dutyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "userId"
+                ],
+                "properties": {
+                  "userId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayOfficial"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (reason REASON_REQUIRED without a reason, where one is needed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_OFFICIAL_CONTROL).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "NOT_AVAILABLE or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/participants/{participantId}/withdraw": {
+      "post": {
+        "operationId": "withdrawDayParticipant",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Withdraw a no-show",
+        "description": "The same as withdrawing in the Event admin. Event admins, and head referees whose scope covers every tournament the person fights in.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "status"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/RegistrationStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_WITHDRAW_RIGHT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BOUT_RUNNING or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/day/participants/{participantId}/undo-withdrawal": {
+      "post": {
+        "operationId": "undoDayWithdrawal",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Undo a withdrawal",
+        "description": "For the same people, while it has not changed any match.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "status"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/RegistrationStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed (reason NO_WITHDRAW_RIGHT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WITHDRAWAL_APPLIED or EVENT_READ_ONLY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -16871,7 +18317,8 @@
           "color",
           "isBreak",
           "scheduledPhases",
-          "isCheckIn"
+          "isCheckIn",
+          "shiftMinutes"
         ],
         "properties": {
           "id": {
@@ -16905,6 +18352,10 @@
           "isCheckIn": {
             "type": "boolean",
             "description": "The check-in slot that opens every schedule: order 0, no phases, cannot move or be deleted."
+          },
+          "shiftMinutes": {
+            "type": "integer",
+            "description": "Moved on the day: this slot and all later ones start this much later (negative: earlier)."
           }
         }
       },
@@ -22729,7 +24180,8 @@
           "withdrawnEntryId",
           "mine",
           "expectedStart",
-          "expectedStartTime"
+          "expectedStartTime",
+          "disqualifiedEntryId"
         ],
         "properties": {
           "id": {
@@ -22796,6 +24248,11 @@
             "type": "string",
             "nullable": true,
             "description": "`HH:MM` (server local time)."
+          },
+          "disqualifiedEntryId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Disqualified for this match: the opponent won whatever the score says."
           }
         },
         "description": "A match as everyone may see it: fighters, status and result."
@@ -23124,7 +24581,8 @@
                     "durationMinutes",
                     "isBreak",
                     "isCheckIn",
-                    "phases"
+                    "phases",
+                    "shiftMinutes"
                   ],
                   "properties": {
                     "durationMinutes": {
@@ -23142,6 +24600,10 @@
                         "$ref": "#/components/schemas/DayPhase"
                       },
                       "description": "In arena order."
+                    },
+                    "shiftMinutes": {
+                      "type": "integer",
+                      "description": "Moved on the day: this slot and all later ones start this much later (negative: earlier)."
                     }
                   }
                 }
@@ -23187,7 +24649,8 @@
                   "type": "object",
                   "required": [
                     "matches",
-                    "standings"
+                    "standings",
+                    "officials"
                   ],
                   "properties": {
                     "matches": {
@@ -23203,6 +24666,14 @@
                         "$ref": "#/components/schemas/DayStanding"
                       },
                       "description": "Pool phases only."
+                    },
+                    "officials": {
+                      "type": "array",
+                      "nullable": true,
+                      "items": {
+                        "$ref": "#/components/schemas/DayOfficial"
+                      },
+                      "description": "The officials on duty, for people who may replace them; otherwise null."
                     }
                   }
                 }
@@ -23469,7 +24940,8 @@
           "round",
           "at",
           "time",
-          "undone"
+          "undone",
+          "clientExchangeId"
         ],
         "properties": {
           "seq": {
@@ -23512,6 +24984,10 @@
           },
           "undone": {
             "type": "boolean"
+          },
+          "clientExchangeId": {
+            "type": "string",
+            "description": "Its id at the table, sent back in a correction."
           }
         }
       },
@@ -23559,7 +25035,8 @@
           "phaseName",
           "arena",
           "detail",
-          "full"
+          "full",
+          "control"
         ],
         "properties": {
           "match": {
@@ -23639,7 +25116,8 @@
               "warningsA",
               "warningsB",
               "exchanges",
-              "corrections"
+              "corrections",
+              "changes"
             ],
             "properties": {
               "startedAt": {
@@ -23668,9 +25146,25 @@
                 "items": {
                   "$ref": "#/components/schemas/DayCorrection"
                 }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DayChange"
+                },
+                "description": "Latest first."
               }
             },
             "nullable": true
+          },
+          "control": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DayMatchControl"
+              }
+            ],
+            "nullable": true,
+            "description": "For people who may change the match while the Event is LIVE; otherwise null."
           }
         }
       },
@@ -23829,7 +25323,8 @@
           "checkedInAt",
           "checkedInBy",
           "tournaments",
-          "tiles"
+          "tiles",
+          "mayWithdraw"
         ],
         "properties": {
           "id": {
@@ -23911,6 +25406,10 @@
             "items": {
               "$ref": "#/components/schemas/ApiCheckTile"
             }
+          },
+          "mayWithdraw": {
+            "type": "boolean",
+            "description": "The signed-in user may withdraw this participant, or undo that."
           }
         }
       },
@@ -24157,6 +25656,189 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "DayOfficial": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "userId",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "JUDGE",
+              "JURY",
+              "TABLE",
+              "FACILITATOR"
+            ]
+          },
+          "userId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DayChange": {
+        "type": "object",
+        "required": [
+          "kind",
+          "reason",
+          "details",
+          "byName",
+          "at",
+          "time"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RESULT_CORRECTED",
+              "MATCH_RESET",
+              "DISQUALIFIED_MATCH",
+              "DISQUALIFIED_TOURNAMENT",
+              "DISQUALIFICATION_UNDONE",
+              "FIGHTER_REPLACED",
+              "MATCH_MOVED",
+              "POOL_MOVED",
+              "OFFICIAL_REPLACED",
+              "NEXT_SLOT",
+              "SLOT_SHIFTED"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "description": "What changed: old and new score, names, arenas."
+          },
+          "byName": {
+            "type": "string",
+            "nullable": true
+          },
+          "at": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          }
+        },
+        "description": "A change made by hand on the day."
+      },
+      "DayMatchControl": {
+        "type": "object",
+        "required": [
+          "disqualified",
+          "dependents",
+          "fighters",
+          "moves",
+          "arenas"
+        ],
+        "properties": {
+          "disqualified": {
+            "type": "object",
+            "required": [
+              "A",
+              "B"
+            ],
+            "properties": {
+              "A": {
+                "type": "string",
+                "enum": [
+                  "MATCH",
+                  "TOURNAMENT"
+                ],
+                "nullable": true
+              },
+              "B": {
+                "type": "string",
+                "enum": [
+                  "MATCH",
+                  "TOURNAMENT"
+                ],
+                "nullable": true
+              }
+            }
+          },
+          "dependents": {
+            "type": "array",
+            "description": "What already builds on this result and does not change by itself.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "matchId",
+                "names",
+                "differs"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "NEXT_MATCH_STARTED",
+                    "BRACKET_FILLED"
+                  ]
+                },
+                "matchId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "names": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "differs": {
+                  "type": "boolean",
+                  "description": "The next match has another fighter than this result says."
+                }
+              }
+            }
+          },
+          "fighters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayFighter"
+            },
+            "description": "Who can be put into this bracket match; empty for a pool match."
+          },
+          "moves": {
+            "type": "string",
+            "enum": [
+              "MATCH",
+              "POOL"
+            ],
+            "description": "What moves to another arena: the match, or its whole pool."
+          },
+          "arenas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Where it can go; empty when it can no longer move."
           }
         }
       }

@@ -17,7 +17,7 @@ import { requireUser } from "../bouts/bout-routes.js";
 import { toSqliteBoolean, type BackendDatabase, type DbExecutor } from "../db.js";
 import { ensureObject, HttpError, requireBoolean, requireString } from "../http.js";
 import { generateId } from "../read-model.js";
-import { loadDeskRights, mayRecordCheck, requireEventAdmin, type DeskRights } from "./access.js";
+import { loadDeskRights, mayRecordCheck, mayWithdraw, requireEventAdmin, type DeskRights } from "./access.js";
 import { tileKey, tilesFor, type TileTournament } from "./check-tiles.js";
 import { matchIdsOfStage, matchIdsOfTournament } from "./event-guards.js";
 import { ensureEventParticipant } from "./event-participants.js";
@@ -194,6 +194,7 @@ async function loadDeskParticipants(
       checkedInBy: row.checkedInById !== null && row.checkedInByName !== null ? { id: row.checkedInById, name: row.checkedInByName } : null,
       tournaments: fightsIn.map(({ id, name }) => ({ id, name })),
       tiles,
+      mayWithdraw: mayWithdraw(rights, entries.filter((entry) => entry.eventParticipantId === row.id).map((entry) => entry.tournamentId)),
     };
   });
 }

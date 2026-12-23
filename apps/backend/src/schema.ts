@@ -8,7 +8,7 @@ type NativeDatabase = InstanceType<typeof BetterSqlite3>;
  * Until the first production release, schema changes edit the baseline directly and the dev database is
  * recreated (`npm run backend:db:reset`); real migrations keyed on this version come once production data exists.
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** Every table of the baseline, in creation (dependency) order. Must list exactly the tables of `BackendDatabase`. */
 export const BACKEND_TABLES = [
@@ -67,6 +67,7 @@ export const BACKEND_TABLES = [
   "DisplayCollection",
   "DisplayScreen",
   "DisplayScreenRule",
+  "EventDayChange",
 ] as const;
 
 export type BackendTableName = (typeof BACKEND_TABLES)[number];
@@ -227,7 +228,9 @@ CREATE TABLE "ScheduleTimeSlot" (
   "label" TEXT NOT NULL,
   "color" TEXT,
   "isBreak" INTEGER NOT NULL DEFAULT 0,
-  "isCheckIn" INTEGER NOT NULL DEFAULT 0
+  "isCheckIn" INTEGER NOT NULL DEFAULT 0,
+  -- Moved on the day (spec 2026-12-08 section 3.5c): this slot and all later ones start this much later (or earlier).
+  "shiftMinutes" INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX "ScheduleTimeSlot_scheduleId_order_key" ON "ScheduleTimeSlot" ("scheduleId", "order");
 
@@ -358,7 +361,11 @@ CREATE TABLE "Entry" (
   "tournamentId" TEXT NOT NULL REFERENCES "Tournament" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "userId" TEXT NOT NULL REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "eventParticipantId" TEXT NOT NULL REFERENCES "EventParticipant" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-  "seed" INTEGER
+  "seed" INTEGER,
+  -- Disqualified for the whole tournament (spec 2026-12-08 section 3.5c): treated as withdrawn from this tournament.
+  "disqualifiedAt" TEXT,
+  "disqualifiedByUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "disqualificationReason" TEXT
 );
 CREATE UNIQUE INDEX "Entry_tournamentId_userId_key" ON "Entry" ("tournamentId", "userId");
 CREATE INDEX "Entry_userId_idx" ON "Entry" ("userId");
@@ -446,7 +453,9 @@ CREATE TABLE "Match" (
   -- match is void; in the elimination the opponent wins by walkover, or a replacement took the withdrawn place.
   "withdrawnEntryId" TEXT REFERENCES "Entry" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
   -- 1 on the gold final while a finalist's place waits for the bronze final's winner (a finalist withdrew).
-  "awaitsBronzeWinner" INTEGER NOT NULL DEFAULT 0
+  "awaitsBronzeWinner" INTEGER NOT NULL DEFAULT 0,
+  -- The fighter disqualified for this match: the opponent wins whatever the score says.
+  "disqualifiedEntryId" TEXT REFERENCES "Entry" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE INDEX "Match_roundId_idx" ON "Match" ("roundId");
 CREATE INDEX "Match_arenaId_idx" ON "Match" ("arenaId");
@@ -843,6 +852,21 @@ CREATE TABLE "DisplayScreenRule" (
   "contentId" TEXT NOT NULL,
   PRIMARY KEY ("screenId", "state")
 );
+
+-- What was changed by hand on the day, by whom and why (spec 2026-12-08 section 3.5c).
+CREATE TABLE "EventDayChange" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "eventId" TEXT NOT NULL REFERENCES "Event" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "tournamentId" TEXT REFERENCES "Tournament" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "matchId" TEXT REFERENCES "Match" ("id") ON DELETE SET NULL,
+  "kind" TEXT NOT NULL,
+  "reason" TEXT NOT NULL,
+  "detailsJson" TEXT,
+  "byUserId" TEXT REFERENCES "User" ("id") ON DELETE SET NULL,
+  "at" TEXT NOT NULL
+);
+CREATE INDEX "EventDayChange_eventId_at_idx" ON "EventDayChange" ("eventId", "at");
+CREATE INDEX "EventDayChange_matchId_idx" ON "EventDayChange" ("matchId");
 `;
 
 /** The database holds data from another schema than this backend's baseline; it must be recreated. */

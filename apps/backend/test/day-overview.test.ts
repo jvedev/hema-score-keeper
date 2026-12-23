@@ -376,7 +376,7 @@ describe("event-day overviews", () => {
       full: { startedAt: local("09:30"), finishedAt: local("09:36"), warningsA: 0, warningsB: 0, corrections: [] },
     });
     expect(own.full.exchanges).toEqual([
-      { seq: 1, kind: "EXCHANGE", pointsA: 1, pointsB: 0, isDouble: false, firstScorer: null, round: 1, at: local("09:33"), time: "09:33:00", undone: false },
+      { seq: 1, clientExchangeId: "x1", kind: "EXCHANGE", pointsA: 1, pointsB: 0, isDouble: false, firstScorer: null, round: 1, at: local("09:33"), time: "09:33:00", undone: false },
     ]);
 
     const other = await ok("/matches/pm1", carl);

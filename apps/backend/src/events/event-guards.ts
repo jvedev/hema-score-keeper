@@ -72,7 +72,7 @@ export async function requireMatchNotWithdrawn(executor: DbExecutor, matchId: st
       .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
       .select("Entry.id")
       .where("Entry.id", "in", entryIds)
-      .where("EventParticipant.status", "=", "WITHDRAWN")
+      .where((eb) => eb.or([eb("EventParticipant.status", "=", "WITHDRAWN"), eb("Entry.disqualifiedAt", "is not", null)]))
       .executeTakeFirst()) !== undefined;
   // The mark stays on a final after a replacement as a record; it only blocks while it names a fighter still in the match.
   const markedFighterInMatch = match.withdrawnEntryId !== null && entryIds.includes(match.withdrawnEntryId);

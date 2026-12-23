@@ -320,6 +320,8 @@ export interface ApiScheduleTimeSlot {
   scheduleId: string;
   order: number;
   durationMinutes: number;
+  /** Moved on the day: this slot and all later ones start this much later (negative: earlier). */
+  shiftMinutes: number;
   label: string;
   color: string | null;
   isBreak: boolean;
@@ -456,6 +458,8 @@ export interface ApiDeskParticipant {
   /** The tournaments the person fights in, in tournament order. */
   tournaments: Array<{ id: string; name: string }>;
   tiles: ApiCheckTile[];
+  /** The signed-in person may withdraw this participant (a no-show), or undo that. */
+  mayWithdraw: boolean;
 }
 
 export interface ApiDeskRights {

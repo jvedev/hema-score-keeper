@@ -803,6 +803,7 @@ export async function loadEvents(executor: DbExecutor, eventIds?: readonly strin
         scheduleId: slot.scheduleId,
         order: slot.order,
         durationMinutes: slot.durationMinutes,
+        shiftMinutes: slot.shiftMinutes,
         label: slot.label,
         color: slot.color,
         isBreak: fromSqliteBoolean(slot.isBreak),

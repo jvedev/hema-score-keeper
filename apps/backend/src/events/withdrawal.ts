@@ -71,9 +71,10 @@ export async function undoWithdrawal(executor: DbExecutor, participantId: string
 }
 
 /** True when an entry of the participant is in a bracket whose gold final or bronze final carries a withdrawal mark. */
-async function inBracketWithMarkedFinals(executor: DbExecutor, participantId: string): Promise<boolean> {
+async function inBracketWithMarkedFinals(executor: DbExecutor, participantId: string, onlyTournamentId?: string): Promise<boolean> {
   const entries = await executor.selectFrom("Entry").select(["id", "tournamentId"]).where("eventParticipantId", "=", participantId).execute();
   for (const entry of entries) {
+    if (onlyTournamentId !== undefined && entry.tournamentId !== onlyTournamentId) continue;
     const bracket = await loadBracket(executor, entry.tournamentId);
     if (!bracket.some((match) => match.entryAId === entry.id || match.entryBId === entry.id)) continue;
     const lastRound = Math.max(...bracket.filter((match) => match.bracketKind === "MAIN").map((match) => match.bracketRound ?? 0));
@@ -160,10 +161,10 @@ export async function startedMatchIds(executor: DbExecutor, matchIds: string[]):
 
 /**
  * Removes the person's places in the Event's scheduled phases that have not started (none of their matches has
- * started), then regenerates the touched stages' pool matches (plan 2026-12-09 decision 3).
+ * started; with `onlyFighterIn` only the pool places of that tournament), then regenerates the touched stages' pool matches (plan 2026-12-09 decision 3).
  */
-export async function removeUnstartedAssignments(executor: DbExecutor, eventId: string, userId: string): Promise<void> {
-  const assignments = await executor
+export async function removeUnstartedAssignments(executor: DbExecutor, eventId: string, userId: string, onlyFighterIn?: string): Promise<void> {
+  const all = await executor
     .selectFrom("ScheduledAssignment")
     .innerJoin("ScheduledPhase", "ScheduledPhase.id", "ScheduledAssignment.scheduledPhaseId")
     .innerJoin("Stage", "Stage.id", "ScheduledPhase.stageId")
@@ -174,10 +175,13 @@ export async function removeUnstartedAssignments(executor: DbExecutor, eventId: 
       "ScheduledPhase.stageId as stageId",
       "ScheduledPhase.arenaId as arenaId",
       "Stage.type as stageType",
+      "Stage.tournamentId as tournamentId",
+      "ScheduledAssignment.role as role",
     ])
     .where("Tournament.eventId", "=", eventId)
     .where("ScheduledAssignment.userId", "=", userId)
     .execute();
+  const assignments = onlyFighterIn === undefined ? all : all.filter((row) => row.role === "FIGHTER" && row.tournamentId === onlyFighterIn);
   const touchedStages = new Set<string>();
   for (const assignment of assignments) {
     const phaseMatchIds = (await executor.selectFrom("ScheduledMatch").select("matchId").where("scheduledPhaseId", "=", assignment.phaseId).execute()).map(
@@ -200,6 +204,51 @@ export async function removeUnstartedAssignments(executor: DbExecutor, eventId: 
     touchedStages.add(assignment.stageId);
   }
   await syncStageArtifacts(executor, [...touchedStages]);
+}
+
+/**
+ * Disqualified for the whole tournament (plan 2026-12-23 phase 7 decision 7): the withdrawal rules, for this
+ * tournament only. The caller has already settled the match it was given in; no other match of the fighter may run.
+ */
+export async function disqualifyFromTournament(executor: DbExecutor, entryId: string, now: string): Promise<void> {
+  const entry = await executor
+    .selectFrom("Entry")
+    .innerJoin("Tournament", "Tournament.id", "Entry.tournamentId")
+    .select(["Entry.id as id", "Entry.userId as userId", "Entry.tournamentId as tournamentId", "Tournament.eventId as eventId"])
+    .where("Entry.id", "=", entryId)
+    .executeTakeFirstOrThrow();
+  await requireNoRunningBout(executor, [entry.id]);
+  await removeUnstartedAssignments(executor, entry.eventId, entry.userId, entry.tournamentId);
+  await withdrawFromTournament(executor, entry.id, entry.tournamentId, now);
+}
+
+/**
+ * Undoes a disqualification for the tournament: void pool matches can be fought again. 409 DISQUALIFICATION_APPLIED
+ * once it changed the bracket (a walkover or a replacement), as for a withdrawal.
+ */
+export async function undoTournamentDisqualification(executor: DbExecutor, entryId: string, now: string): Promise<void> {
+  const entry = await executor.selectFrom("Entry").select(["id", "tournamentId", "eventParticipantId"]).where("id", "=", entryId).executeTakeFirstOrThrow();
+  const bracket = await loadBracket(executor, entry.tournamentId);
+  const voided = await executor.selectFrom("Match").select("id").where("withdrawnEntryId", "=", entryId).where("bracketKind", "is", null).execute();
+  // Filled without the fighter while some of their pool matches are void: those can no longer be fought in time.
+  const filledWithout = voided.length > 0 && bracket.some((match) => match.entryAId !== null || match.entryBId !== null);
+  if (
+    filledWithout ||
+    bracket.some((match) => match.withdrawnEntryId === entryId) ||
+    (await inBracketWithMarkedFinals(executor, entry.eventParticipantId, entry.tournamentId))
+  ) {
+    throw new HttpError(409, "The disqualification has already changed the bracket and can no longer be undone.", undefined, { reason: "DISQUALIFICATION_APPLIED" });
+  }
+  await executor.updateTable("Entry").set({ disqualifiedAt: null, disqualifiedByUserId: null, disqualificationReason: null }).where("id", "=", entryId).execute();
+  for (const match of voided) {
+    await executor.updateTable("Match").set({ withdrawnEntryId: null }).where("id", "=", match.id).execute();
+    await refreshLiveBoutForMatch(executor, match.id, now);
+  }
+  // A bracket nobody fought in yet was filled again without the fighter; now with them.
+  const filled = bracket.some((match) => match.entryAId !== null || match.entryBId !== null);
+  if (filled && (await startedMatchIds(executor, bracket.map((match) => match.id))).size === 0) {
+    await reseedBracket(executor, entry.tournamentId, bracket, now);
+  }
 }
 
 /** Applies the withdrawal of `entryId` to its tournament: the case of plan 2026-12-09 decision 1 that fits now. */

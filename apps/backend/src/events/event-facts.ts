@@ -1,4 +1,5 @@
 import type { DbExecutor } from "../db.js";
+import { slotStartMinutes } from "./slot-times.js";
 import { HttpError } from "../http.js";
 import type { EventFacts } from "./event-lifecycle.js";
 
@@ -143,14 +144,11 @@ export async function loadGoLiveChecklist(executor: DbExecutor, eventId: string)
 
   const schedule = await executor.selectFrom("EventSchedule").select("id").where("eventId", "=", eventId).executeTakeFirst();
   const slots = schedule
-    ? await executor.selectFrom("ScheduleTimeSlot").select(["id", "durationMinutes"]).where("scheduleId", "=", schedule.id).orderBy("order").execute()
+    ? await executor.selectFrom("ScheduleTimeSlot").select(["id", "durationMinutes", "shiftMinutes"]).where("scheduleId", "=", schedule.id).orderBy("order").execute()
     : [];
-  const slotStart = new Map<string, number>();
-  let minutes = event.startTimeMinutes;
-  for (const slot of slots) {
-    slotStart.set(slot.id, minutes);
-    minutes += slot.durationMinutes;
-  }
+  const slotStart = slotStartMinutes(slots, event.startTimeMinutes);
+  const lastSlot = slots.at(-1);
+  const lastSlotEnd = lastSlot ? slotStart.get(lastSlot.id)! + lastSlot.durationMinutes : event.startTimeMinutes;
 
   const phaseIds = phases.map((phase) => phase.id);
   const assignments = phaseIds.length === 0 ? [] : await executor
@@ -206,7 +204,7 @@ export async function loadGoLiveChecklist(executor: DbExecutor, eventId: string)
         stageId: stage.id,
         stageName: stage.name ?? STAGE_LABELS[stage.type] ?? stage.type,
       })),
-    scheduleOverrunsEnd: event.endTimeMinutes !== null && minutes > event.endTimeMinutes,
+    scheduleOverrunsEnd: event.endTimeMinutes !== null && lastSlotEnd > event.endTimeMinutes,
     understaffedPhases,
     scheduledPhaseCount: phases.length,
     notCheckedIn,

@@ -76,6 +76,7 @@ async function writeMatchResult(
   executor: DbExecutor,
   boutId: string,
   replaceExisting: boolean,
+  onTheDay = false,
 ): Promise<void> {
   const bout = await executor.selectFrom("LiveBout").selectAll().where("id", "=", boutId).executeTakeFirst();
   if (!bout) throw new HttpError(404, "Bout not found.");
@@ -120,13 +121,13 @@ async function writeMatchResult(
   } else if (!replaceExisting) {
     throw new HttpError(409, "The live result changed after projection; an admin correction is required.");
   } else {
-    for (const exchange of existingExchanges) {
+    for (const exchange of onTheDay ? [] : existingExchanges) {
       requireLiveProjection(exchange.details, bout.id);
     }
   }
 
   const score = scoreOf(roundExchanges);
-  const winner = winnerEntryId(tournament.ruleset, bout, match, roundExchanges, score);
+  const winner = opponentOfDisqualified(match) ?? winnerEntryId(tournament.ruleset, bout, match, roundExchanges, score);
 
   if (replaceExisting) {
     await executor.deleteFrom("Exchange").where("matchId", "=", match.id).execute();
@@ -163,7 +164,7 @@ async function writeMatchResult(
     scoreB: score.right,
     winnerEntryId: winner,
   }).where("id", "=", match.id).execute();
-  await advanceBracket(executor, match.id);
+  await advanceBracket(executor, match.id, { keepStarted: onTheDay });
   await executor.updateTable("LiveBout")
     .set({ sourceResultSignature: signature })
     .where("id", "=", bout.id)
@@ -174,19 +175,43 @@ export async function projectDatabaseBoutResult(executor: DbExecutor, boutId: st
   await writeMatchResult(executor, boutId, false);
 }
 
+/** The winner of a match with a fighter disqualified for it; null without one. */
+export function opponentOfDisqualified(match: { entryAId: string | null; entryBId: string | null; disqualifiedEntryId: string | null }): string | null {
+  if (match.disqualifiedEntryId === null) return null;
+  if (match.disqualifiedEntryId === match.entryAId) return match.entryBId;
+  return match.disqualifiedEntryId === match.entryBId ? match.entryAId : null;
+}
+
+/** Writes the result of a finished live bout into its match again, whatever is there now (a change made on the day). */
+export async function rewriteMatchResult(executor: DbExecutor, boutId: string): Promise<void> {
+  await writeMatchResult(executor, boutId, true, true);
+}
+
+export interface DayCorrection {
+  warningsLeft: number;
+  warningsRight: number;
+}
+
+/**
+ * Replaces a bout's exchanges and projects the result. With `day` (a correction on the day, plan 2026-12-23 phase 7) it
+ * also takes a bout that was never fought live, sets the warnings, and leaves a next bracket match that has started.
+ */
 export async function correctDatabaseBoutResult(
   executor: DbExecutor,
   boutId: string,
   userId: string,
   exchanges: readonly ExchangeInput[],
   now: string,
+  day: DayCorrection | null = null,
 ): Promise<number> {
   const bout = await executor.selectFrom("LiveBout").selectAll().where("id", "=", boutId).executeTakeFirst();
   if (!bout) throw new HttpError(404, "Bout not found.");
   if (!bout.sourceMatchId) {
     throw new HttpError(409, "Only a bout linked to a source match can be corrected.");
   }
-  if (bout.status !== "DONE") throw new HttpError(409, "Only a completed bout can be corrected.");
+  if (day ? bout.status === "RUNNING" : bout.status !== "DONE") {
+    throw new HttpError(409, "Only a completed bout can be corrected.", undefined, { reason: "BOUT_RUNNING" });
+  }
   // An unprojected bout (no exchanges were saved, or projection never ran) can still be corrected by
   // an admin: writeMatchResult projects it on the first correction instead of refusing outright.
 
@@ -213,21 +238,22 @@ export async function correctDatabaseBoutResult(
         current.firstScorer === corrected.firstScorer &&
         current.round === corrected.round;
     });
-  if (alreadyApplied) return previousRevision?.revision ?? 0;
+  const sameWarnings = day === null || (day.warningsLeft === bout.warningsLeft && day.warningsRight === bout.warningsRight);
+  if (alreadyApplied && sameWarnings && bout.status === "DONE" && (day === null || bout.sourceResultSignature !== null)) return previousRevision?.revision ?? 0;
 
-  const revision = (previousRevision?.revision ?? 0) + 1;
-  await executor.insertInto("LiveBoutRevision").values({
-    id: randomUUID(),
-    boutId: bout.id,
-    revision,
-    boutStateJson: JSON.stringify(bout),
-    exchangesJson: JSON.stringify(previousExchanges),
-    replacedAt: now,
-    replacedByUserId: userId,
-  }).execute();
+  const revision = await archiveBout(executor, bout.id, userId, now);
   await executor.deleteFrom("LiveExchange").where("boutId", "=", bout.id).execute();
 
+  if (day) {
+    await executor.updateTable("LiveBout")
+      .set({ status: "DONE", warningsLeft: day.warningsLeft, warningsRight: day.warningsRight, clockRunning: 0, timeoutStartedAt: null })
+      .where("id", "=", bout.id)
+      .execute();
+  }
+  // An exchange that stays keeps its time and its table.
+  const previousByClientId = new Map(previousExchanges.map((exchange) => [exchange.clientExchangeId, exchange] as const));
   for (const [index, exchange] of exchanges.entries()) {
+    const previous = previousByClientId.get(exchange.clientExchangeId);
     await executor.insertInto("LiveExchange").values({
       id: randomUUID(),
       boutId: bout.id,
@@ -239,12 +265,33 @@ export async function correctDatabaseBoutResult(
       firstScorer: exchange.firstScorer,
       round: exchange.round,
       clientExchangeId: exchange.clientExchangeId,
-      createdByUserId: userId,
-      createdAt: now,
+      createdByUserId: previous?.createdByUserId ?? userId,
+      createdAt: previous?.createdAt ?? now,
       undoneAt: null,
     }).execute();
   }
 
-  await writeMatchResult(executor, bout.id, true);
+  await writeMatchResult(executor, bout.id, true, day !== null);
+  return revision;
+}
+
+/** Keeps the bout as it is now as its next revision, before it is corrected or fought again. */
+export async function archiveBout(executor: DbExecutor, boutId: string, userId: string, now: string): Promise<number> {
+  const bout = await executor.selectFrom("LiveBout").selectAll().where("id", "=", boutId).executeTakeFirstOrThrow();
+  const exchanges = await executor.selectFrom("LiveExchange").selectAll().where("boutId", "=", boutId).orderBy("seq").execute();
+  const last = await executor.selectFrom("LiveBoutRevision")
+    .select((eb) => eb.fn.max("revision").as("revision"))
+    .where("boutId", "=", boutId)
+    .executeTakeFirst();
+  const revision = (last?.revision ?? 0) + 1;
+  await executor.insertInto("LiveBoutRevision").values({
+    id: randomUUID(),
+    boutId,
+    revision,
+    boutStateJson: JSON.stringify(bout),
+    exchangesJson: JSON.stringify(exchanges),
+    replacedAt: now,
+    replacedByUserId: userId,
+  }).execute();
   return revision;
 }

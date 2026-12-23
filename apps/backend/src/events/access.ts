@@ -104,13 +104,17 @@ export async function requireEventDayAccess(executor: DbExecutor, eventId: strin
 export interface DeskRights extends ApiDeskRights {
   /** The tournaments whose checks a head referee limited to tournaments may record; null = no limit. */
   checkTournamentIds: ReadonlySet<string> | null;
+  withdrawScope: WithdrawScope;
 }
 
-const NO_DESK_RIGHTS: DeskRights = { checkIn: false, checks: false, addAtDoor: false, checkTournamentIds: null };
+/** Whom a person may withdraw as a no-show: everyone, or only people whose tournaments are all in the set. */
+export type WithdrawScope = "ALL" | ReadonlySet<string>;
+
+const NO_DESK_RIGHTS: DeskRights = { checkIn: false, checks: false, addAtDoor: false, checkTournamentIds: null, withdrawScope: new Set() };
 
 export async function loadDeskRights(executor: DbExecutor, eventId: string, user: AccessUser): Promise<DeskRights> {
   if (await isEventAdmin(executor, eventId, user)) {
-    return { checkIn: true, checks: true, addAtDoor: true, checkTournamentIds: null };
+    return { checkIn: true, checks: true, addAtDoor: true, checkTournamentIds: null, withdrawScope: "ALL" };
   }
   const roles = await executor.selectFrom("EventRole").select(["role", "tournamentId"]).where("eventId", "=", eventId).where("userId", "=", user.id).execute();
   if (roles.length === 0) return NO_DESK_RIGHTS;
@@ -119,7 +123,19 @@ export async function loadDeskRights(executor: DbExecutor, eventId: string, user
   const checks = has("GEAR_CHECKER") || has("HEAD_REFEREE");
   const unlimited = has("GEAR_CHECKER") || roles.some((role) => role.role === "HEAD_REFEREE" && role.tournamentId === null);
   const refereeTournaments = roles.filter((role) => role.role === "HEAD_REFEREE" && role.tournamentId !== null).map((role) => role.tournamentId!);
-  return { checkIn: desk, addAtDoor: desk, checks, checkTournamentIds: checks && !unlimited ? new Set(refereeTournaments) : null };
+  return {
+    checkIn: desk,
+    addAtDoor: desk,
+    checks,
+    checkTournamentIds: checks && !unlimited ? new Set(refereeTournaments) : null,
+    withdrawScope: roles.some((role) => role.role === "HEAD_REFEREE" && role.tournamentId === null) ? "ALL" : new Set(refereeTournaments),
+  };
+}
+
+/** Whether a person fighting in these tournaments may be withdrawn (plan 2026-12-23 phase 7 decision 1). */
+export function mayWithdraw(rights: DeskRights, tournamentIds: readonly string[]): boolean {
+  const scope = rights.withdrawScope;
+  return scope === "ALL" || (tournamentIds.length > 0 && tournamentIds.every((id) => scope.has(id)));
 }
 
 /**

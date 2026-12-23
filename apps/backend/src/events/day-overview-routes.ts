@@ -5,8 +5,8 @@ import { requirePathParam } from "../access-user.js";
 import type { AccessUser } from "../access-user.js";
 import type { ScheduleRole } from "../api-types.js";
 import { requireUser } from "../bouts/bout-routes.js";
-import type { BackendDatabase, DbExecutor } from "../db.js";
-import { HttpError } from "../http.js";
+import type { BackendDatabase, DbExecutor, EventDayChangeKind } from "../db.js";
+import { HttpError, type JsonValue } from "../http.js";
 import { scoreOf, type ScoredExchange } from "../live/bout-score.js";
 import { activeKeeperOf, type ActiveKeeper } from "../live/ring-keeper.js";
 import { SCORING_ROLES } from "../live/ring-access.js";
@@ -15,6 +15,8 @@ import { requireEventDayAccess } from "./access.js";
 import { currentSlotOf, loadDayModel, type DayMatch, type DayModel, type DayPhase } from "./day-overview.js";
 import type { PhaseStatus } from "./day-progress.js";
 import { hasEventRole } from "./event-roles.js";
+import { loadMatchControl, mayControlMatch, type ApiDayMatchControl } from "./match-control.js";
+import { mayReplaceOfficials } from "./officials.js";
 
 /**
  * Event-day overviews (plan 2026-12-21 phase 4, task 2): arenas side by side, the timeline, one arena in detail, a
@@ -43,6 +45,8 @@ export interface ApiDayMatch {
   scoreB: number | null;
   winnerEntryId: string | null;
   withdrawnEntryId: string | null;
+  /** Disqualified for this match: the opponent won whatever the score says. */
+  disqualifiedEntryId: string | null;
   /** The signed-in person fights in it. */
   mine: boolean;
   /** For a match not fought yet: when it is expected to start (a running one: when it started). */
@@ -109,13 +113,25 @@ export interface ApiDayArenas {
 export interface ApiDayTimeline {
   now: string;
   currentSlotId: string | null;
-  slots: Array<ApiDaySlot & { durationMinutes: number; isBreak: boolean; isCheckIn: boolean; phases: ApiDayPhase[] }>;
+  slots: Array<ApiDaySlot & { durationMinutes: number; shiftMinutes: number; isBreak: boolean; isCheckIn: boolean; phases: ApiDayPhase[] }>;
+}
+
+export interface ApiDayOfficial {
+  id: string;
+  role: Exclude<ScheduleRole, "FIGHTER">;
+  userId: string;
+  name: string;
 }
 
 export interface ApiDayArena {
   now: string;
   arena: { id: string; name: string };
-  phases: Array<ApiDayPhase & { matches: ApiDayMatch[]; standings: ApiDayStanding[] | null }>;
+  phases: Array<ApiDayPhase & {
+    matches: ApiDayMatch[];
+    standings: ApiDayStanding[] | null;
+    /** The officials on duty, for people who may replace them; otherwise null. */
+    officials: ApiDayOfficial[] | null;
+  }>;
 }
 
 export interface ApiDayBracket {
@@ -150,6 +166,8 @@ export interface ApiDayMe {
 
 export interface ApiDayExchange {
   seq: number;
+  /** Its id at the table, sent back in a correction. */
+  clientExchangeId: string;
   kind: "EXCHANGE" | "DEDUCTION";
   pointsA: number;
   pointsB: number;
@@ -173,6 +191,15 @@ export interface ApiDayCorrection {
   oldScoreB: number;
 }
 
+export interface ApiDayChange {
+  kind: EventDayChangeKind;
+  reason: string;
+  details: JsonValue;
+  byName: string | null;
+  at: string;
+  time: string;
+}
+
 export interface ApiDayMatchDetail {
   match: ApiDayMatch;
   tournament: { id: string; name: string };
@@ -189,7 +216,11 @@ export interface ApiDayMatchDetail {
     warningsB: number;
     exchanges: ApiDayExchange[];
     corrections: ApiDayCorrection[];
+    /** What was changed by hand on the day, latest first. */
+    changes: ApiDayChange[];
   } | null;
+  /** For people who may change the match while the Event is live; otherwise null. */
+  control: ApiDayMatchControl | null;
 }
 
 /** A ring the signed-in person may keep score on (plan 2026-12-23 phase 6). */
@@ -239,6 +270,7 @@ function apiMatch(model: DayModel, match: DayMatch, userId: string): ApiDayMatch
     scoreB: match.liveScore?.b ?? match.scoreB,
     winnerEntryId: match.winnerEntryId,
     withdrawnEntryId: match.withdrawnEntryId,
+    disqualifiedEntryId: match.disqualifiedEntryId,
     mine: match.entryA?.userId === userId || match.entryB?.userId === userId,
     expectedStart: start === undefined ? null : iso(start),
     expectedStartTime: start === undefined ? null : clockTime(start),
@@ -347,6 +379,7 @@ function timelineView(model: DayModel): ApiDayTimeline {
     slots: model.slots.map((slot) => ({
       ...apiSlot(slot),
       durationMinutes: slot.durationMinutes,
+      shiftMinutes: slot.shiftMinutes,
       isBreak: slot.isBreak,
       isCheckIn: slot.isCheckIn,
       phases: model.phases.filter((phase) => phase.slot.id === slot.id).map((phase) => apiPhase(model, phase)),
@@ -354,9 +387,21 @@ function timelineView(model: DayModel): ApiDayTimeline {
   };
 }
 
-function arenaView(model: DayModel, arenaId: string, userId: string): ApiDayArena {
+async function arenaView(db: DbExecutor, model: DayModel, arenaId: string, user: AccessUser): Promise<ApiDayArena> {
   const arena = model.arenas.find((candidate) => candidate.id === arenaId);
   if (!arena) throw new HttpError(404, "Arena not found.");
+  const phaseIds = model.phases.filter((phase) => phase.arena.id === arenaId).map((phase) => phase.id);
+  const officials = phaseIds.length > 0 && (await mayReplaceOfficials(db, model.eventId, user))
+    ? await db
+        .selectFrom("ScheduledAssignment")
+        .innerJoin("User", "User.id", "ScheduledAssignment.userId")
+        .select(["ScheduledAssignment.id as id", "ScheduledAssignment.scheduledPhaseId as phaseId", "ScheduledAssignment.role as role", "User.id as userId", "User.name as name"])
+        .where("ScheduledAssignment.scheduledPhaseId", "in", phaseIds)
+        .where("ScheduledAssignment.role", "!=", "FIGHTER")
+        .orderBy("ScheduledAssignment.role")
+        .orderBy("User.name")
+        .execute()
+    : null;
   return {
     now: iso(model.now),
     arena: { id: arena.id, name: arena.name },
@@ -364,8 +409,10 @@ function arenaView(model: DayModel, arenaId: string, userId: string): ApiDayAren
       .filter((phase) => phase.arena.id === arenaId)
       .map((phase) => ({
         ...apiPhase(model, phase),
-        matches: phase.matches.map((match) => apiMatch(model, match, userId)),
+        matches: phase.matches.map((match) => apiMatch(model, match, user.id)),
         standings: standingsOf(phase),
+        officials: officials?.filter((row) => row.phaseId === phase.id)
+          .map((row) => ({ id: row.id, role: row.role as ApiDayOfficial["role"], userId: row.userId, name: row.name })) ?? null,
       })),
   };
 }
@@ -480,7 +527,7 @@ interface StoredExchange extends ScoredExchange {
   undoneAt?: string | null;
 }
 
-async function matchDetailView(db: DbExecutor, model: DayModel, matchId: string, user: AccessUser): Promise<ApiDayMatchDetail> {
+export async function matchDetailView(db: DbExecutor, model: DayModel, matchId: string, user: AccessUser): Promise<ApiDayMatchDetail> {
   const match = model.matches.get(matchId);
   if (!match) throw new HttpError(404, "Match not found.");
   const phase = match.phaseId ? model.phases.find((candidate) => candidate.id === match.phaseId) : undefined;
@@ -495,8 +542,19 @@ async function matchDetailView(db: DbExecutor, model: DayModel, matchId: string,
     phaseName: phase?.name ?? null,
     arena: phase ? { id: phase.arena.id, name: phase.arena.name } : null,
   };
-  if (!full) return { ...base, detail: "RESULT", full: null };
+  if (!full) return { ...base, detail: "RESULT", full: null, control: null };
 
+  const event = await db.selectFrom("Event").select("status").where("id", "=", model.eventId).executeTakeFirstOrThrow();
+  const control = event.status === "LIVE" && (await mayControlMatch(db, model.eventId, match.tournamentId, user))
+    ? await loadMatchControl(db, model, match)
+    : null;
+  const changes = await db
+    .selectFrom("EventDayChange")
+    .leftJoin("User", "User.id", "EventDayChange.byUserId")
+    .select(["EventDayChange.kind as kind", "EventDayChange.reason as reason", "EventDayChange.detailsJson as detailsJson", "EventDayChange.at as at", "User.name as byName"])
+    .where("EventDayChange.matchId", "=", match.id)
+    .orderBy("EventDayChange.at", "desc")
+    .execute();
   const bout = match.live;
   const exchanges = bout
     ? await db.selectFrom("LiveExchange").selectAll().where("boutId", "=", bout.id).orderBy("seq").execute()
@@ -521,6 +579,7 @@ async function matchDetailView(db: DbExecutor, model: DayModel, matchId: string,
       warningsB: bout?.warningsRight ?? 0,
       exchanges: exchanges.map((exchange) => ({
         seq: exchange.seq,
+        clientExchangeId: exchange.clientExchangeId,
         kind: exchange.kind,
         pointsA: exchange.leftPoints,
         pointsB: exchange.rightPoints,
@@ -548,7 +607,16 @@ async function matchDetailView(db: DbExecutor, model: DayModel, matchId: string,
           oldScoreB: score.right,
         };
       }),
+      changes: changes.map((change) => ({
+        kind: change.kind,
+        reason: change.reason,
+        details: change.detailsJson === null ? null : (JSON.parse(change.detailsJson) as JsonValue),
+        byName: change.byName,
+        at: change.at,
+        time: clockTime(Date.parse(change.at)),
+      })),
     },
+    control,
   };
 }
 
@@ -625,7 +693,7 @@ export function registerDayOverviewRoutes(app: FastifyInstance, database: Kysely
 
   app.get("/api/v1/events/:id/day/arenas/:arenaId", async (request): Promise<ApiDayArena> => {
     const { user, model } = await prepare(request);
-    return arenaView(model, requirePathParam(request, "arenaId"), user.id);
+    return arenaView(database, model, requirePathParam(request, "arenaId"), user);
   });
 
   app.get("/api/v1/events/:id/day/tournaments/:tournamentId/bracket", async (request): Promise<ApiDayBracket> => {

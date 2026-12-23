@@ -129,6 +129,8 @@ interface ScheduleTimeSlotTable {
   isBreak: SqliteBoolean;
   /** The schedule's first slot: check-in, before any fighting (plan decision 8). */
   isCheckIn: Generated<SqliteBoolean>;
+  /** Moved on the day: this slot and all later ones start this much later (negative: earlier). */
+  shiftMinutes: Generated<number>;
 }
 
 interface TournamentTable {
@@ -223,6 +225,10 @@ interface EntryTable {
   userId: string;
   eventParticipantId: string;
   seed: number | null;
+  /** Disqualified for the whole tournament; treated as withdrawn from it. */
+  disqualifiedAt: Generated<string | null>;
+  disqualifiedByUserId: Generated<string | null>;
+  disqualificationReason: Generated<string | null>;
 }
 
 interface ArenaTable {
@@ -302,6 +308,33 @@ interface MatchTable {
   bracketKind: Generated<"MAIN" | "BRONZE" | null>;
   withdrawnEntryId: Generated<string | null>;
   awaitsBronzeWinner: Generated<number>;
+  /** The fighter disqualified for this match: the opponent wins whatever the score says. */
+  disqualifiedEntryId: Generated<string | null>;
+}
+
+export type EventDayChangeKind =
+  | "RESULT_CORRECTED"
+  | "MATCH_RESET"
+  | "DISQUALIFIED_MATCH"
+  | "DISQUALIFIED_TOURNAMENT"
+  | "DISQUALIFICATION_UNDONE"
+  | "FIGHTER_REPLACED"
+  | "MATCH_MOVED"
+  | "POOL_MOVED"
+  | "OFFICIAL_REPLACED"
+  | "NEXT_SLOT"
+  | "SLOT_SHIFTED";
+
+interface EventDayChangeTable {
+  id: string;
+  eventId: string;
+  tournamentId: string | null;
+  matchId: string | null;
+  kind: EventDayChangeKind;
+  reason: string;
+  detailsJson: string | null;
+  byUserId: string | null;
+  at: string;
 }
 
 interface ScheduledMatchTable {
@@ -678,6 +711,7 @@ export interface BackendDatabase {
   EventParticipant: EventParticipantTable;
   EventRole: EventRoleTable;
   EventSkillAssessment: EventSkillAssessmentTable;
+  EventDayChange: EventDayChangeTable;
   ParticipantCheck: ParticipantCheckTable;
   Entry: EntryTable;
   Arena: ArenaTable;

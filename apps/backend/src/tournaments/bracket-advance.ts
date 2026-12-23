@@ -10,9 +10,10 @@ import { bracketRanking } from "./bracket-routes.js";
  * finalist withdrew, plan 2026-12-09 decision 1). Called in the same transaction as every write of a match result
  * (the complete route and the live-result projection and correction), so a correction re-places the fighters too.
  * Refuses, rolling the result back with the transaction, when the slot would change in a match that has already
- * started. Does nothing for pool matches. Assumes one bracket per tournament (bracket matches are found per tournament).
+ * started; with `keepStarted` (a change made on the day, spec 2026-12-08 section 3.5c) such a match is left as it is,
+ * for the head referee to adjust by hand. Does nothing for pool matches. Assumes one bracket per tournament (bracket matches are found per tournament).
  */
-export async function advanceBracket(executor: DbExecutor, matchId: string): Promise<void> {
+export async function advanceBracket(executor: DbExecutor, matchId: string, options: { keepStarted?: boolean } = {}): Promise<void> {
   const match = await executor
     .selectFrom("Match")
     .innerJoin("Round", "Round.id", "Match.roundId")
@@ -48,11 +49,11 @@ export async function advanceBracket(executor: DbExecutor, matchId: string): Pro
   if (next) {
     const target = bracket.find((item) => item.bracketKind === "MAIN" && item.bracketRound === next.round && item.bracketPosition === next.position);
     // The final's withdrawn places are settled by resolveWithdrawnPlaces, not by a plain walkover.
-    if (target) await placeInSlot(executor, match.tournamentId, target, next.side, winner, next.round < lastRound);
+    if (target) await placeInSlot(executor, match.tournamentId, target, next.side, winner, next.round < lastRound, options);
   }
   if (match.bracketRound === lastRound - 1) {
     const bronze = bracket.find((item) => item.bracketKind === "BRONZE");
-    if (bronze) await placeInSlot(executor, match.tournamentId, bronze, match.bracketPosition % 2 === 0 ? "A" : "B", loser, false);
+    if (bronze) await placeInSlot(executor, match.tournamentId, bronze, match.bracketPosition % 2 === 0 ? "A" : "B", loser, false, options);
   }
   // A decided match may complete the round a withdrawn finalist's replacement waits for.
   await resolveWithdrawnPlaces(executor, match.tournamentId);
@@ -103,11 +104,11 @@ export async function walkover(executor: DbExecutor, matchId: string, withdrawnE
     await executor.updateTable("Match").set({ withdrawnEntryId }).where("id", "=", matchId).execute();
   }
   await refreshLiveBoutForMatch(executor, matchId, new Date().toISOString());
-  await giveWalkoverIfDue(executor, matchId);
+  await giveWalkoverIfDue(executor, matchId, {});
 }
 
 /** Gives the walkover of a marked, undecided match once its opponent is known and has not withdrawn. */
-async function giveWalkoverIfDue(executor: DbExecutor, matchId: string): Promise<void> {
+async function giveWalkoverIfDue(executor: DbExecutor, matchId: string, options: { keepStarted?: boolean }): Promise<void> {
   const match = await executor.selectFrom("Match").selectAll().where("id", "=", matchId).executeTakeFirstOrThrow();
   if (match.withdrawnEntryId === null || match.winnerEntryId !== null || match.awaitsBronzeWinner === 1) return;
   const opponent = match.entryAId === match.withdrawnEntryId ? match.entryBId : match.entryBId === match.withdrawnEntryId ? match.entryAId : null;
@@ -115,18 +116,18 @@ async function giveWalkoverIfDue(executor: DbExecutor, matchId: string): Promise
   await executor.updateTable("Match").set({ winnerEntryId: opponent, scoreA: null, scoreB: null }).where("id", "=", matchId).execute();
   // A walkover is decided: its waiting live bout is not offered for fighting.
   await executor.updateTable("LiveBout").set({ status: "DONE" }).where("sourceMatchId", "=", matchId).where("status", "=", "PENDING").execute();
-  await advanceBracket(executor, matchId);
+  await advanceBracket(executor, matchId, options);
 }
 
-/** True when the entry's event participant has withdrawn from the Event. */
+/** True when the fighter is out of the tournament: withdrawn from the Event, or disqualified for the tournament. */
 export async function entryWithdrawn(executor: DbExecutor, entryId: string): Promise<boolean> {
   const row = await executor
     .selectFrom("Entry")
     .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
-    .select("EventParticipant.status as status")
+    .select(["EventParticipant.status as status", "Entry.disqualifiedAt as disqualifiedAt"])
     .where("Entry.id", "=", entryId)
     .executeTakeFirst();
-  return row?.status === "WITHDRAWN";
+  return row !== undefined && (row.status === "WITHDRAWN" || row.disqualifiedAt !== null);
 }
 
 async function placeInSlot(
@@ -136,10 +137,12 @@ async function placeInSlot(
   side: "A" | "B",
   entryId: string | null,
   allowWalkover: boolean,
+  options: { keepStarted?: boolean },
 ): Promise<void> {
   const current = side === "A" ? target.entryAId : target.entryBId;
   if (current === entryId) return;
   if (await matchStarted(executor, target.id)) {
+    if (options.keepStarted) return;
     throw new HttpError(409, "The next bracket match has already started, so this result can no longer change who plays in it.");
   }
   await executor
@@ -152,7 +155,7 @@ async function placeInSlot(
   await autoPlaceBracketMatch(executor, tournamentId, target.id);
   await refreshLiveBoutForMatch(executor, target.id, new Date().toISOString());
   // A fighter placed against one who withdrew wins that match by walkover (not in the finals: see resolveWithdrawnPlaces).
-  if (allowWalkover) await giveWalkoverIfDue(executor, target.id);
+  if (allowWalkover) await giveWalkoverIfDue(executor, target.id, options);
 }
 
 async function matchStarted(executor: DbExecutor, matchId: string): Promise<boolean> {

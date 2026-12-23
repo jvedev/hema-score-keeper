@@ -3,6 +3,7 @@ import { sql, type Selectable } from "kysely";
 import type { BackendDatabase, DbExecutor } from "../db.js";
 import { HttpError } from "../http.js";
 import { scoreOf } from "../live/bout-score.js";
+import { slotStartMinutes } from "./slot-times.js";
 import { dayProgress, type DayProgress } from "./day-progress.js";
 
 /**
@@ -46,6 +47,7 @@ export interface DayMatch {
   scoreB: number | null;
   winnerEntryId: string | null;
   withdrawnEntryId: string | null;
+  disqualifiedEntryId: string | null;
   bracketRound: number | null;
   bracketPosition: number | null;
   bracketKind: "MAIN" | "BRONZE" | null;
@@ -66,8 +68,9 @@ export interface DaySlot {
   durationMinutes: number;
   isBreak: boolean;
   isCheckIn: boolean;
-  /** Planned start, epoch ms. */
+  /** Planned start (with the shifts made on the day), epoch ms. */
   start: number;
+  shiftMinutes: number;
 }
 
 export interface DayPhase {
@@ -139,7 +142,7 @@ export async function loadDayModel(db: DbExecutor, eventId: string, now: Date): 
     ? await db.selectFrom("ScheduleTimeSlot").selectAll().where("scheduleId", "=", schedule.id).orderBy("order").execute()
     : [];
   const slots: DaySlot[] = [];
-  let minutes = event.startTimeMinutes;
+  const slotStarts = slotStartMinutes(slotRows, event.startTimeMinutes);
   for (const row of slotRows) {
     slots.push({
       id: row.id,
@@ -148,9 +151,9 @@ export async function loadDayModel(db: DbExecutor, eventId: string, now: Date): 
       durationMinutes: row.durationMinutes,
       isBreak: row.isBreak === 1,
       isCheckIn: row.isCheckIn === 1,
-      start: localTime(event.date, minutes, nowMs),
+      start: localTime(event.date, slotStarts.get(row.id)!, nowMs),
+      shiftMinutes: row.shiftMinutes,
     });
-    minutes += row.durationMinutes;
   }
   const slotById = new Map(slots.map((slot) => [slot.id, slot] as const));
 
@@ -209,6 +212,7 @@ export async function loadDayModel(db: DbExecutor, eventId: string, now: Date): 
           "Match.scoreB as scoreB",
           "Match.winnerEntryId as winnerEntryId",
           "Match.withdrawnEntryId as withdrawnEntryId",
+          "Match.disqualifiedEntryId as disqualifiedEntryId",
           "Match.bracketRound as bracketRound",
           "Match.bracketPosition as bracketPosition",
           "Match.bracketKind as bracketKind",
@@ -244,7 +248,9 @@ export async function loadDayModel(db: DbExecutor, eventId: string, now: Date): 
       ? row.arenaId === null ? null : (phaseByPoolKey.get(`${row.stageId}\0${row.arenaId}\0${row.roundNumber}`) ?? null)
       : row.scheduledPhaseId !== null && phaseIds.has(row.scheduledPhaseId) ? row.scheduledPhaseId : null;
     const hasResult = row.scoreA !== null || row.scoreB !== null || row.winnerEntryId !== null || row.hasExchanges === 1;
-    const done = hasResult || row.withdrawnEntryId !== null || live?.status === "DONE";
+    // The mark stays on a final as a record after a replacement; it only counts while it names a fighter still in it.
+    const withdrawnEntryId = row.withdrawnEntryId !== null && (row.withdrawnEntryId === row.entryAId || row.withdrawnEntryId === row.entryBId) ? row.withdrawnEntryId : null;
+    const done = hasResult || withdrawnEntryId !== null || live?.status === "DONE";
     const running = !done && live?.status === "RUNNING";
     const score = running ? scoreOf(runningExchanges.filter((exchange) => exchange.boutId === live!.id)) : null;
     matches.set(row.id, {
@@ -259,13 +265,14 @@ export async function loadDayModel(db: DbExecutor, eventId: string, now: Date): 
       scoreA: row.scoreA,
       scoreB: row.scoreB,
       winnerEntryId: row.winnerEntryId,
-      withdrawnEntryId: row.withdrawnEntryId,
+      withdrawnEntryId,
+      disqualifiedEntryId: row.disqualifiedEntryId,
       bracketRound: row.bracketRound,
       bracketPosition: row.bracketPosition,
       bracketKind: row.bracketKind,
       done,
       // A withdrawal voids a pool match; in a bracket it is a walkover, still no time on the arena.
-      void: row.withdrawnEntryId !== null && isPool,
+      void: withdrawnEntryId !== null && isPool,
       running,
       live,
       liveScore: score ? { a: score.left, b: score.right } : null,

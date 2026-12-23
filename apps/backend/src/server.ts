@@ -7,6 +7,7 @@ import { registerTournamentWeaponRoutes } from "./tournaments/weapon-routes.js";
 import { registerParticipantLinkRoutes } from "./events/participant-links.js";
 import { registerEventDayRoutes } from "./events/event-day-routes.js";
 import { registerDayOverviewRoutes } from "./events/day-overview-routes.js";
+import { registerMatchControlRoutes } from "./events/match-control-routes.js";
 import Fastify from "fastify";
 import type { Insertable, Kysely, Updateable } from "kysely";
 import { PROTECTION_CHECK_MODES, type ApiRulesetDefinition, type ProtectionCheckMode, type ScheduleRole, type StageOfficialRole, type StageType } from "./api-types.js";
@@ -348,6 +349,7 @@ export function createApp(database: Kysely<BackendDatabase> = db, options: AppOp
   registerParticipantLinkRoutes(app, database);
   registerEventDayRoutes(app, database);
   registerDayOverviewRoutes(app, database);
+  registerMatchControlRoutes(app, database);
   registerBracketRoutes(app, database);
   registerParticipantRoutes(app, database);
   registerDisplayRoutes(app, database, logoFiles);
@@ -1385,6 +1387,7 @@ registerWebSocket(app, database);
         .where("Entry.userId", "=", userId)
         .where("Tournament.eventId", "=", arena.eventId)
         .where("EventParticipant.status", "!=", "WITHDRAWN")
+        .where("Entry.disqualifiedAt", "is", null)
         .execute();
       if (fighterEntries.length === 0) {
         throw new HttpError(400, `${user.username} is not registered as a fighter for this event.`);
@@ -1853,7 +1856,7 @@ registerWebSocket(app, database);
     if ((body.tournamentId !== undefined && body.tournamentId !== existing.tournamentId) || (body.userId !== undefined && body.userId !== existing.userId)) {
       await requireMatchesNotStarted(database, await matchIdsOfEntry(database, id));
     }
-    const changes: Partial<BackendDatabase["Entry"]> = {};
+    const changes: Updateable<BackendDatabase["Entry"]> = {};
     let targetTournamentId = existing.tournamentId;
     let targetUserId = existing.userId;
 

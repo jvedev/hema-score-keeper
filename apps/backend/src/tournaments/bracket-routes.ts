@@ -196,10 +196,10 @@ async function bracketSeeds(
   const entries = await executor
     .selectFrom("Entry")
     .innerJoin("EventParticipant", "EventParticipant.id", "Entry.eventParticipantId")
-    .select(["Entry.id as id", "Entry.seed as seed", "EventParticipant.status as status"])
+    .select(["Entry.id as id", "Entry.seed as seed", "EventParticipant.status as status", "Entry.disqualifiedAt as disqualifiedAt"])
     .where("Entry.tournamentId", "=", stage.tournamentId)
     .execute();
-  const withdrawn = new Set(entries.filter((entry) => entry.status === "WITHDRAWN").map((entry) => entry.id));
+  const withdrawn = new Set(entries.filter((entry) => entry.status === "WITHDRAWN" || entry.disqualifiedAt !== null).map((entry) => entry.id));
 
   if (settings.seeding === "by-entry-seed") {
     const stored = stage.drawOrderJson ? (JSON.parse(stage.drawOrderJson) as string[]) : [];
