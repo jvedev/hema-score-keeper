@@ -35,5 +35,5 @@
 - Tests: backend 755 passed, 4 failed (known before this phase: live-store x2, live-bouts "stores a double", display-data "two running bouts"); competition 281, ui 584, display 14, display-domain 19, event-admin-api 3 passed; typecheck clean.
 - Browser check on a separate database: panel at 375 px and 1024 px as Director; overview on a running overlay (on screen 53 ms after the press); several screens with one skipped; another layout; a hall screen giving way to a starting match; the socket coming back by itself after a backend restart. OBS itself, the elimination overview on a real screen and the timeout switch to the overview were not looked at in a browser; the last two are covered by tests of the data and of the block.
 - Known limits: *Automatic* on an overlay can itself show the overview (timeout, between matches); then *Show overview* only pins it and *Live* takes it away. Overlay screens made before this phase keep their stored rules. In an elimination round of more than eight matches only the eight around the ring's match are shown.
-- **The dev database still has schema 15:** it needs a reset with the user's permission before the backend on 3001 is restarted.
+- 2026-12-23: `dev.db` reset to schema 16 with the user's permission.
 - Next: phase 10 (results and public) after the user agrees.
