@@ -37,5 +37,5 @@
 - Tests: backend 732 passed, 4 failed (known before this phase: live-store x2, live-bouts "stores a double", display-data "two running bouts"); competition 261, score-keeper 129, ui 583 passed; typecheck clean.
 - Browser check on a separate database (375 px, admin): shift a slot, correct, disqualify (match and tournament) and undo, fight again, move a pool, replace an official, withdraw, and a running match ended while its table had it open. Swapping a fighter, moving one bracket match and finishing the Event are covered by tests only.
 - Known limits: with several tournaments on one arena the ring's officials get it only when it is their turn; the Event-day app shows matches of all of them.
-- **Open: `dev.db` still has schema 13; the backend refuses it until `npm run backend:db:reset` (needs the user's yes).**
+- 2026-12-23: `dev.db` reset to schema 14 with the user's permission.
 - Next: phase 8 (officials per phase, requests, messages) after the user agrees.
